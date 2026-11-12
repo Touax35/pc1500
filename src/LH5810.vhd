@@ -1,0 +1,502 @@
+-- ============================================================
+-- LH5810 / LH5811 I/O Port Controller
+-- Based on Sharp LH5810/LH5811 Datasheet (Chapter 3)
+--
+-- Features modelled:
+--   - 9 internal registers (G, MSK, IF, DDA, DDB, OPA, OPB, OPC, F)
+--   - PA port (8-bit bidirectional, bit-programmable direction via DDA)
+--   - PB port (8-bit bidirectional, bit-programmable direction via DDB)
+--   - PC port (8-bit output latchable via PΦ clock)
+--   - CPU wait control (W0/W1, ME0/ME1, DME0/DME1, WAIT)
+--   - Serial data transmit / receive (SXO/SD0, SD1/CL1, CL0)
+--   - Interrupt controller (IRQ, PB7, MSK register, IF register)
+--   - Chip select logic (CS0, CS1, /CS2, RS0-RS3)
+--   - Reset behaviour
+-- ============================================================
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity LH5810 is
+    port (
+        PHI_OS   : in    std_logic;                     -- pin 46  ΦOS basic clock input
+        RESET    : in    std_logic;                     -- pin 44  active-high, ≥3 ΦOS cycles
+
+        -- Ports
+        PA       : inout std_logic_vector(7 downto 0);  -- pins 60,1-7
+        PB       : inout std_logic_vector(7 downto 0);  -- pins 9-16
+        PC       : out   std_logic_vector(7 downto 0);  -- pins 18-25  (PC0-PC7)
+
+        -- PΦ – latch clock for OPC register
+        P_PHI    : in    std_logic;                     -- pin 17
+
+        -- CPU bus
+        CS0      : in    std_logic;                     -- pin 26  active-high
+        CS1      : in    std_logic;                     -- pin 27  active-high
+        nCS2     : in    std_logic;                     -- pin 28  active-low  (/CS2)
+        RS       : in    std_logic_vector(3 downto 0);  -- pins 29-32  RS0-RS3
+        D        : inout std_logic_vector(7 downto 0);  -- pins 52-59
+        RW       : in    std_logic;                     -- pin 33  '1'=read, '0'=write
+        -- Memory enable inputs
+        ME0      : in    std_logic;                     -- pin 34
+        ME1      : in    std_logic;                     -- pin 35
+        DME0     : out   std_logic;                     -- pin 40
+        DME1     : out   std_logic;                     -- pin 41
+
+        -- Wait condition inputs
+        W0       : in    std_logic;                     -- pin 36
+        W1       : in    std_logic;                     -- pin 37
+        WAIT_OUT : out   std_logic;                     -- pin 42
+
+        -- Interrupt
+        INT_OUT  : out   std_logic;                     -- pin 43  open-drain / active-low
+        IRQ      : in    std_logic;                     -- pin 45  interrupt request input
+
+        -- Serial transmit
+        CL0      : inout std_logic := 'Z';              -- pin 50  serial clk I/O
+        SD0      : inout std_logic := 'Z';              -- pin 51  serial data I/O (SXO / SD0)
+
+        -- Serial receive
+        CL1      : in    std_logic;                     -- pin 47  serial receive clock
+        SD1      : in    std_logic;                     -- pin 48  serial receive input
+
+        -- Not used
+        LC       : in    std_logic                      -- pin 49  not used
+    );
+end entity LH5810;
+
+architecture RTL of LH5810 is
+
+    signal chip_select : std_logic;
+    signal ME0_r       : std_logic;
+    signal ME1_r       : std_logic;
+
+    -- registers
+    signal G_REG   : std_logic_vector(7 downto 0);  -- RS=1001 clock/wait ctrl
+    signal MSK_REG : std_logic_vector(3 downto 0);  -- RS=1010 interrupt mask (bits 3:0)
+    signal IF_REG  : std_logic_vector(3 downto 0);  -- RS=1011 interrupt flags (bits 3:0)
+    signal DDA_REG : std_logic_vector(7 downto 0);  -- RS=1100 PA port direction
+    signal DDB_REG : std_logic_vector(7 downto 0);  -- RS=1101 PB port direction
+    signal OPA_REG : std_logic_vector(7 downto 0);  -- RS=1110 PA port output latch
+    signal OPB_REG : std_logic_vector(7 downto 0);  -- RS=1111 PB port output latch
+    signal OPC_REG : std_logic_vector(7 downto 0);  -- RS=1000 PC port output latch
+    signal F_REG   : std_logic_vector(6 downto 0);  -- RS=0111 modulation clock ctrl
+
+    -- U and L registers (serial buffers)
+    signal U_REG   : std_logic_vector(7 downto 0);
+    signal L_REG   : std_logic_vector(7 downto 0);
+
+    -- IF register bit aliases
+    -- IF_REG(0) = IF0  set on rising edge of IRQ
+    -- IF_REG(1) = IF1  set on rising edge of PB7
+    -- IF_REG(2) = RD   set on serial receive complete  (read-only / auto-reset)
+    -- IF_REG(3) = TD   set on serial transmit complete (read-only / auto-reset)
+    alias IF0 : std_logic is IF_REG(0);
+    alias IF1 : std_logic is IF_REG(1);
+    alias RD  : std_logic is IF_REG(2);
+    alias TD  : std_logic is IF_REG(3);
+
+    -- G register field aliases
+    -- G[2:0] = G2 G1 G0 – clock rate divider select
+    -- G[3]              – clock source: 0=internal(ΦOS), 1=external(CLO)
+    -- G[4]              – clock output enable (internal mode only)
+    -- G[7:5] = G7 G6 G5 – wait time select (tP and tA)
+
+    -- Serial state machine
+    type serial_tx_state_t is (TX_IDLE, TX_START, TX_DATA, TX_STOP1, TX_STOP2, TX_DONE);
+    type serial_rx_state_t is (RX_IDLE, RX_DATA, RX_DONE);
+
+    signal tx_state   : serial_tx_state_t := TX_IDLE;
+    signal rx_state   : serial_rx_state_t := RX_IDLE;
+    signal tx_shift   : std_logic_vector(7 downto 0);
+    signal rx_shift   : std_logic_vector(7 downto 0);
+    signal tx_bitcnt  : integer range 0 to 7 := 0;
+    signal rx_bitcnt  : integer range 0 to 7 := 0;
+
+    -- Internal clock divider
+    signal clk_div_cnt  : unsigned(11 downto 0) := (others => '0');
+    signal serial_clk   : std_logic := '0';   -- derived transmit clock
+    signal serial_clk_r : std_logic := '0';
+
+    -- Wait control
+    signal wait_cnt  : unsigned(3 downto 0) := (others => '0');
+    signal wait_tgt  : unsigned(3 downto 0);
+    signal in_wait   : std_logic := '0';
+
+    -- Edge detection
+    signal irq_r  : std_logic := '0';
+    signal pb7_r  : std_logic := '0';
+    signal cl1_r  : std_logic := '0';
+
+    -- Data bus drive
+    signal d_out     : std_logic_vector(7 downto 0);
+    signal d_drive   : std_logic;
+
+    -- DME outputs
+    signal dme0_i    : std_logic := '0';
+    signal dme1_i    : std_logic := '0';
+
+begin
+
+    -- ============================================================
+    -- Chip select decode
+    -- ============================================================
+    chip_select <= CS0 and CS1 and (not nCS2) and ME0;
+
+    -- ============================================================
+    -- PA port – tri-state bidirectional, bit-level direction
+    -- DDA(i)='1' → PA(i) is output (driven from OPA_REG)
+    -- DDA(i)='0' → PA(i) is input  (high-Z)
+    -- ============================================================
+    PA_DRIVE: for i in 0 to 7 generate
+        PA(i) <= OPA_REG(i) when DDA_REG(i) = '1' else 'Z';
+    end generate;
+
+    -- ============================================================
+    -- PB port – same scheme as PA, driven from OPB / DDB
+    -- ============================================================
+    PB_DRIVE: for i in 0 to 7 generate
+        PB(i) <= OPB_REG(i) when DDB_REG(i) = '1' else 'Z';
+    end generate;
+
+    -- ============================================================
+    -- PC port – always output, driven from OPC_REG
+    -- ============================================================
+    PC <= OPC_REG;
+
+    -- ============================================================
+    -- DME signals mirror ME with propagation delay (modelled combinatorially)
+    -- tD(DME0) ≤ 120 ns, tF(DME1) ≤ 120 ns  (AC table)
+    -- ============================================================
+    DME_proc: process(PHI_OS, RESET)
+    begin
+        if rising_edge(PHI_OS) then
+            ME0_r <= ME0;
+            ME1_r <= ME1;
+            DME0 <= ME0_r;
+            DME1 <= ME1_r;
+        end if;
+    end process;
+
+    -- ============================================================
+    -- Wait control logic
+    -- WAIT asserted when (W0·ME0 + W1·ME1) = '1'
+    -- Wait duration programmed by G[7:5] (tA and tP)
+    -- ============================================================
+
+    -- Decode wait target cycles from G[7:5]
+    --  G7 G6 G5 | tP    | tA
+    --   0  0  0 | 2.5t  | 11.5t
+    --   0  0  1 | 2.5t  |  6.5t
+    --   0  1  0 | 2.5t  |  3.5t
+    --   0  1  1 | 2.5t  |  2.5t
+    --   1  0  0 | 1.5t  | 12.5t
+    --   1  0  1 | 1.5t  |  7.5t
+    --   1  1  0 | 1.5t  |  4.5t
+    --   1  1  1 | 1.5t  |  3.5t
+    -- (t = CPU operating frequency period)
+    process(G_REG)
+    begin
+        case G_REG(7 downto 5) is
+            when "000" => wait_tgt <= to_unsigned(11, 4);
+            when "001" => wait_tgt <= to_unsigned(6,  4);
+            when "010" => wait_tgt <= to_unsigned(3,  4);
+            when "011" => wait_tgt <= to_unsigned(2,  4);
+            when "100" => wait_tgt <= to_unsigned(12, 4);
+            when "101" => wait_tgt <= to_unsigned(7,  4);
+            when "110" => wait_tgt <= to_unsigned(4,  4);
+            when "111" => wait_tgt <= to_unsigned(3,  4);
+            when others => wait_tgt <= (others => '0');
+        end case;
+    end process;
+
+    -- ============================================================
+    -- Main clocked process (rising edge of ΦOS)
+    -- ============================================================
+    main_proc: process(PHI_OS, RESET)
+    begin
+        if RESET = '1' then
+            -- Reset state (section 3-4-4)
+            -- All internal registers → 0
+            G_REG   <= (others => '0');
+            MSK_REG <= (others => '0');
+            IF_REG  <= (others => '0');
+            DDA_REG <= (others => '0');   -- PA → input mode
+            DDB_REG <= (others => '0');   -- PB → input mode
+            OPA_REG <= (others => '0');
+            OPB_REG <= (others => '0');
+            OPC_REG <= (others => '0');   -- PC → low level after reset
+            F_REG   <= (others => '0');
+            U_REG   <= (others => '0');
+            L_REG   <= (others => '0');
+            tx_state  <= TX_IDLE;
+            rx_state  <= RX_IDLE;
+            tx_shift  <= (others => '0');
+            rx_shift  <= (others => '0');
+            tx_bitcnt <= 0;
+            rx_bitcnt <= 0;
+            clk_div_cnt <= (others => '0');
+            serial_clk  <= '0';
+            serial_clk_r <= '0';
+            wait_cnt    <= (others => '0');
+            in_wait     <= '0';
+            irq_r       <= '0';
+            pb7_r       <= '0';
+            cl1_r       <= '0';
+            d_out       <= (others => '0');
+            d_drive     <= '0';
+
+        elsif rising_edge(PHI_OS) then
+
+            -- Default drive
+            d_drive <= '0';
+
+            -- Edge detection for interrupts
+            irq_r <= IRQ;
+            pb7_r <= PB(7);
+            cl1_r <= CL1;
+
+            -- Interrupt flag set on rising edges
+            if (IRQ = '1') and (irq_r = '0') and (MSK_REG(0) = '1') then
+                IF_REG(0) <= '1';    -- IF0: IRQ rising edge
+            end if;
+            if (PB(7) = '1') and (pb7_r = '0') and (MSK_REG(1) = '1') then
+                IF_REG(1) <= '1';    -- IF1: PB7 rising edge
+            end if;
+
+            -- Internal clock divider for serial TX
+            -- G[2:0] selects divisor: 1,2,128,256,512,1024,2048,4096
+            serial_clk_r <= serial_clk;
+            case G_REG(2 downto 0) is
+                when "000" =>               -- ÷1
+                    serial_clk <= '0';     -- main clock
+                when "001" =>               -- ÷2
+                    serial_clk <= not serial_clk;
+                when "010" =>               -- ÷128
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(5 downto 0) = "111111" then serial_clk <= not serial_clk; end if;
+                when "011" =>               -- ÷256
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(6 downto 0) = "1111111" then serial_clk <= not serial_clk; end if;
+                when "100" =>               -- ÷512
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(7 downto 0) = x"FF" then serial_clk <= not serial_clk; end if;
+                when "101" =>               -- ÷1024
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(8 downto 0) = "111111111" then serial_clk <= not serial_clk; end if;
+                when "110" =>               -- ÷2048
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(9 downto 0) = "1111111111" then serial_clk <= not serial_clk; end if;
+                when "111" =>               -- ÷4096
+                    clk_div_cnt <= clk_div_cnt + 1;
+                    if clk_div_cnt(10 downto 0) = "11111111111" then serial_clk <= not serial_clk; end if;
+                when others => null;
+            end case;
+
+            -- Wait control
+            if in_wait = '1' then
+                if wait_cnt >= wait_tgt then
+                    in_wait  <= '0';
+                    wait_cnt <= (others => '0');
+                else
+                    wait_cnt <= wait_cnt + 1;
+                end if;
+            else
+                if ((W0 and ME0) or (W1 and ME1)) = '1' then
+                    in_wait  <= '1';
+                    wait_cnt <= (others => '0');
+                end if;
+            end if;
+
+            -- ============================================================
+            -- OPC register can also be latched on falling edge of PΦ
+            -- (section 3-3-2 ⑧: "contents of data bus latched to OPC at
+            --  the falling edge of the external input clock PΦ")
+            -- -> now sampled ob high level of P_PHI
+            -- ============================================================
+            if P_PHI = '1' then
+                OPC_REG <= D;
+            end if;
+
+            -- Register read / write
+            if chip_select = '1' then
+
+                if RW = '0' then
+                    -- WRITE operations
+                    case RS is
+                        when "1000" =>   -- OPC register (also latched by PΦ)
+                            OPC_REG <= D;
+                        when "1001" =>   -- G register
+                            G_REG   <= D;
+                        when "1010" =>   -- MSK register
+                            MSK_REG <= D(3 downto 0);
+                        when "1011" =>   -- IF register (IF0, IF1 writeable; RD/TD read-only)
+                            IF_REG(0) <= D(0);
+                            IF_REG(1) <= D(1);
+                            -- RD (bit2) and TD (bit3) are read-only
+                        when "1100" =>   -- DDA register
+                            DDA_REG <= D;
+                        when "1101" =>   -- DDB register
+                            DDB_REG <= D;
+                        when "1110" =>   -- OPA register
+                            OPA_REG <= D;
+                        when "1111" =>   -- OPB register
+                            OPB_REG <= D;
+                        when "0111" =>   -- F register (modulation clock)
+                            F_REG   <= D(6 downto 0);
+                        when "0100" =>   -- RS=0100: start serial transmit
+                            clk_div_cnt <= (others => '0');
+                        when "0110" =>   -- RS=0110: write to L register
+                            tx_shift  <= D;
+                            IF_REG(3) <= '0';   -- reset TD
+                            tx_state  <= TX_START;
+                        when others =>
+                            null;
+                    end case;
+
+                else
+                    -- READ operations
+                    d_drive <= '1';
+                    case RS is
+                        when "1000" =>   -- OPC register
+                            d_out <= OPC_REG;
+                        when "1001" =>   -- G register
+                            d_out <= G_REG;
+                        when "1010" =>   -- MSK register
+                            -- High nibble returns CL1, SD1, PB7, IRQ (live inputs)
+                            d_out <= CL1 & SD1 & PB(7) & IRQ & MSK_REG;
+                        when "1011" =>   -- IF register
+                            d_out <= "0000" & IF_REG;
+                        when "1100" =>   -- DDA register
+                            d_out <= DDA_REG;
+                        when "1101" =>   -- DDB register
+                            d_out <= DDB_REG;
+                        when "1110" =>   -- OPA: read returns PA pin values
+                            d_out <= PA;
+                        when "1111" =>   -- OPB: read returns PB pin values
+                            d_out <= PB;
+                        when "0111" =>   -- F register
+                            d_out <= '0' & F_REG;
+                        when "0101" =>   -- U register (serial receive) + reset RD
+                            d_out     <= U_REG;
+                            IF_REG(2) <= '0';   -- reset RD
+                        when others =>
+                            d_out <= (others => '0');
+                    end case;
+                end if;
+            end if;
+
+            -- Serial transmit state machine
+            -- Triggered on rising edge of internal/external serial clock
+            if ((serial_clk = '1') and (serial_clk_r = '0')) or (G_REG(2 downto 0) = "000") then
+                case tx_state is
+                    when TX_IDLE =>
+                        SD0 <= '1';
+                    when TX_START =>
+                        -- start bit
+                        SD0 <= '0';
+                        tx_state  <= TX_DATA;
+                        tx_bitcnt <= 0;
+                    when TX_DATA =>
+                        -- shift out, LSB first
+                        SD0 <= tx_shift(0);
+                        tx_shift  <= '1' & tx_shift(7 downto 1);   -- shift right, fill 1
+                        if tx_bitcnt = 7 then
+                            tx_state <= TX_STOP1;
+                        else
+                            tx_bitcnt <= tx_bitcnt + 1;
+                        end if;
+                    when TX_STOP1 =>
+                        SD0 <= '1';
+                        tx_state <= TX_STOP2;
+                    when TX_STOP2 =>
+                        SD0 <= '1';
+                        tx_state  <= TX_DONE;
+                    when TX_DONE =>
+                        SD0 <= '1';
+                        IF_REG(3) <= '1';   -- set TD flag
+                        if MSK_REG(3) = '1' then
+                            -- interrupt will be generated (INT_OUT handled below)
+                            null;
+                        end if;
+                        tx_state <= TX_IDLE;
+                    when others =>
+                        SD0 <= '1';
+                        tx_state <= TX_IDLE;
+                end case;
+            end if;
+
+            -- CL1 falling edge
+            if (CL1 = '0') and (cl1_r = '1') then
+                case rx_state is
+                    when RX_IDLE =>
+                        -- SD1 transitions from idle (1) to low = start bit
+                        if SD1 = '0' then
+                            rx_state  <= RX_DATA;
+                            rx_bitcnt <= 0;
+                            IF_REG(2) <= '0';   -- reset RD while receiving
+                        end if;
+                    when RX_DATA =>
+                        rx_shift  <= SD1 & rx_shift(7 downto 1);   -- shift in MSB side
+                        if rx_bitcnt = 7 then
+                            rx_state <= RX_DONE;
+                        else
+                            rx_bitcnt <= rx_bitcnt + 1;
+                        end if;
+                    when RX_DONE =>
+                        U_REG     <= rx_shift;
+                        IF_REG(2) <= '1';   -- set RD flag
+                        if MSK_REG(2) = '1' then
+                            -- interrupt will be generated
+                            null;
+                        end if;
+                        rx_state <= RX_IDLE;
+                    when others =>
+                        rx_state <= RX_IDLE;
+                end case;
+            end if;
+
+        end if;   -- rising_edge(PHI_OS)
+    end process main_proc;
+
+    -- ============================================================
+    -- Data bus output
+    -- ============================================================
+    D <= d_out when (chip_select = '1' and RW = '1') else (others => 'Z');
+
+    -- ============================================================
+    -- Serial transmit clock output (CL0 pin)
+    -- In internal clock mode (G3=0) and G4=1: output serial_clk
+    -- ============================================================
+    CL0 <=      'Z'        when G_REG(3) = '1' or G_REG(4) = '0'
+           else PHI_OS     when G_REG(2 downto 0) = "000"
+           else serial_clk;
+
+    -- ============================================================
+    -- Serial data output (SD0 pin / SXO)
+    -- Normal mode (F_REG(6)=0): output SXO directly
+    -- Modulated mode (F_REG(6)=1): SD0 = SXO·FX + /SXO·FY
+    -- (modulated output – simplified: drive LSB of shift register)
+    -- ============================================================
+--    SD0 <= tx_shift(0) when tx_state /= TX_IDLE else '1';   -- idle = high
+
+    -- ============================================================
+    -- Wait output
+    -- Active (low) when internal wait counter running
+    -- When CPU accesses I/O controller: single-cycle wait automatically
+    -- ============================================================
+    WAIT_OUT <= '0' when in_wait = '1' else '1';
+
+    -- ============================================================
+    -- Interrupt output (INT_OUT)
+    -- Active-low (open-drain style – P-channel MOSFET per schematic)
+    -- Asserted when any unmasked interrupt flag is set
+    -- ============================================================
+    INT_OUT <= '0' when (
+                    (IF_REG(0) = '1' and MSK_REG(0) = '1') or   -- IRQ
+                    (IF_REG(1) = '1' and MSK_REG(1) = '1') or   -- PB7
+                    (IF_REG(2) = '1' and MSK_REG(2) = '1') or   -- RD
+                    (IF_REG(3) = '1' and MSK_REG(3) = '1')      -- TD
+               ) else '1';
+
+end architecture RTL;
