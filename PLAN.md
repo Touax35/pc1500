@@ -1,0 +1,271 @@
+# T5810 Plan: Build and Pass the LH5810 Test Specification Suite
+
+This plan takes the LH5810 RTL and testbench from today's state to a point where every test case in `doc/LH5810_Test_Specification_Suite.md` (version 2.0) is implemented, runs from one command, and passes.
+
+## 1. Goal and done criteria
+
+The suite defines **130 test cases** in 15 sections. The work is done when all of these hold:
+
+1. Each of the 130 test cases exists as testbench code and reports under its own ID (`TC-LH5810-nnn`).
+2. One command builds everything and runs the full regression with GHDL.
+3. All test cases pass against `src/LH5810.vhd`. TC-LH5810-1112 is informational and has no pass/fail check.
+4. Each test has been shown to fail against at least one deliberately broken copy of the RTL.
+5. The coverage models of section 15 (TC-LH5810-1500 to 1508) reach their goals.
+6. A traceability table maps every requirement ID to its test cases and their verdicts.
+
+## 2. Rules for the work
+
+- **Source of truth.** Where the suite, the requirements, the specification and `Technical_Reference_Manuals/lh5810.pdf` disagree, the PDF wins. Record each such case in the specification's "Open points" section, then align the test.
+- **Test first.** Write the test from the suite and the specification, run it, and only then change the RTL. A test that fails is evidence of a gap; a reading of the RTL is not.
+- **No unspecified behaviour in tests.** A test checks only what the PDF or a recorded decision defines.
+- **Mutation check.** Before a test is counted as done, run it against a broken RTL copy and confirm it fails.
+- **One phase, one or more commits.** Keep RTL changes and test changes in separate commits where practical.
+
+## 3. Starting point
+
+Verified on 2026-11-12 (see `BUILD.md`):
+
+- OSVVM, the DUT and the testbench build with GHDL 6.0.0 and `--std=08`.
+- Seven test architectures exist and pass. Only two carry suite IDs: TC-LH5810-100 and TC-LH5810-101.
+- The older tests (`UartTest1`, `TC_001`–`TC_004`) overlap suite sections 1, 2, 3, 4, 6, 8 and 9 but do not report under suite IDs.
+
+So 2 of 130 test cases are implemented. No test yet covers interrupts, wait control, reset behaviour, clock division timing, or modulation.
+
+## 4. Decisions needed before the affected tests can be written
+
+Each item blocks the listed test cases. D7, D8, D9 and D11 are decided by the project owner. For D1 to D6, D10 and D12, the recommendation below is what this plan assumes. Items D1 to D6 are already open points in the specification.
+
+| # | Question | Blocks | Recommendation |
+|---|---|---|---|
+| D1 | Receive stop bits: one (REQ-0709) or two? The PDF gives no count for reception. | 805 | One, as the requirement says. |
+| D2 | Transmit ratios Φ/1 and Φ/2 are in the PDF but have no requirement or test. | 905–910 | Add two test cases. Do not change the existing IDs. |
+| D3 | Which pin carries the clock output enabled by G4? | 609, 1110 | CL0. |
+| D4 | IF0/IF1 clear method: write 0? | 505 | Yes, plain write, as the requirements say. |
+| D5 | INT latency has no value. | 500 | Check only that INT is asserted within a fixed bound, for example 2 ΦOS cycles, and record the bound. |
+| D6 | RESET shorter than three ΦOS cycles. | 1112 | Informational run only. |
+| D7 | **Decided:** INT is low after reset (REQ-1009, TC-1108). The RTL drives INT high when no interrupt is pending, so it must change. | 1108, 500–506 | Fix the RTL in phase 3. See the open question in section 9. |
+| D8 | **Decided:** OPC latches on every PΦ falling edge. REQ-1312's "when the corresponding latch operation is selected" is not implemented. | 107, 401, 1404 | Fix the RTL in phase 1. Test 1404 then checks that OPC does not change on a PΦ edge with no latch operation selected, which is no longer a valid test. Mark 1404 as not applicable, or redefine it in phase 1. |
+| D9 | **Decided:** ME0 is part of the chip select, together with CS and the other select signals. ME1 is not used for chip select. | all CPU access | No change needed. The RTL already decodes `CS0 and CS1 and (not nCS2) and ME0` (line 144). |
+| D10 | Wait timing unit "t" (CPU clock period) against ΦOS in the testbench. | 701–713 | Fix one ratio in the testbench and state it in the test. |
+| D11 | **Decided:** the verification plan's OSVVM package names are replaced by the packages in the vendored OSVVM (`CoveragePkg`, `ScoreboardPkg_slv`, `AlertLogPkg`, `RandomPkg`, `TbUtilPkg`, plus the regression script). Update the verification plan to match. | section 15 | Update `doc/LH5810_Verification Plan.md` in phase 10. |
+| D12 | Coverage threshold. The verification plan says both "≥98%" and "100%". | 1500–1508 | 100% of the bins defined for section 15. |
+
+## 5. Suspected RTL gaps
+
+These come from reading `src/LH5810.vhd`. None is proven yet. Each becomes real only when its test fails.
+
+| Area | What the RTL does today | Requirement | Phase |
+|---|---|---|---|
+| PΦ latch | Samples `P_PHI` level on each ΦOS edge (line 317), not on the falling edge. Decided: latch on the PΦ falling edge (D8). | REQ-0303, 1312 | 1 |
+| F register | Has a read path the specification does not define. | — | 1 |
+| Reset: divider | Clears the divider on RESET. | REQ-1012 | 3 |
+| Reset: SD0, CL0 | SD0 is not driven until the first clock after reset. CL0 is high-Z when G4 = 0. | REQ-1010, 1011 | 3 |
+| Reset: duration | Asynchronous, takes effect at once. No three-cycle condition. | REQ-1001 | 3 |
+| IF0/IF1 set | Set only when the matching MSK bit is 1. | REQ-0402 | 4 |
+| PB7 interrupt | Not limited to PB7 in input mode. | REQ-0405 | 4 |
+| INT level | Idles high. Decided: INT is low after reset (D7). | REQ-1009 | 3 |
+| Clock source | G3 = 1 only releases CL0. No external clock path. | REQ-0504 | 5 |
+| Serial receive | Samples SD1 on the CL1 **falling** edge, seen through ΦOS. U loads one CL1 edge after the eighth bit. | REQ-0704, 0707 | 7 |
+| Modulation | F6, FX and FY are stored but unused. | REQ-0901–0906 | 8 |
+| Wait control | One counter for tP and tA. WAIT is registered, not `W0·ME0 + W1·ME1`. No self-access wait. | REQ-0601–0614 | 9 |
+| DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. | REQ-0611–0613 | 9 |
+
+## 6. Testbench infrastructure (phase 0)
+
+Needed before the test count can grow.
+
+**Regression script.** Add `tools/run_tests.sh`, built from the scratch scripts used for `BUILD.md`:
+
+- Build `osvvm` and `osvvm_common` once into a `build/` directory that git ignores.
+- Build and run each test in its own directory.
+- Read the OSVVM `DONE` line and the `*_alerts.yml` report. GHDL exits 0 even when a test reports errors.
+- Print one line per test case ID and exit non-zero if any fails.
+- Accept a test name to run a single test.
+
+**Test selection.** Today `tbLH5810` binds to the last analysed architecture, and three files share the architecture name `TC_001`.
+
+- Give every architecture a unique name that matches its file.
+- Add one VHDL configuration per test and elaborate the configuration.
+- Set a unique `SetTestName` in every test.
+
+**Test organisation.** One file and one architecture per suite section, named `TC_LH5810_S01` to `S15`. Inside, one procedure per test case. Each procedure reports through its own alert ID, created with `NewID("TC-LH5810-nnn")`, so the report gives a verdict per test case.
+
+**Shared package.** Add `tb/TestCtrl/LH5810_TbPkg.vhd` for the RS address constants (now copied into every test file), the `PortPins` function, and common helpers.
+
+**Verification components.** Current limits and what each phase needs:
+
+| Component | Limit today | Needed for |
+|---|---|---|
+| `vcPort` | Reads PA/PB/PC only. The drive (`SEND`) branch is commented out. | Driving PA/PB as inputs: 114, 116, 203, 302, 501 |
+| Reset | `nReset` is generated once in `tbLH5810`. Tests cannot assert it. | 204, 304, 402, 1100–1112 |
+| IRQ, INT | `IRQ` is a constant. `INT_OUT` is not observed. | 500–506 |
+| `vcCPUbus` | Drives ME0 from the address. Never drives W0/W1. Ignores WAIT and DME. PΦ pulses only on a write to RS = 0000. | 107, 401, 700–713 |
+| Clock monitor | None. | 600–610, 905–910, 1002–1004 |
+| Serial frame decoder | `vcUartRX` returns bytes. It does not check start, stop-bit count, or bit timing. | 900–911 |
+| CL0 driver | None, so no external clock. | 600 |
+| High-Z checks | None on D, PA, PB. | 201, 204, 304, 1104–1106, 1202 |
+
+**Housekeeping.**
+
+- Delete or archive `tb/TestCtrl%/`.
+- Retire `TC_001`–`TC_004` once TC-LH5810-100 to 103 replace them.
+- Move the content of `UartTest1` into the suite sections it belongs to, then retire it.
+
+## 7. Phases
+
+Phases are ordered so that each one builds on verification components the earlier ones added. Each phase ends when its test cases pass, are mutation-checked, and are in the regression.
+
+### Phase 0 — Decisions and infrastructure
+
+- Settle D7, D8 and D9 from the PDF. They affect every later phase.
+- Build the regression script, configurations, shared package and per-section layout.
+- Move TC-LH5810-100 and 101 into the new layout.
+- **Exit:** `tools/run_tests.sh` runs the existing tests and reports per test case ID.
+
+### Phase 1 — CPU interface, data bus, register map and decode
+
+| Suite section | Test cases |
+|---|---|
+| 1. CPU Interface & Register Access | 100–117 (18) |
+| 12. Data Bus & External Interface | 1200–1203 (4) |
+| 13. Functional Register Map | 1300–1307 (8) |
+| 14. I/O Controller Operation Decode | 1400–1405 (6) |
+
+- **Testbench:** PΦ control independent of the bus cycle; high-Z check on D; bus access with CS combinations other than 011 to prove non-selection.
+- **RTL (expected):** chip select, PΦ falling-edge latch.
+- Tests 102, 105, 117 and 1405 need serial reception, transmission and the divider. Write them here with the simplest stimulus and extend them in phases 5 to 7.
+- **Exit:** 36 test cases pass.
+
+### Phase 2 — Ports A, B and C
+
+| Suite section | Test cases |
+|---|---|
+| 2. Port A | 200–205 (6) |
+| 3. Port B | 300, 301, 304 (3) |
+| 4. Port C & PΦ | 400–402 (3) |
+
+- **Testbench:** `vcPort` drives PA/PB per bit; high-Z checks on PA/PB; reset under test control.
+- 302 and 303 move to phase 4 with the other interrupt tests.
+- **Exit:** 12 test cases pass.
+
+### Phase 3 — Reset and initial states
+
+| Suite section | Test cases |
+|---|---|
+| 11. Reset and Initial States | 1100–1112 (13) |
+
+- **Testbench:** reset pulses of 1, 2, 3, 4 and more ΦOS cycles; pin-level checks during and after reset.
+- **RTL (expected):** divider keeps its state; SD0 and CL0 reset levels; INT driven low after reset (D7); three-cycle reset condition.
+- **Exit:** 12 test cases pass and 1112 runs without a verdict.
+
+### Phase 4 — Interrupt controller
+
+| Suite section | Test cases |
+|---|---|
+| 5. Interrupt Controller | 500–506 (7) |
+| 3. Port B (interrupt part) | 302, 303 (2) |
+
+- **Testbench:** IRQ driver with controlled edges; INT monitor with the latency bound from D5.
+- **RTL (expected):** IF0/IF1 set regardless of mask; PB7 source only in input mode; INT polarity per D7.
+- **Open question:** INT is active-low in the RTL, but D7 says INT is low after reset. If INT is active-low, a low level means an interrupt is asserted, so a low level at reset would signal an interrupt at reset. Confirm which of the two is meant before phase 4 (section 9).
+- **Exit:** 9 test cases pass.
+
+### Phase 5 — Clock source and divider
+
+| Suite section | Test cases |
+|---|---|
+| 6. Clock Source & Divider | 600–610 (11) |
+
+- **Testbench:** clock monitor that measures period in ΦOS cycles; CL0 driver for the external source.
+- **RTL (expected):** external clock path for G3 = 1.
+- Long divisions need long runs: Φ/4096 needs several thousand ΦOS cycles per period. Keep each test's run time bounded and stated.
+- **Exit:** 11 test cases pass.
+
+### Phase 6 — Serial transmission
+
+| Suite section | Test cases |
+|---|---|
+| 9. Serial Data Transmission | 900–911 (12) |
+
+- **Testbench:** frame decoder that checks one start bit, eight data bits, two stop bits, and bit timing against the selected ratio.
+- Add the two test cases from D2 if accepted.
+- **Exit:** 12 test cases pass.
+
+### Phase 7 — Serial reception
+
+| Suite section | Test cases |
+|---|---|
+| 8. Serial Data Reception | 800–807 (8) |
+
+- **Testbench:** `vcUartTX` with control over where SD1 changes relative to CL1 edges, to tell rising-edge from falling-edge sampling.
+- **RTL (expected):** sample on the CL1 rising edge; store U and set RD at the eighth bit.
+- **Exit:** 8 test cases pass.
+
+### Phase 8 — Serial modulation
+
+| Suite section | Test cases |
+|---|---|
+| 10. Serial Modulation / Cassette Interface | 1000–1005 (6) |
+
+- **Testbench:** reference model of `SD0 = SX0·FX + /SX0·FY`; clock monitor reused for FX and FY.
+- **RTL (expected):** new FX and FY dividers and the output selector. This is new logic, not a correction.
+- **Exit:** 6 test cases pass.
+
+### Phase 9 — WAIT controller and slow memory interface
+
+| Suite section | Test cases |
+|---|---|
+| 7. WAIT Controller & Slow Memory Interface | 700–713 (14) |
+
+- **Testbench:** drivers for W0, W1, ME0, ME1 independent of register access; monitor that measures WAIT, tP and tA in the unit from D10.
+- **RTL (expected):** the largest change in the plan. Rework WAIT, the tP/tA counters, DME0/DME1 shaping and the self-access wait from the PDF timing diagrams.
+- This phase is last among the functional phases because it has the most open timing questions and nothing else depends on it.
+- **Exit:** 14 test cases pass.
+
+### Phase 10 — Coverage and sign-off
+
+| Suite section | Test cases |
+|---|---|
+| 15. Cross-Functional OSVVM Coverage | 1500–1508 (9) |
+
+- **Testbench:** one `CoveragePkg` model per test case, sampled by the monitors added in earlier phases. Bins as the suite defines them: operation table entries, port directions, interrupt source × mask, RX and TX data patterns, G3 × G2:G0, G7:G5 × ME channel, FX × FY, reset states.
+- Run the full regression with random seeds varied.
+- Produce the traceability table: 147 requirement IDs against test cases and verdicts.
+- Update `BUILD.md`, the specification's open points, and the verification plan (D11).
+- **Exit:** all done criteria in section 1 hold.
+
+## 8. Test case count by phase
+
+| Phase | Test cases | Running total |
+|---|---|---|
+| 1 | 36 | 36 |
+| 2 | 12 | 48 |
+| 3 | 13 | 61 |
+| 4 | 9 | 70 |
+| 5 | 11 | 81 |
+| 6 | 12 | 93 |
+| 7 | 8 | 101 |
+| 8 | 6 | 107 |
+| 9 | 14 | 121 |
+| 10 | 9 | 130 |
+
+## 9. Risks
+
+- **Open timing questions.** Wait control and INT latency depend on PDF diagrams that the specification has not fully transcribed. Phase 9 may need the timing settled before any test can be written.
+- **Document conflicts.** The requirement counts in the verification plan and the audit workbook do not match the requirements file (specification, open points 8 and 9). Traceability in phase 10 uses the requirements file.
+- **Simulation time.** Divider, serial and modulation tests at Φ/4096 are long. If the regression becomes slow, split it into a quick set and a full set.
+- **RTL rework size.** Phases 8 and 9 add or replace substantial logic. Earlier tests guard against regressions, which is why the regression script comes first.
+- **Tool limits.** The build uses OSVVM's `deprecated/` VHDL-2008 branch with GHDL 6.0.0. A coverage or report feature that needs VHDL-2019 may not be available.
+
+## 10. Owner decisions (2026-11-12)
+
+- **D7 (INT):** INT is low after reset. The RTL must change.
+- **D8 (PΦ latch):** OPC latches on every PΦ falling edge.
+- **D9 (chip select):** ME0 stays in the chip select with CS and the other select signals. ME1 is not used for chip select. The RTL already matches this.
+- **D11 (packages):** use the packages in the vendored OSVVM, and update the verification plan to match.
+- **D1–D6, D10, D12:** not yet confirmed by the owner. The recommendations in section 4 apply.
+
+## 9. Open questions
+
+1. **INT polarity.** The specification (line 492) calls INT active-low and open-drain. Under that reading, "INT low after reset" would mean an interrupt is asserted at reset. Confirm whether INT should be low at reset, or whether the requirement means something else.
+2. **INT wording.** The owner wrote "the logical value is 0 at reset", which this plan reads as INT_OUT = '0' after reset, the same as "INT is low". The RTL drives INT_OUT = '1' when nothing is pending (line 495), so this is still a change to make.
