@@ -127,6 +127,7 @@ architecture RTL of LH5810 is
     signal irq_r  : std_logic := '0';
     signal pb7_r  : std_logic := '0';
     signal cl1_r  : std_logic := '0';
+    signal p_phi_r : std_logic := '0';   -- PΦ sampled on the previous ΦOS edge
 
     -- Data bus drive
     signal d_out     : std_logic_vector(7 downto 0);
@@ -243,6 +244,7 @@ begin
             irq_r       <= '0';
             pb7_r       <= '0';
             cl1_r       <= '0';
+            p_phi_r     <= '0';
             d_out       <= (others => '0');
             d_drive     <= '0';
 
@@ -255,6 +257,7 @@ begin
             irq_r <= IRQ;
             pb7_r <= PB(7);
             cl1_r <= CL1;
+            p_phi_r <= P_PHI;
 
             -- Interrupt flag set on rising edges
             if (IRQ = '1') and (irq_r = '0') and (MSK_REG(0) = '1') then
@@ -309,12 +312,12 @@ begin
             end if;
 
             -- ============================================================
-            -- OPC register can also be latched on falling edge of PΦ
-            -- (section 3-3-2 ⑧: "contents of data bus latched to OPC at
-            --  the falling edge of the external input clock PΦ")
-            -- -> now sampled ob high level of P_PHI
+            -- OPC register is latched from the data bus on the falling edge of PΦ
+            -- (section 3-3-2 item 8: "contents of data bus latched to OPC at the
+            -- falling edge of the external input clock PΦ"). The falling edge is
+            -- detected on the ΦOS rising edge that follows it.
             -- ============================================================
-            if P_PHI = '1' then
+            if (p_phi_r = '1') and (P_PHI = '0') then
                 OPC_REG <= D;
             end if;
 

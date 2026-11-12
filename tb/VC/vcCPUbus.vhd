@@ -140,6 +140,7 @@ begin
             WaitForClock(Clk);
             WaitForClock(Clk);
             P_PHI <= '0' after tpd_Clk_Write;
+            WaitForClock(Clk); -- hold D through the PΦ falling edge
           end if;
 
           -- Reset signals after transaction

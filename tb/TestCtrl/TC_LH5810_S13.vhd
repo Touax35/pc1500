@@ -1,0 +1,155 @@
+-------------------------------------------------------------------------------
+-- TC_LH5810_S13 : suite section 13, functional register map.
+--
+-- Test cases TC-LH5810-1301 to TC-LH5810-1307. TC-LH5810-1300 (F writable) is
+-- not implemented here: F has no observable effect until phase 8.
+-------------------------------------------------------------------------------
+architecture TC_LH5810_S13 of TestCtrl_LH5810 is
+
+  signal TestDone : BarrierType;
+  shared variable RV : RandomPType;
+
+  -- TC-LH5810-1301 : OPC readable and writable; PC pins follow OPC.
+begin
+
+  ControlProc : process
+  begin
+    SetTestName("S13_Functional_Register_Map");
+    wait until nReset = '1';
+    WaitForBarrier(TestDone, 100 ms);
+    EndOfTestReports;
+    std.env.stop;
+    wait;
+  end process ControlProc;
+
+  LH5810Proc : process
+    variable id : AlertLogIDType;
+
+  procedure test_1301(id : AlertLogIDType) is
+    variable WriteData, ReadData : std_logic_vector(7 downto 0);
+  begin
+    for n in 0 to 7 loop
+      WriteData := RV.RandSlv(0, 255, 8);
+      Write(CPURec, RS_OPC_REG, WriteData);
+      Read(CPURec, RS_OPC_REG, ReadData);
+      AffirmIfEqual(id, ReadData, WriteData, "TC-LH5810-1301 OPC readback");
+      WaitForClock(CPURec, 1);
+      AffirmIfEqual(id, to_x01(Obs_PC), WriteData, "TC-LH5810-1301 PC pins follow OPC");
+    end loop;
+    Write(CPURec, RS_OPC_REG, x"00");
+  end procedure test_1301;
+
+  -- TC-LH5810-1302 : G readable and writable.
+  procedure test_1302(id : AlertLogIDType) is
+    variable WriteData, ReadData : std_logic_vector(7 downto 0);
+  begin
+    for n in 0 to 7 loop
+      WriteData := RV.RandSlv(0, 255, 8);
+      Write(CPURec, RS_G_REG, WriteData);
+      Read(CPURec, RS_G_REG, ReadData);
+      AffirmIfEqual(id, ReadData, WriteData, "TC-LH5810-1302 G readback");
+    end loop;
+    Write(CPURec, RS_G_REG, x"00");
+  end procedure test_1302;
+
+  -- TC-LH5810-1303 : MSK3:0 take all 16 combinations.
+  procedure test_1303(id : AlertLogIDType) is
+    variable ReadData : std_logic_vector(7 downto 0);
+  begin
+    for m in 0 to 15 loop
+      Write(CPURec, RS_MSK_REG, std_logic_vector(to_unsigned(m, 8)));
+      Read(CPURec, RS_MSK_REG, ReadData);
+      AffirmIfEqual(id, ReadData(3 downto 0), std_logic_vector(to_unsigned(m, 4)),
+                    "TC-LH5810-1303 MSK3:0 combination");
+    end loop;
+    Write(CPURec, RS_MSK_REG, x"00");
+  end procedure test_1303;
+
+  -- TC-LH5810-1304 : IF1:IF0 follow CPU writes. MSK is zero so that no
+  -- interrupt flag is set by hardware while the test runs.
+  procedure test_1304(id : AlertLogIDType) is
+    variable ReadData : std_logic_vector(7 downto 0);
+  begin
+    Write(CPURec, RS_MSK_REG, x"00");
+    for m in 0 to 3 loop
+      Write(CPURec, RS_IF_REG, std_logic_vector(to_unsigned(m, 8)));
+      Read(CPURec, RS_IF_REG, ReadData);
+      AffirmIfEqual(id, ReadData(1 downto 0), std_logic_vector(to_unsigned(m, 2)),
+                    "TC-LH5810-1304 IF1:IF0 combination");
+    end loop;
+    Write(CPURec, RS_IF_REG, x"00");
+  end procedure test_1304;
+
+  -- TC-LH5810-1305 : OPA buffers PA in both directions.
+  procedure test_1305(id : AlertLogIDType) is
+    variable ReadData : std_logic_vector(7 downto 0);
+  begin
+    -- Output mode: PA pins carry OPA
+    Write(CPURec, RS_DDA_REG, x"FF");
+    Write(CPURec, RS_OPA_REG, x"C3");
+    WaitForClock(CPURec, 1);
+    AffirmIfEqual(id, to_x01(Obs_PA), x"C3", "TC-LH5810-1305 output mode: PA follows OPA");
+
+    -- Input mode: PA pins are read into the CPU, OPA is not driving them
+    Write(CPURec, RS_DDA_REG, x"00");
+    Drv_PA_PULL <= x"69";
+    WaitForClock(CPURec, 1);
+    Read(CPURec, RS_OPA_REG, ReadData);
+    AffirmIfEqual(id, to_x01(ReadData), x"69", "TC-LH5810-1305 input mode: OPA read returns the PA pins");
+    Drv_PA_PULL <= "HHHHHHHH";
+    Write(CPURec, RS_DDA_REG, x"00");
+  end procedure test_1305;
+
+  -- TC-LH5810-1306 : OPB buffers PB in both directions.
+  procedure test_1306(id : AlertLogIDType) is
+    variable ReadData : std_logic_vector(7 downto 0);
+  begin
+    Write(CPURec, RS_DDB_REG, x"FF");
+    Write(CPURec, RS_OPB_REG, x"3C");
+    WaitForClock(CPURec, 1);
+    AffirmIfEqual(id, to_x01(Obs_PB), x"3C", "TC-LH5810-1306 output mode: PB follows OPB");
+
+    Write(CPURec, RS_DDB_REG, x"00");
+    Drv_PB_PULL <= x"96";
+    WaitForClock(CPURec, 1);
+    Read(CPURec, RS_OPB_REG, ReadData);
+    AffirmIfEqual(id, to_x01(ReadData), x"96", "TC-LH5810-1306 input mode: OPB read returns the PB pins");
+    Drv_PB_PULL <= "HHHHHHHH";
+  end procedure test_1306;
+
+  -- TC-LH5810-1307 : each DDB bit controls its own PB pin. The PB pins are
+  -- driven low by OPB=00 where DDB=1, and read high from the pull-up elsewhere.
+  procedure test_1307(id : AlertLogIDType) is
+    variable expected : std_logic_vector(7 downto 0);
+  begin
+    Write(CPURec, RS_OPB_REG, x"00");
+    for i in 0 to 7 loop
+      Write(CPURec, RS_DDB_REG, std_logic_vector(to_unsigned(2**i, 8)));
+      expected := (others => '1');
+      expected(i) := '0';
+      WaitForClock(CPURec, 1);
+      AffirmIfEqual(id, to_x01(Obs_PB), expected, "TC-LH5810-1307 only the DDB bit set drives its PB pin");
+    end loop;
+    Write(CPURec, RS_DDB_REG, x"00");
+  end procedure test_1307;
+  begin
+    RV.InitSeed("S13");
+    Drv_PA_PULL <= "HHHHHHHH";
+    Drv_PB_PULL <= "HHHHHHHH";
+    WaitForClock(CPURec, 2);
+    wait until nReset = '1';
+    WaitForClock(CPURec, 2);
+
+    id := NewID("TC-LH5810-1301"); test_1301(id);
+    id := NewID("TC-LH5810-1302"); test_1302(id);
+    id := NewID("TC-LH5810-1303"); test_1303(id);
+    id := NewID("TC-LH5810-1304"); test_1304(id);
+    id := NewID("TC-LH5810-1305"); test_1305(id);
+    id := NewID("TC-LH5810-1306"); test_1306(id);
+    id := NewID("TC-LH5810-1307"); test_1307(id);
+
+    WaitForBarrier(TestDone);
+    wait;
+  end process LH5810Proc;
+
+end architecture TC_LH5810_S13;

@@ -1,155 +1,101 @@
 # T5810 Build and Simulation
 
-Status: **the build works with GHDL 6.0.0 and `--std=08`, and all seven test architectures pass.** See [Results](#results).
+Status (2026-11-12): the build works with GHDL 6.0.0 and `--std=08`. All 34 suite test cases implemented in phase 1 pass, and the five legacy test runs pass. The other 96 suite test cases are not implemented yet; see `PLAN.md`.
 
 ## Tools
 
 | Tool | Location | Notes |
 |------|----------|-------|
-| GHDL 6.0.0 (LLVM backend) | `/Users/lionel/ghdl/bin/ghdl` | Not on `PATH`. `/opt/homebrew/bin/ghdl` is a dangling symlink, so do not use it. |
+| GHDL 6.0.0 (LLVM backend) | `/Users/lionel/ghdl/bin/ghdl` | Not on `PATH`. `/opt/homebrew/bin/ghdl` is a dangling symlink, so do not use it. The runner uses `ghdl` on `PATH` if present, otherwise this path. |
 
 ## Repository layout (T5810/)
 
 | Path | Contents |
 |------|----------|
-| `src/LH5810_pkg.vhd` | Package `LH5810_PKG`. |
-| `src/LH5810.vhd` | DUT entity `LH5810`, architecture `RTL`. |
-| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810`. Instantiates the DUT, the VC models and `TestCtrl_LH5810`. |
-| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` and its architecture `UartTest1`. |
-| `tb/TestCtrl/TC*.vhd` | Six more architectures of `TestCtrl_LH5810`, one test each. |
+| `src/LH5810_pkg.vhd`, `src/LH5810.vhd` | Package `LH5810_PKG` and DUT entity `LH5810` (architecture `RTL`). |
+| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810`. Instantiates the DUT, the verification components and `TestCtrl_LH5810`, and connects the observation and drive ports of the test controller. |
+| `tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S12`, … `cfg_TC_004`). |
+| `tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
+| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` with its legacy architecture `UartTest1`. |
+| `tb/TestCtrl/TC_LH5810_S01.vhd` | Section 1 (CPU interface), test cases 100–117. |
+| `tb/TestCtrl/TC_LH5810_S12.vhd` | Section 12 (data bus), test cases 1200–1203. |
+| `tb/TestCtrl/TC_LH5810_S13.vhd` | Section 13 (register map), test cases 1301–1307. |
+| `tb/TestCtrl/TC_LH5810_S14.vhd` | Section 14 (operation decode), test cases 1400–1405. |
+| `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
 | `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`. |
 | `tb/TestCtrl%/` | Stale, untracked copy of part of `tb/TestCtrl/`. **Do not compile it.** |
+| `tools/run_tests.sh` | The regression runner. |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
 ## Running the tests
 
 ```sh
-tools/run_tests.sh                    # all seven test cases
-tools/run_tests.sh TC-LH5810-101      # one test case
+tools/run_tests.sh                    # all section runs and legacy runs
+tools/run_tests.sh S01                # one section run: its test case IDs
+tools/run_tests.sh TC_002             # one legacy run
 tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
 ```
 
-The script builds OSVVM, the DUT and the testbench into `build/` (ignored by git), then elaborates and runs one VHDL configuration per test case. It prints one verdict per test case and exits 1 if any test fails. Each configuration is in `tb/LH5810/tb_configs.vhd` and is named `cfg_<test ID with - replaced by _>`.
+The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by git). It then elaborates and runs one configuration per run.
 
-The rest of this file describes the same steps by hand.
+- **Section runs** (`S01`, `S12`, `S13`, `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
+- **Legacy runs** (`UartTest1`, `TC_001` … `TC_004`) report one verdict per run.
+- The summary lists the suite test cases from `doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
 
-## Build
+Exit status is 0 only when every test case that ran passed.
 
-Run from a scratch directory outside the repository. Nothing is written into the submodule.
+## Build steps
 
-```sh
-GHDL=/Users/lionel/ghdl/bin/ghdl
-R=/Users/lionel/Projects/CCLH5801/T5810
-O=$R/vendor/OsvvmLibraries/osvvm
-C=$R/vendor/OsvvmLibraries/Common/src
-A="$GHDL -a --std=08 -frelaxed"
-mkdir -p build && cd build
-```
+The runner is the reference for the exact commands. In outline:
 
-### 1. `osvvm` library
+1. **OSVVM `osvvm` library:** the files listed in `osvvm/osvvm.pro`, in order. The `deprecated/` variants are used for `--std=08`.
+2. **OSVVM `osvvm_common` library:** the files listed in `Common/src/build.pro`, in order, with the same `deprecated/` branches.
+3. **DUT:** `src/LH5810_pkg.vhd` and `src/LH5810.vhd`, into both `LH5810` and `work`, because the testbench uses `library LH5810;` and `entity work.LH5810(RTL)`.
+4. **Testbench:** the package, the verification components, the test architectures, `tbLH5810.vhd` and `tb_configs.vhd`, into `work`.
+5. **Run:** `ghdl -e` on `cfg_<run>`, then `ghdl -r --stop-time=500ms`.
 
-Order follows `osvvm/osvvm.pro`. For `--std=08` the VHDL-2019 packages are replaced by the stubs in `deprecated/`.
-
-```sh
-for f in IfElsePkg OsvvmTypesPkg SetGetBoundedGenericPkg SetGetBoundedPkg_Instances \
-  OsvvmScriptSettingsPkg OsvvmScriptSettingsPkg_default OsvvmSettingsPkg OsvvmSettingsPkg_default \
-  TextUtilPkg FileUtilPkg ResolutionPkg NamePkg OsvvmGlobalPkg CoverageVendorApiPkg_default \
-  NameStorePkg TranscriptBasePkg \
-  deprecated/LanguageSupport2019Pkg_c deprecated/FileLinePathPkg_c deprecated/AssertApiPkg_c \
-  AlertLogPkg IdFifoPtPkg TbUtilPkg MessageListPkg SortListPkg_int RandomBasePkg RandomPkg \
-  RandomProcedurePkg CoveragePkg CoveragePtPkg DelayCoveragePkg ResizePkg \
-  deprecated/DynamicVectorPkg_IntV_c deprecated/DynamicVectorPkg_slv_c \
-  ScoreboardGenericPkg ScoreboardPkg_IntV ScoreboardPkg_slv ScoreboardPkg_int \
-  ScoreboardPkg_signed ScoreboardPkg_unsigned MemorySupportPkg MemoryGenericPkg MemoryPkg \
-  TranscriptPkg ReportPkg deprecated/RandomPkg2019_c ClockResetPkg OsvvmContext
-do $A --work=osvvm $O/$f.vhd || break; done
-```
-
-### 2. `osvvm_common` library
-
-Order follows `Common/src/build.pro`, again taking the `deprecated/` branch.
-
-```sh
-for f in ModelParametersPtPkg ModelParametersSingletonPkg FifoFillPkg_slv \
-  deprecated/StreamTransactionPkg deprecated/StreamTransactionArrayPkg \
-  deprecated/AddressBusTransactionPkg deprecated/AddressBusTransactionArrayPkg \
-  deprecated/AddressBusResponderTransactionPkg deprecated/AddressBusResponderTransactionArrayPkg \
-  AddressBusVersionCompatibilityPkg InterruptGlobalSignalPkg \
-  deprecated/InterruptHandler_c deprecated/InterruptHandlerComponentPkg_c \
-  InterruptGeneratorBit InterruptGeneratorBitVti InterruptGeneratorComponentPkg OsvvmCommonContext
-do $A --work=osvvm_common $C/$f.vhd || break; done
-```
-
-### 3. DUT
-
-The testbench has `library LH5810;` and also instantiates `entity work.LH5810(RTL)`, so the DUT goes into both libraries.
-
-```sh
-for lib in LH5810 work; do
-  $A --work=$lib $R/src/LH5810_pkg.vhd
-  $A --work=$lib $R/src/LH5810.vhd
-done
-```
-
-### 4. Testbench, one test
-
-```sh
-for f in vcPort vcUartTX vcUartRX vcCPUbus; do $A --work=work $R/tb/VC/$f.vhd; done
-$A --work=work $R/tb/TestCtrl/TestCtrl_LH5810.vhd
-$A --work=work $R/tb/TestCtrl/TC-LH5810-100.vhd     # omit this line to run UartTest1
-$A --work=work $R/tb/LH5810/tbLH5810.vhd
-$GHDL -e --std=08 -frelaxed --work=work tbLH5810
-$GHDL -r --std=08 -frelaxed --work=work tbLH5810 --stop-time=500ms
-```
-
-OSVVM prints the verdict on the `DONE` line and writes `OsvvmRun.yml` plus `OsvvmTemp*_alerts.yml` in the run directory. GHDL's exit code is 0 even when the test reports errors, so read the `DONE` line.
-
-The OSVVM sources produce many `-Whide` warnings. They are harmless.
+All options: `--std=08 -frelaxed`. OSVVM prints many `-Whide` warnings; they are harmless.
 
 ## Results
 
-Run on 2026-11-12 with GHDL 6.0.0, `--std=08`.
+Run on 2026-11-12, GHDL 6.0.0, `--std=08`.
 
-| Architecture | File | Verdict | Passed / checked |
-|---|---|---|---|
-| `UartTest1` | `TestCtrl_LH5810.vhd` | PASSED | 694 / 694 |
-| `TC_001` | `TC-LH5810-100.vhd` | PASSED | 115 / 115 |
-| `TC_001` | `TC-LH5810-101.vhd` | PASSED | 500 / 500 |
-| `TC_001` | `TC_001.vhd` | PASSED | 101 / 101 |
-| `TC_002` | `TC_002.vhd` | PASSED | 808 / 808 |
-| `TC_003` | `TC_003.vhd` | PASSED | 3 / 3 |
-| `TC_004` | `TC_004.vhd` | PASSED | 3 / 3 |
-
-Before the test fixes listed below, six of the seven reported errors. None of those errors came from the RTL.
-
-The fixed tests were checked against two deliberately broken copies of the DUT:
-
-| Injected fault | Tests that fail | Tests that still pass |
+| Run | Test cases | Result |
 |---|---|---|
-| OPA and OPB write decode swapped | `TC_001.vhd`, `TC_002.vhd`, `TC-LH5810-100.vhd`, `TC-LH5810-101.vhd` | `TC_003.vhd` |
-| Read of U does not clear RD | `TC_003.vhd`, `TC_004.vhd` | `TC_001.vhd` |
+| `S01` | 100–105, 107–117 (17) | all pass |
+| `S12` | 1200–1203 (4) | all pass |
+| `S13` | 1301–1307 (7) | all pass |
+| `S14` | 1400–1405 (6) | all pass |
+| `UartTest1` | legacy, 694 checks | pass |
+| `TC_001` … `TC_004` | legacy | pass |
 
-Notes:
+TC-LH5810-106 (F write) and TC-LH5810-1300 (F writable) are deferred to phase 8, because F has no observable effect before the modulation functions are implemented.
 
-- **`UartTest1`** runs all its stimulus and the scoreboard checks 8 transmitted bytes. The run ends on the 100 ms barrier timeout because `ReceiverProc` waits for 100 bytes and `LH5810Proc` never joins the barrier.
-- **`TC_004.vhd`** is a copy of `TC_003.vhd` with a different architecture name.
-- `TC_001.vhd` to `TC_004.vhd` all call `SetTestName("Uart_Transmitter_Test_1")`, so their `DONE` lines and report files carry that name.
+### Fault injection
 
-## Coverage limits
+Each intended fault was injected into a copy of the RTL, then the four section runs were run. The table lists the test cases that failed.
 
-- `doc/LH5810_Test_Specification_Suite.md` defines test cases up to TC-LH5810-1400. Only 100 and 101 exist as testbench code, plus the older `UartTest1` and `TC_001`–`TC_004`.
-- Interrupts, wait control, the F register, serial receive beyond one byte and modulated serial mode are not checked by any test.
+| Injected fault | Failing test cases |
+|---|---|
+| PΦ latch on the high level instead of the falling edge | 1404 |
+| OPA and OPB write decode swapped | 100, 101, 113, 1305, 1400 |
+| Divider reset (RS=0100) does nothing | 117 |
+| Read of U also resets the divider | 1405 |
+| Read of U does not clear RD | 102, 1400, 1401 |
+| IF bit 2 (RD) writable by the CPU | 110 |
 
-## Testbench changes
+The old PΦ latch is caught only by 1404. TC-107 gives the same final OPC value either way. TC-1405 checks that neighbouring operations do not reset the divider; the reset itself is checked by TC-117.
 
-Compile fixes:
+## Known limits of the phase 1 tests
 
-- `tb/VC/vcPort.vhd`: `TransRec.Ack <= '0'` changed to `<= 0`. `Ack` is an integer in this OSVVM version.
-- `tb/VC/vcUartRX.vhd`: generics renamed to `MODEL_ID_NAME`, `BAUD_PERIOD`, `SAMPLE_POINT` to match the component declaration in `tbLH5810.vhd` and the other VCs.
+- **TC-109:** CL1 and SD1 are checked at their idle levels only, because the UART transmitter VC drives those pins.
+- **TC-1202:** D0–D7 are checked for high impedance only in idle windows.
+- **TC-1400:** the RS=0111 write (F) has no read check.
+- **TC-104:** SD0 is sampled mid-cycle with a fixed 10 ns step from the start bit, with G = 00 (one step per ΦOS cycle).
 
-Test fixes. A read at `RS=1110` / `RS=1111` returns the PA / PB pins, not the OPA / OPB latch (`doc/LH5810_specification.md`, section 3-4-1). The testbench pulls input pins high.
+## Testbench notes
 
-- `TC_001.vhd`, `TC-LH5810-100.vhd`: set DDA / DDB to `FF` before reading OPA / OPB back.
-- `TC-LH5810-101.vhd`: keeps arbitrary data in DDA / DDB. The expected port read is now `(latch and dir) or (not dir)`.
-- `TC_002.vhd`: performs only the operations in the section 3-4-1 table. It checks OPC, G, DDA, DDB on 8 bits, MSK on bits 3:0, IF on bits 1:0, and OPA / OPB as pin reads. `RS=0100`, L and F are written without a read check, and U is read without a value check.
-- `TC_003.vhd`, `TC_004.vhd`: the RD mask is now the constant `x"04"`. The test waits for RD to be set, reads U, then reads IF again to check that RD is cleared.
+- **Observation and drive through ports.** The test controller reads the DUT pins through `Obs_*` ports and drives PA_PULL, PB_PULL and IRQ through `Drv_*` ports. VHDL-2008 external names were tried first, but GHDL 6.0.0 fails on them: a signal assignment to an external name crashes the compiler, and an external read fails at run time with a null access.
+- **Procedures inside the test process.** GHDL rejects architecture-level procedures that refer to the entity's ports directly. The section architectures therefore declare their test procedures inside the test process.
+- **Pull-ups.** `PA_PULL` and `PB_PULL` default to weak `'H'`, so a port in output mode is not disturbed. Pin reads are converted with `to_x01` before comparison.
+- **Settling after writes.** A pin is updated one clock after the write call returns, so each probe after a write waits one clock.

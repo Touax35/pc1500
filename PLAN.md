@@ -139,6 +139,31 @@ Deferred, because the exit criterion does not need them:
 
 ### Phase 1 — CPU interface, data bus, register map and decode
 
+**Status: done (2026-11-12), 34 of 36 test cases, two deferred.**
+
+Implemented and passing (section runs `S01`, `S12`, `S13`, `S14`):
+- 100–105, 107–117 (17 of 18; 106 deferred)
+- 1200–1203 (4 of 4)
+- 1301–1307 (7 of 8; 1300 deferred)
+- 1400–1405 (6 of 6)
+
+Deferred to phase 8: TC-LH5810-106 and TC-LH5810-1300, both F-register tests. F has no observable effect until the modulation functions are tested.
+
+Decisions applied:
+- **D8 (PΦ latch):** OPC is latched on the PΦ falling edge. The RTL samples PΦ on each ΦOS rising edge and latches D when PΦ has just fallen. The VC holds D for one more clock after PΦ falls.
+- **TC-LH5810-1404 redefined:** OPC does not change while PΦ is high. A monitor process counts PC changes during PΦ high. The original requirement (latch only when a latch operation is selected) has no operation in the table.
+- **D9 (chip select):** unchanged. ME0 stays in the chip select.
+
+Changes to the testbench, from GHDL limits found on the way:
+- The test controller gained observation ports (`Obs_*`, connected to the DUT pins) and drive ports (`Drv_*`, connected to IRQ and the pull-ups). VHDL-2008 external names were tried first but fail under GHDL 6.0.0.
+- Test procedures are declared inside each test process. GHDL rejects architecture-level procedures that refer to entity ports.
+- The per-test-case verdicts come from the OSVVM alerts file, one alert ID per test case, created with `NewID`.
+- TC-LH5810-100 and TC-LH5810-101 moved into `TC_LH5810_S01`. Their old architectures were removed.
+
+Verified against faults: six injected faults each fail the intended test case (see `BUILD.md`). The old PΦ latch is caught only by 1404.
+
+Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in idle windows only; TC-1400 does not check the F write.
+
 | Suite section | Test cases |
 |---|---|
 | 1. CPU Interface & Register Access | 100–117 (18) |

@@ -153,7 +153,17 @@ architecture TestHarness of tbLH5810 is
       StreamRxRec : inout StreamRecType;
       StreamTxRec : inout StreamRecType;
       CPURec      : inout AddressBusRecType;
-      PortsRec    : inout StreamRecType
+      PortsRec    : inout StreamRecType;
+      Obs_D       : in    std_logic_vector(7 downto 0);
+      Obs_PA      : in    std_logic_vector(7 downto 0);
+      Obs_PB      : in    std_logic_vector(7 downto 0);
+      Obs_PC      : in    std_logic_vector(7 downto 0);
+      Obs_SD0     : in    std_logic;
+      Obs_CL0     : in    std_logic;
+      Obs_P_PHI   : in    std_logic;
+      Drv_IRQ     : out   std_logic;
+      Drv_PA_PULL : out   std_logic_vector(7 downto 0);
+      Drv_PB_PULL : out   std_logic_vector(7 downto 0)
     );
   end component;
 
@@ -267,7 +277,17 @@ begin
       StreamRxRec => StreamRxRec,
       StreamTxRec => StreamTxRec,
       CPURec      => CPURec,
-      PortsRec    => PortsRec
+      PortsRec    => PortsRec,
+      Obs_D       => D,
+      Obs_PA      => PA,
+      Obs_PB      => PB,
+      Obs_PC      => PC,
+      Obs_SD0     => SD0,
+      Obs_CL0     => CL0,
+      Obs_P_PHI   => P_PHI,
+      Drv_IRQ     => IRQ,
+      Drv_PA_PULL => PA_PULL,
+      Drv_PB_PULL => PB_PULL
     );
 
 end architecture TestHarness;

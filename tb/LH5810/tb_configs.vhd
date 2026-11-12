@@ -1,10 +1,43 @@
 -------------------------------------------------------------------------------
--- Test case configurations for tbLH5810.
+-- Test configurations for tbLH5810.
 --
--- One configuration per test case. tools/run_tests.sh elaborates the
--- configuration named cfg_<test ID with - replaced by _>.
+-- One configuration per test run. tools/run_tests.sh elaborates the
+-- configuration named cfg_<run name with - replaced by _>. Section runs
+-- (S01, S12, S13, S14) report one verdict per suite test case ID.
 -------------------------------------------------------------------------------
 library work;
+
+configuration cfg_S01 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S01);
+    end for;
+  end for;
+end configuration cfg_S01;
+
+configuration cfg_S12 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S12);
+    end for;
+  end for;
+end configuration cfg_S12;
+
+configuration cfg_S13 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S13);
+    end for;
+  end for;
+end configuration cfg_S13;
+
+configuration cfg_S14 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S14);
+    end for;
+  end for;
+end configuration cfg_S14;
 
 configuration cfg_UartTest1 of tbLH5810 is
   for TestHarness
@@ -45,19 +78,3 @@ configuration cfg_TC_004 of tbLH5810 is
     end for;
   end for;
 end configuration cfg_TC_004;
-
-configuration cfg_TC_LH5810_100 of tbLH5810 is
-  for TestHarness
-    for TestCtrl_1 : TestCtrl_LH5810
-      use entity work.TestCtrl_LH5810(TC_LH5810_100);
-    end for;
-  end for;
-end configuration cfg_TC_LH5810_100;
-
-configuration cfg_TC_LH5810_101 of tbLH5810 is
-  for TestHarness
-    for TestCtrl_1 : TestCtrl_LH5810
-      use entity work.TestCtrl_LH5810(TC_LH5810_101);
-    end for;
-  end for;
-end configuration cfg_TC_LH5810_101;
