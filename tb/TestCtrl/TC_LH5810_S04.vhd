@@ -82,7 +82,7 @@ begin
     PinCheck(id, PinsRec, PIN_PC, x"FF", "TC-LH5810-402 PC is FF before the reset");
 
     PinControl(PinsRec, CTRL_RESET, 3);
-    WaitForClock(CPURec, 2);
+    WaitForClock(CPURec, 5);   -- reset is applied in the background; wait for its release
     PinCheck(id, PinsRec, PIN_PC, x"00", "TC-LH5810-402 PC is low after the reset");
   end procedure test_402;
 

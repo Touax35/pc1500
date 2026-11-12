@@ -2,10 +2,10 @@
 -- File       : vcLH5810Pins.vhd
 -- Description: Virtual pin model for the LH5810 testbench. Observes the DUT
 --              pins that the tests read, drives the external inputs that the
---              tests set (IRQ and the port pull-ups), and runs the pin
---              monitors that the tests need (PC changes while PΦ is high,
---              CL0 toggles). Replaces the Obs_* / Drv_* ports of
---              TestCtrl_LH5810.
+--              tests set (IRQ and the port pull-ups), runs the pin monitors
+--              that the tests need (PC changes while PΦ is high, CL0
+--              transitions), and controls the reset (nResetCtl). Replaces
+--              the Obs_* / Drv_* ports of TestCtrl_LH5810.
 -- Author     : LioneL@Tchernatins.ky
 -- Date       :
 --
@@ -15,10 +15,13 @@
 --   CHECK : ParamToModel selects a pin. Compares the pin, read with to_x01,
 --           with DataToModel(7 downto 0).
 --   SEND  : ParamToModel selects the target (see SEND_* below), DataToModel
---           gives the value.
+--           gives the value. Use the three-argument Send with the selector
+--           as Param: the two-argument Send overwrites ParamToModel.
 --   WAIT_FOR_CLOCK : waits on Clk.
 --
--- Monitor counts are relative to the last SEND_CLEAR_MON.
+-- SEND_RESET returns at once. The reset runs in ResetProc, so a test can
+-- check the pins while reset is held.
+-- Monitor counts are relative to the last SEND_CLEAR.
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -36,24 +39,25 @@ entity vcLH5810Pins is
     MODEL_ID_NAME : string := ""
   );
   port (
-    Clk      : in    std_logic;
-    nResetCtl : out  std_logic := '1';     -- reset control, ANDed with the power-on reset in tbLH5810
+    Clk       : in    std_logic;
+    nResetCtl : out   std_logic := '1';    -- reset control, ANDed with the power-on reset in tbLH5810
 
     -- Observed DUT pins (read only)
-    D        : in    std_logic_vector(7 downto 0);
-    PA       : in    std_logic_vector(7 downto 0);
-    PB       : in    std_logic_vector(7 downto 0);
-    PC       : in    std_logic_vector(7 downto 0);
-    SD0      : in    std_logic;
-    CL0      : in    std_logic;
-    P_PHI    : in    std_logic;
+    D         : in    std_logic_vector(7 downto 0);
+    PA        : in    std_logic_vector(7 downto 0);
+    PB        : in    std_logic_vector(7 downto 0);
+    PC        : in    std_logic_vector(7 downto 0);
+    SD0       : in    std_logic;
+    CL0       : in    std_logic;
+    P_PHI     : in    std_logic;
+    INT_OUT   : in    std_logic;
 
     -- Driven external inputs
-    IRQ      : out   std_logic := '0';
-    PA_PULL  : out   std_logic_vector(7 downto 0) := (others => 'H');
-    PB_PULL  : out   std_logic_vector(7 downto 0) := (others => 'H');
+    IRQ       : out   std_logic := '0';
+    PA_PULL   : out   std_logic_vector(7 downto 0) := (others => 'H');
+    PB_PULL   : out   std_logic_vector(7 downto 0) := (others => 'H');
 
-    TransRec : inout StreamRecType
+    TransRec  : inout StreamRecType
   );
 end entity vcLH5810Pins;
 
@@ -68,6 +72,7 @@ architecture Behavioral of vcLH5810Pins is
   constant GET_SD0     : integer := 4;
   constant GET_CL0     : integer := 5;
   constant GET_P_PHI   : integer := 6;
+  constant GET_INT     : integer := 7;
   -- Monitor queries (GET)
   constant GET_PHI_VIOL    : integer := 8;   -- PC changes while PΦ high
   constant GET_CL0_TOGGLES : integer := 9;   -- CL0 transitions
@@ -88,6 +93,10 @@ architecture Behavioral of vcLH5810Pins is
   signal Cl0Toggle : natural := 0;
   signal Cl0LastNs : natural := 0;
 
+  -- Reset request, written only by TransactionHandler; ResetProc drives nResetCtl
+  signal ResetSeq    : natural := 0;         -- incremented for each SEND_RESET
+  signal ResetCycles : natural := 0;         -- cycles of the latest SEND_RESET
+
   -- Returns the raw value of the pin selected by Sel, in bit 0 for single-bit pins
   function ReadPin(
     Sel    : integer;
@@ -97,7 +106,8 @@ architecture Behavioral of vcLH5810Pins is
     PC_v   : std_logic_vector(7 downto 0);
     SD0_v  : std_logic;
     CL0_v  : std_logic;
-    PHI_v  : std_logic
+    PHI_v  : std_logic;
+    INT_v  : std_logic
   ) return std_logic_vector is
     variable Result : std_logic_vector(7 downto 0) := (others => '0');
   begin
@@ -109,6 +119,7 @@ architecture Behavioral of vcLH5810Pins is
       when GET_SD0   => Result(0) := SD0_v;
       when GET_CL0   => Result(0) := CL0_v;
       when GET_P_PHI => Result(0) := PHI_v;
+      when GET_INT   => Result(0) := INT_v;
       when others    => null;
     end case;
     return Result;
@@ -124,6 +135,30 @@ begin
     ModelID <= NewID(IfElse(MODEL_ID_NAME /= "", MODEL_ID_NAME, "LH5810Pins_1"));
     wait;
   end process Initialize;
+
+  ------------------------------------------------------------
+  -- Reset control. The only driver of nResetCtl.
+  -- A request (ResetSeq changes) holds nResetCtl low for ResetCycles clock
+  -- edges, starting at the next edge.
+  ------------------------------------------------------------
+  ResetProc : process
+    variable Seen : natural := 0;
+    variable Left : natural := 0;
+  begin
+    loop
+      wait until rising_edge(Clk);
+      if ResetSeq /= Seen then
+        Seen := ResetSeq;
+        Left := ResetCycles;
+      end if;
+      if Left > 0 then
+        nResetCtl <= '0';
+        Left := Left - 1;
+      else
+        nResetCtl <= '1';
+      end if;
+    end loop;
+  end process ResetProc;
 
   ------------------------------------------------------------
   -- Pin monitors
@@ -178,7 +213,7 @@ begin
               Value := std_logic_vector(to_unsigned(Cl0LastNs, 32));
             when others =>
               wait for SampleNs * 1 ns;
-              Observed := ReadPin(Sel, D, PA, PB, PC, SD0, CL0, P_PHI);
+              Observed := ReadPin(Sel, D, PA, PB, PC, SD0, CL0, P_PHI, INT_OUT);
               Value := SafeResize(Observed, 32);
           end case;
           TransRec.DataFromModel <= SafeResize(Value, 32);
@@ -190,11 +225,11 @@ begin
           Sel := to_integer(unsigned(TransRec.ParamToModel));
           Expected := SafeResize(TransRec.DataToModel, 8);
           wait for SampleNs * 1 ns;
-          Observed := to_x01(ReadPin(Sel, D, PA, PB, PC, SD0, CL0, P_PHI));
+          Observed := to_x01(ReadPin(Sel, D, PA, PB, PC, SD0, CL0, P_PHI, INT_OUT));
           AffirmIfEqual(ModelID, Observed, Expected, "LH5810 pin " & integer'image(Sel) & " check: ");
 
         ------------------------------------------------------
-        -- SEND: drive an input or set a monitor control
+        -- SEND: drive an input, set a monitor control, or request a reset
         ------------------------------------------------------
         when SEND =>
           Sel := to_integer(unsigned(TransRec.ParamToModel));
@@ -210,10 +245,9 @@ begin
             when SEND_SAMPLE  =>
               SampleNs := to_integer(unsigned(TransRec.DataToModel(15 downto 0)));
             when SEND_RESET   =>
-              -- Hold the reset for the given number of clock cycles, then release it
-              nResetCtl <= '0';
-              WaitForClock(Clk, to_integer(unsigned(TransRec.DataToModel(7 downto 0))));
-              nResetCtl <= '1';
+              -- ResetProc applies the reset; this only posts the request
+              ResetCycles <= to_integer(unsigned(TransRec.DataToModel(7 downto 0)));
+              ResetSeq    <= ResetSeq + 1;
             when others       =>
               Alert(ModelID, "Unknown SEND target: " & integer'image(Sel), FAILURE);
           end case;

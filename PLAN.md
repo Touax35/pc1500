@@ -139,7 +139,7 @@ Deferred, because the exit criterion does not need them:
 
 ### Phase 1 — CPU interface, data bus, register map and decode
 
-**Status: done (2026-11-12), 34 of 36 test cases, two deferred.**
+**Status: done (2026-11-12). 34 of 36 test cases implemented and passing; TC-106 and TC-1300 deferred. All 51 test cases in the current regression pass (phase 1 and phase 2 together).**
 
 Implemented and passing (section runs `S01`, `S12`, `S13`, `S14`):
 - 100–105, 107–117 (17 of 18; 106 deferred)
@@ -191,6 +191,8 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 - **Exit:** 12 test cases pass.
 
 ### Phase 3 — Reset and initial states
+
+**Status: done (2026-11-12). 12 test cases pass; TC-1112 is informational (logs only, no verdict).** RTL changes in `src/LH5810.vhd`: the divider is not reset (REQ-1012); SD0, INT and CL0 take their reset levels (high, low, low) while RESET is held (lh5810.pdf p.77). Mutation-checked: restoring the divider reset fails TC-1111, and removing the INT rule fails TC-1108. Not done: the three-cycle reset condition (REQ-1001). Reset is asynchronous, which the tests accept, and TC-1112 has no normative check.
 
 | Suite section | Test cases |
 |---|---|

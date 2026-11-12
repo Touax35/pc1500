@@ -89,7 +89,7 @@ begin
     PinCheck(id, PinsRec, PIN_PB, x"3C", "TC-LH5810-304 PB driven before the reset");
 
     PinControl(PinsRec, CTRL_RESET, 3);
-    WaitForClock(CPURec, 2);
+    WaitForClock(CPURec, 5);   -- reset is applied in the background; wait for its release
 
     Read(CPURec, RS_DDB_REG, r);
     AffirmIfEqual(id, r, x"00", "TC-LH5810-304 DDB is 00 after the reset");

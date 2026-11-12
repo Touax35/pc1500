@@ -236,7 +236,8 @@ begin
             rx_shift  <= (others => '0');
             tx_bitcnt <= 0;
             rx_bitcnt <= 0;
-            clk_div_cnt <= (others => '0');
+            -- The divider is not reset (lh5810.pdf p.77, REQ-LH5810-1012)
+            SD0         <= '1';          -- SD0 high during reset
             serial_clk  <= '0';
             serial_clk_r <= '0';
             wait_cnt    <= (others => '0');
@@ -478,7 +479,8 @@ begin
     -- Serial transmit clock output (CL0 pin)
     -- In internal clock mode (G3=0) and G4=1: output serial_clk
     -- ============================================================
-    CL0 <=      'Z'        when G_REG(3) = '1' or G_REG(4) = '0'
+    CL0 <=      '0'        when RESET = '1'                            -- low during reset
+           else 'Z'        when G_REG(3) = '1' or G_REG(4) = '0'
            else PHI_OS     when G_REG(2 downto 0) = "000"
            else serial_clk;
 
@@ -503,6 +505,7 @@ begin
     -- Asserted when any unmasked interrupt flag is set
     -- ============================================================
     INT_OUT <= '0' when (
+                    RESET = '1' or                              -- low during reset
                     (IF_REG(0) = '1' and MSK_REG(0) = '1') or   -- IRQ
                     (IF_REG(1) = '1' and MSK_REG(1) = '1') or   -- PB7
                     (IF_REG(2) = '1' and MSK_REG(2) = '1') or   -- RD

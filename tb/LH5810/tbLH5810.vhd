@@ -179,6 +179,7 @@ architecture TestHarness of tbLH5810 is
       SD0         : in    std_logic;
       CL0         : in    std_logic;
       P_PHI       : in    std_logic;
+      INT_OUT     : in    std_logic;
       IRQ         : out   std_logic;
       PA_PULL     : out   std_logic_vector(7 downto 0);
       PB_PULL     : out   std_logic_vector(7 downto 0);
@@ -307,6 +308,7 @@ begin
       SD0       => SD0,
       CL0       => CL0,
       P_PHI     => P_PHI,
+      INT_OUT   => INT_OUT,
       IRQ       => IRQ,
       PA_PULL   => PA_PULL,
       PB_PULL   => PB_PULL,

@@ -134,7 +134,7 @@ begin
     PinCheck(id, PinsRec, PIN_PA, x"5A", "TC-LH5810-204 PA driven before the reset");
 
     PinControl(PinsRec, CTRL_RESET, 3);
-    WaitForClock(CPURec, 2);
+    WaitForClock(CPURec, 5);   -- reset is applied in the background; wait for its release
 
     Read(CPURec, RS_DDA_REG, r);
     AffirmIfEqual(id, r, x"00", "TC-LH5810-204 DDA is 00 after the reset");

@@ -52,6 +52,7 @@ package LH5810_TbPkg is
   constant PIN_SD0     : integer := 4;
   constant PIN_CL0     : integer := 5;
   constant PIN_P_PHI   : integer := 6;
+  constant PIN_INT     : integer := 7;
 
   -- Monitor queries for QueryCount (GET_* in vcLH5810Pins)
   constant Q_PHI_VIOL    : integer := 8;
