@@ -376,6 +376,13 @@ begin
                             d_out <= DDB_REG;
                         when "1110" =>   -- OPA: read returns PA pin values
                             d_out <= PA;
+                            -- Input bits (DDA=0): the PA pin contents are loaded into OPA
+                            -- (spec 3-3-2 item 6, lh5810.pdf p.72). Output bits keep OPA.
+                            for i in 0 to 7 loop
+                                if DDA_REG(i) = '0' then
+                                    OPA_REG(i) <= to_x01(PA(i));
+                                end if;
+                            end loop;
                         when "1111" =>   -- OPB: read returns PB pin values
                             d_out <= PB;
                         when "0111" =>   -- F register

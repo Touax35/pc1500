@@ -45,6 +45,8 @@ architecture TestHarness of tbLH5810 is
   );
 
   signal Clk, nReset : std_logic;
+  signal nResetInit  : std_logic;             -- power-on reset (CreateReset)
+  signal nResetCtl   : std_logic := '1';      -- reset control, driven by vcLH5810Pins
 
   -- CPU signals
   -- Signals to/from the DUT
@@ -169,7 +171,7 @@ architecture TestHarness of tbLH5810 is
     );
     port (
       Clk         : in    std_logic;
-      nReset      : in    std_logic;
+      nResetCtl   : out   std_logic;
       D           : in    std_logic_vector(7 downto 0);
       PA          : in    std_logic_vector(7 downto 0);
       PB          : in    std_logic_vector(7 downto 0);
@@ -188,7 +190,9 @@ begin
 
   -- Clock and reset generation
   osvvm.ClockResetPkg.CreateClock(Clk, 10 ns);
-  osvvm.ClockResetPkg.CreateReset(nReset, '0', Clk, 50 ns, 2 ns);
+  osvvm.ClockResetPkg.CreateReset(nResetInit, '0', Clk, 50 ns, 2 ns);
+  -- nReset is low during the power-on reset or while a test holds nResetCtl low
+  nReset <= nResetInit and nResetCtl;
 
   -- UART Transmitter Virtual Component
   UartTransmitter_VC : vcUartTX
@@ -295,7 +299,7 @@ begin
     )
     port map (
       Clk       => Clk,
-      nReset    => nReset,
+      nResetCtl => nResetCtl,
       D         => D,
       PA        => PA,
       PB        => PB,

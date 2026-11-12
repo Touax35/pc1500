@@ -97,7 +97,7 @@ Needed before the test count can grow.
 | Component | Limit today | Needed for |
 |---|---|---|
 | `vcPort` | Reads PA/PB/PC only. The drive (`SEND`) branch is commented out. | Driving PA/PB as inputs: 114, 116, 203, 302, 501 |
-| Reset | `nReset` is generated once in `tbLH5810`. Tests cannot assert it. | 204, 304, 402, 1100–1112 |
+| Reset | Resolved in phase 2: `nResetCtl` from the pin VC (`CTRL_RESET`) is ANDed with the power-on reset. | 1100–1112 (duration checks, phase 3) |
 | IRQ, INT | `IRQ` is a constant. `INT_OUT` is not observed. | 500–506 |
 | `vcCPUbus` | Drives ME0 from the address. Never drives W0/W1. Ignores WAIT and DME. PΦ pulses only on a write to RS = 0000. | 107, 401, 700–713 |
 | Clock monitor | None. | 600–610, 905–910, 1002–1004 |
@@ -155,7 +155,7 @@ Decisions applied:
 - **D9 (chip select):** unchanged. ME0 stays in the chip select.
 
 Changes to the testbench, from GHDL limits found on the way:
-- Pin access moves into a dedicated VC, `tb/VC/vcLH5810Pins.vhd`, instead of ports on the test controller. The VC connects to the DUT pins and to IRQ and the pull-ups. The test controller reaches them only through transactions: `GET` and `CHECK` read a pin (`ParamToModel` selects it), and `SEND` drives IRQ, PA_PULL or PB_PULL. This replaces the `Obs_*` and `Drv_*` ports, because VHDL-2008 external names fail under GHDL 6.0.0. The VC also runs the pin monitors: PC changes while PΦ is high (TC-1404), and CL0 transitions with the time of the last one (TC-117, TC-1405). A sample offset sets how long after the clock edge the pins are read (TC-104, TC-1202). Status: `tbLH5810` and all test architectures use the VC. All 39 test cases pass. TC-1404 was mutation-checked against the VC monitor. See `VC.md` for the OSVVM `Send` pitfall found during the change.
+- Pin access moves into a dedicated VC, `tb/VC/vcLH5810Pins.vhd`, instead of ports on the test controller. The VC connects to the DUT pins and to IRQ and the pull-ups. The test controller reaches them only through transactions: `GET` and `CHECK` read a pin (`ParamToModel` selects it), and `SEND` drives IRQ, PA_PULL or PB_PULL. This replaces the `Obs_*` and `Drv_*` ports, because VHDL-2008 external names fail under GHDL 6.0.0. The VC also runs the pin monitors: PC changes while PΦ is high (TC-1404), and CL0 transitions with the time of the last one (TC-117, TC-1405). A sample offset sets how long after the clock edge the pins are read (TC-104, TC-1202). Status: `tbLH5810` and all test architectures use the VC. All 39 phase 1 test cases pass, and phase 2 adds 12 more (51 in total). TC-1404 was mutation-checked against the VC monitor. See `VC.md` for the OSVVM `Send` pitfall found during the change.
 - Test procedures are declared inside each test process. GHDL rejects architecture-level procedures that refer to entity ports.
 - The per-test-case verdicts come from the OSVVM alerts file, one alert ID per test case, created with `NewID`.
 - TC-LH5810-100 and TC-LH5810-101 moved into `TC_LH5810_S01`. Their old architectures were removed.
@@ -177,6 +177,8 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 - **Exit:** 36 test cases pass.
 
 ### Phase 2 — Ports A, B and C
+
+**Status: done (2026-11-12). All 12 test cases pass.** The reset tests use `CTRL_RESET` on the pin VC. Porting TC-203 found a real RTL gap: a port-A read did not load the input pins into OPA, which `lh5810.pdf` p.72 requires. Fixed in `src/LH5810.vhd`. Files: `TC_LH5810_S02.vhd`, `S03`, `S04`.
 
 | Suite section | Test cases |
 |---|---|

@@ -37,7 +37,7 @@ entity vcLH5810Pins is
   );
   port (
     Clk      : in    std_logic;
-    nReset   : in    std_logic;
+    nResetCtl : out  std_logic := '1';     -- reset control, ANDed with the power-on reset in tbLH5810
 
     -- Observed DUT pins (read only)
     D        : in    std_logic_vector(7 downto 0);
@@ -80,6 +80,7 @@ architecture Behavioral of vcLH5810Pins is
   constant SEND_MON_PHI  : integer := 3;     -- DataToModel(0) = 1 enables the PC-while-PΦ monitor
   constant SEND_CLEAR    : integer := 4;     -- restart the monitor counts
   constant SEND_SAMPLE   : integer := 5;     -- DataToModel = ns after the clock edge at which pins are sampled
+  constant SEND_RESET    : integer := 6;     -- DataToModel = ΦOS cycles to hold nResetCtl low
 
   -- Monitor state, written only by MonitorProc
   signal PhiMonEn  : std_logic := '0';
@@ -208,6 +209,11 @@ begin
               BaseToggle := Cl0Toggle;
             when SEND_SAMPLE  =>
               SampleNs := to_integer(unsigned(TransRec.DataToModel(15 downto 0)));
+            when SEND_RESET   =>
+              -- Hold the reset for the given number of clock cycles, then release it
+              nResetCtl <= '0';
+              WaitForClock(Clk, to_integer(unsigned(TransRec.DataToModel(7 downto 0))));
+              nResetCtl <= '1';
             when others       =>
               Alert(ModelID, "Unknown SEND target: " & integer'image(Sel), FAILURE);
           end case;

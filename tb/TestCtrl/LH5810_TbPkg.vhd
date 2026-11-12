@@ -65,6 +65,7 @@ package LH5810_TbPkg is
   constant CTRL_MON_PHI : integer := 3;
   constant CTRL_CLEAR   : integer := 4;
   constant CTRL_SAMPLE  : integer := 5;
+  constant CTRL_RESET   : integer := 6;   -- Value = ΦOS cycles to hold RESET
 
   -- Expected value of a read at RS=1110 (PA) or RS=1111 (PB).
   -- The read returns the port pins, not the latch (spec 3-4-1). A bit in
@@ -77,6 +78,34 @@ package LH5810_TbPkg is
 
   -- Non-negative integer as a w-bit std_logic_vector (LSB in bit 0)
   function IntToSlv(v : integer; w : positive) return std_logic_vector;
+
+  -- Port levels expected on the pins of a port (Port A or B).
+  -- Bit i = Latch(i) where Dir(i)=1 (output), else the external level Ext(i).
+  function PortExpect(
+    Dir, Latch, Ext : std_logic_vector(7 downto 0)
+  ) return std_logic_vector;
+
+  -- External drive for a port: 'Z' on output bits (the DUT drives them),
+  -- Ext(i) on input bits.
+  function PullDrive(
+    Dir, Ext : std_logic_vector(7 downto 0)
+  ) return std_logic_vector;
+
+  -- Write DDR and OPR, drive the external level, then check the pins
+  -- (raw values, so 'Z' and 'X' are caught).
+  procedure CheckPort(
+    constant id      : in    AlertLogIDType;
+    signal   CPURec  : inout AddressBusRecType;
+    signal   PinsRec : inout StreamRecType;
+    constant RsDir   : in    std_logic_vector(16 downto 0);
+    constant RsLatch : in    std_logic_vector(16 downto 0);
+    constant PinSel  : in    integer;
+    constant PullSel : in    integer;
+    constant Dir     : in    std_logic_vector(7 downto 0);
+    constant Latch   : in    std_logic_vector(7 downto 0);
+    constant Ext     : in    std_logic_vector(7 downto 0);
+    constant msg     : in    string
+  );
 
   -- Read a pin. Value keeps the raw level ('H', 'Z' are kept).
   procedure PinGet(
@@ -126,6 +155,59 @@ package body LH5810_TbPkg is
   begin
     return (Latch and Dir) or (not Dir);
   end function PortPins;
+
+  function PortExpect(
+    Dir, Latch, Ext : std_logic_vector(7 downto 0)
+  ) return std_logic_vector is
+    variable r : std_logic_vector(7 downto 0);
+  begin
+    for i in 0 to 7 loop
+      if Dir(i) = '1' then
+        r(i) := Latch(i);
+      else
+        r(i) := Ext(i);
+      end if;
+    end loop;
+    return r;
+  end function PortExpect;
+
+  function PullDrive(
+    Dir, Ext : std_logic_vector(7 downto 0)
+  ) return std_logic_vector is
+    variable r : std_logic_vector(7 downto 0);
+  begin
+    for i in 0 to 7 loop
+      if Dir(i) = '1' then
+        r(i) := 'Z';
+      else
+        r(i) := Ext(i);
+      end if;
+    end loop;
+    return r;
+  end function PullDrive;
+
+  procedure CheckPort(
+    constant id      : in    AlertLogIDType;
+    signal   CPURec  : inout AddressBusRecType;
+    signal   PinsRec : inout StreamRecType;
+    constant RsDir   : in    std_logic_vector(16 downto 0);
+    constant RsLatch : in    std_logic_vector(16 downto 0);
+    constant PinSel  : in    integer;
+    constant PullSel : in    integer;
+    constant Dir     : in    std_logic_vector(7 downto 0);
+    constant Latch   : in    std_logic_vector(7 downto 0);
+    constant Ext     : in    std_logic_vector(7 downto 0);
+    constant msg     : in    string
+  ) is
+    variable Got : std_logic_vector(7 downto 0);
+  begin
+    Write(CPURec, RsDir, Dir);
+    Write(CPURec, RsLatch, Latch);
+    PinDrive(PinsRec, PullSel, PullDrive(Dir, Ext));
+    WaitForClock(CPURec, 1);
+    PinGet(PinsRec, PinSel, Got);
+    AffirmIfEqual(id, Got, PortExpect(Dir, Latch, Ext), msg);
+  end procedure CheckPort;
 
   function IntToSlv(v : integer; w : positive) return std_logic_vector is
     variable r : std_logic_vector(w - 1 downto 0);

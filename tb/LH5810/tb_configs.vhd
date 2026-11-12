@@ -39,6 +39,30 @@ configuration cfg_S14 of tbLH5810 is
   end for;
 end configuration cfg_S14;
 
+configuration cfg_S02 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S02);
+    end for;
+  end for;
+end configuration cfg_S02;
+
+configuration cfg_S03 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S03);
+    end for;
+  end for;
+end configuration cfg_S03;
+
+configuration cfg_S04 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S04);
+    end for;
+  end for;
+end configuration cfg_S04;
+
 configuration cfg_UartTest1 of tbLH5810 is
   for TestHarness
     for TestCtrl_1 : TestCtrl_LH5810
