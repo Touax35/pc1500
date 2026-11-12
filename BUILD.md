@@ -21,15 +21,17 @@ Status: **the build works with GHDL 6.0.0 and `--std=08`, and all seven test arc
 | `tb/TestCtrl%/` | Stale, untracked copy of part of `tb/TestCtrl/`. **Do not compile it.** |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
-## How a test is selected
+## Running the tests
 
-`tbLH5810` instantiates `TestCtrl_LH5810` as a component with no configuration, so it binds to the **most recently analysed architecture**. To run a given test:
+```sh
+tools/run_tests.sh                    # all seven test cases
+tools/run_tests.sh TC-LH5810-101      # one test case
+tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
+```
 
-1. Analyse `TestCtrl_LH5810.vhd`. On its own this selects `UartTest1`.
-2. Analyse the one test-case file you want, if any.
-3. Analyse `tbLH5810.vhd`, then elaborate and run.
+The script builds OSVVM, the DUT and the testbench into `build/` (ignored by git), then elaborates and runs one VHDL configuration per test case. It prints one verdict per test case and exits 1 if any test fails. Each configuration is in `tb/LH5810/tb_configs.vhd` and is named `cfg_<test ID with - replaced by _>`.
 
-Three files name their architecture `TC_001` (`TC_001.vhd`, `TC-LH5810-100.vhd`, `TC-LH5810-101.vhd`), so they overwrite each other in the library. Build each test in its own work directory, or re-analyse from step 1 each time.
+The rest of this file describes the same steps by hand.
 
 ## Build
 

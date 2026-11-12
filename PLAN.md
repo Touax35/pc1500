@@ -117,6 +117,21 @@ Phases are ordered so that each one builds on verification components the earlie
 
 ### Phase 0 — Decisions and infrastructure
 
+**Status: done (2026-11-12), with the parts below deferred.**
+
+Done:
+- `tools/run_tests.sh` builds once, runs each test case, and prints one verdict per test case ID. It exits 1 on any failure. All seven existing test cases pass with the same counts as before.
+- One VHDL configuration per test case in `tb/LH5810/tb_configs.vhd`, replacing reliance on the binding order.
+- Unique architecture names: `TC_LH5810_100` and `TC_LH5810_101` replace the duplicate `TC_001`.
+- Shared package `tb/TestCtrl/LH5810_TbPkg.vhd` with the RS addresses, test values and `PortPins`. The entity context makes it visible to every architecture.
+- Distinct report names for `TC_001` to `TC_004`.
+- `build/` is git-ignored by the root `.gitignore`.
+
+Deferred, because the exit criterion does not need them:
+- The one-file-per-section layout (`TC_LH5810_S01` to `S15`) and per-procedure alert IDs. These come with the phases that add the tests.
+- Retiring `TC_001` to `TC_004`. They overlap the suite but have no full replacement yet.
+- Deleting or archiving `tb/TestCtrl%/`. It is untracked and stale, and it is your call.
+
 - Settle D7, D8 and D9 from the PDF. They affect every later phase.
 - Build the regression script, configurations, shared package and per-section layout.
 - Move TC-LH5810-100 and 101 into the new layout.

@@ -49,7 +49,7 @@ begin
   ControlProc : process
   begin
 
-    SetTestName("Uart_Transmitter_Test_1");
+    SetTestName("TC_001_Register_Access_Data_Bus");
     UART_SB <= NewID("UART_SB");
     --SetLogEnable(INFO, TRUE);
 

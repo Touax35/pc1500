@@ -10,6 +10,9 @@ use osvvm.RandomPkg.all;
 library osvvm_common;
 context osvvm_common.OsvvmCommonContext;
 
+library work;
+use work.LH5810_TbPkg.all;
+
 
 
 entity TestCtrl_LH5810 is

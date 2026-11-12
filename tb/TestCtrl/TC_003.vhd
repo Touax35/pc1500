@@ -49,7 +49,7 @@ begin
   ControlProc : process
   begin
 
-    SetTestName("Uart_Transmitter_Test_1");
+    SetTestName("TC_003_Read_U_Clears_RD");
     UART_SB <= NewID("UART_SB");
     --SetLogEnable(INFO, TRUE);
 

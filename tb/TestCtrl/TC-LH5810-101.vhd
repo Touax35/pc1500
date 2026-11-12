@@ -1,81 +1,4 @@
-
-library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-
-library osvvm;
-context osvvm.OsvvmContext;
-use osvvm.ScoreboardPkg_slv.all;
-use osvvm.RandomPkg.all;
-
-library osvvm_common;
-context osvvm_common.OsvvmCommonContext;
-
-
-architecture TC_001 of TestCtrl_LH5810 is
-
-  ---------------------------------------------------------------------------
-  -- RS Address definitions
-  --
-  -- The AddressBusRecType interface uses these values to select the
-  -- corresponding LH5810 register.
-  ---------------------------------------------------------------------------
-  constant RS_RESET_DIV : std_logic_vector(16 downto 0) :=
-                          "00000000000000100";
-
-  constant RS_U_READ    : std_logic_vector(16 downto 0) :=
-                          "00000000000000101";
-
-  constant RS_L_REG     : std_logic_vector(16 downto 0) :=
-                          "00000000000000110";
-
-  constant RS_F_REG     : std_logic_vector(16 downto 0) :=
-                          "00000000000000111";
-
-  constant RS_OPC_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001000";
-
-  constant RS_G_REG     : std_logic_vector(16 downto 0) :=
-                          "00000000000001001";
-
-  constant RS_MSK_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001010";
-
-  constant RS_IF_REG    : std_logic_vector(16 downto 0) :=
-                          "00000000000001011";
-
-  constant RS_DDA_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001100";
-
-  constant RS_DDB_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001101";
-
-  constant RS_OPA_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001110";
-
-  constant RS_OPB_REG   : std_logic_vector(16 downto 0) :=
-                          "00000000000001111";
-
-
-  ---------------------------------------------------------------------------
-  -- Extended RS definition
-  --
-  -- RS_D is used by the VC to represent the direct D-bus access.
-  ---------------------------------------------------------------------------
-  constant RS_D : std_logic_vector(16 downto 0) :=
-                  "00000000000000000";
-
-
-  ---------------------------------------------------------------------------
-  -- Test values
-  ---------------------------------------------------------------------------
-  constant VAL_A : std_logic_vector(7 downto 0) := x"A5";
-  constant VAL_B : std_logic_vector(7 downto 0) := x"3C";
-  constant VAL_C : std_logic_vector(7 downto 0) := x"F0";
-
-  constant VAL_00 : std_logic_vector(7 downto 0) := x"00";
-  constant VAL_FF : std_logic_vector(7 downto 0) := x"FF";
-
+architecture TC_LH5810_101 of TestCtrl_LH5810 is
 
   ---------------------------------------------------------------------------
   -- OSVVM synchronization / randomization
@@ -87,20 +10,6 @@ architecture TC_001 of TestCtrl_LH5810 is
   shared variable RV : RandomPType;
 
 
-  ---------------------------------------------------------------------------
-  -- Expected value of a read at RS=1110 (PA) or RS=1111 (PB).
-  --
-  -- The read returns the port pins, not the OPA / OPB latch (spec 3-4-1).
-  -- A bit in output mode (DDx=1) carries the latch value. A bit in input
-  -- mode (DDx=0) carries the testbench pull-up, which reads as '1'.
-  ---------------------------------------------------------------------------
-  function PortPins(
-    Latch : std_logic_vector(7 downto 0);
-    Dir   : std_logic_vector(7 downto 0)
-  ) return std_logic_vector is
-  begin
-    return (Latch and Dir) or (not Dir);
-  end function PortPins;
 
 
 begin
@@ -744,4 +653,4 @@ begin
   end process LH5810Proc;
 
 
-end architecture TC_001;
+end architecture TC_LH5810_101;

@@ -1,34 +1,4 @@
-architecture TC_001 of TestCtrl_LH5810 is
-
-  ---------------------------------------------------------------------------
-  -- RS Address definitions
-  ---------------------------------------------------------------------------
-  constant RS_RESET_DIV : std_logic_vector(16 downto 0) := "00000000000000100";
-  constant RS_U_READ    : std_logic_vector(16 downto 0) := "00000000000000101";
-  constant RS_L_REG     : std_logic_vector(16 downto 0) := "00000000000000110";
-  constant RS_F_REG     : std_logic_vector(16 downto 0) := "00000000000000111";
-  constant RS_OPC_REG   : std_logic_vector(16 downto 0) := "00000000000001000";
-  constant RS_G_REG     : std_logic_vector(16 downto 0) := "00000000000001001";
-  constant RS_MSK_REG   : std_logic_vector(16 downto 0) := "00000000000001010";
-  constant RS_IF_REG    : std_logic_vector(16 downto 0) := "00000000000001011";
-  constant RS_DDA_REG   : std_logic_vector(16 downto 0) := "00000000000001100";
-  constant RS_DDB_REG   : std_logic_vector(16 downto 0) := "00000000000001101";
-  constant RS_OPA_REG   : std_logic_vector(16 downto 0) := "00000000000001110";
-  constant RS_OPB_REG   : std_logic_vector(16 downto 0) := "00000000000001111";
-
-  ---------------------------------------------------------------------------
-  -- Extended RS definition
-  ---------------------------------------------------------------------------
-  constant RS_D : std_logic_vector(16 downto 0) :=
-                  "00000000000000000";
-
-  ---------------------------------------------------------------------------
-  -- Test values
-  ---------------------------------------------------------------------------
-  constant VAL_A    : std_logic_vector(7 downto 0) := x"A5";
-  constant VAL_B    : std_logic_vector(7 downto 0) := x"3C";
-  constant VAL_C    : std_logic_vector(7 downto 0) := x"F0";
-  constant VAL_HALF : std_logic_vector(7 downto 0) := x"0F";
+architecture TC_LH5810_100 of TestCtrl_LH5810 is
 
   signal TestDone : BarrierType;
   signal UART_SB  : ScoreboardIDType;
@@ -235,4 +205,4 @@ begin
   end process LH5810Proc;
 
 
-end architecture TC_001;
+end architecture TC_LH5810_100;
