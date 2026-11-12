@@ -17,9 +17,9 @@ context osvvm_common.OsvvmCommonContext; -- StreamRecType and MIT
 
 entity vcUartRx is
   generic (
-    ModelIDName   : string := "";
-    BaudPeriod    : time   := 8.68 us; -- 115200 bauds
-    SamplePoint   : real   := 0.5      -- sample point (middle of bit)
+    MODEL_ID_NAME   : string := "";
+    BAUD_PERIOD    : time   := 8.68 us; -- 115200 bauds
+    SAMPLE_POINT   : real   := 0.5      -- sample point (middle of bit)
   );
   port (
     Clk           : in    std_logic;
@@ -41,7 +41,7 @@ begin
   Initialize : process
   begin
     -- Create a unique identifier for logs and alerts [1, 3]
-    ModelID <= NewID(IfElse(ModelIDName /= "", ModelIDName, "UartRx_1"));
+    ModelID <= NewID(IfElse(MODEL_ID_NAME /= "", MODEL_ID_NAME, "UartRx_1"));
     wait;
   end process Initialize;
 

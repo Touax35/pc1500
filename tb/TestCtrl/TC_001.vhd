@@ -81,6 +81,10 @@ begin
 -- Expected result	The write is accepted and the read returns the value that was written on D0-D7 (for registers accessible in both read and write).
 
 
+    -- A read at RS=1110 returns the PA pins, not the OPA latch (spec 3-4-1).
+    -- Put PA in output mode so that the pins carry the value written to OPA.
+    Write(CPURec, RS_DDA_REG, x"FF");
+
     for i in 0 to 100 loop
       Data1 := RV.RandSlv(0, 255, 8);
       Write(CPURec, RS_OPA_REG, Data1);

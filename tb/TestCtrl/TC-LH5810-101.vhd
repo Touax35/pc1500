@@ -87,6 +87,22 @@ architecture TC_001 of TestCtrl_LH5810 is
   shared variable RV : RandomPType;
 
 
+  ---------------------------------------------------------------------------
+  -- Expected value of a read at RS=1110 (PA) or RS=1111 (PB).
+  --
+  -- The read returns the port pins, not the OPA / OPB latch (spec 3-4-1).
+  -- A bit in output mode (DDx=1) carries the latch value. A bit in input
+  -- mode (DDx=0) carries the testbench pull-up, which reads as '1'.
+  ---------------------------------------------------------------------------
+  function PortPins(
+    Latch : std_logic_vector(7 downto 0);
+    Dir   : std_logic_vector(7 downto 0)
+  ) return std_logic_vector is
+  begin
+    return (Latch and Dir) or (not Dir);
+  end function PortPins;
+
+
 begin
 
   ---------------------------------------------------------------------------
@@ -134,6 +150,8 @@ begin
 
     variable WriteData : std_logic_vector(7 downto 0);
     variable ReadData  : std_logic_vector(7 downto 0);
+    variable DirA      : std_logic_vector(7 downto 0);
+    variable DirB      : std_logic_vector(7 downto 0);
 
 
     -------------------------------------------------------------------------
@@ -199,6 +217,54 @@ begin
       );
 
     end procedure CheckRS;
+
+
+    -------------------------------------------------------------------------
+    -- Check one CS0 / RS3-RS0 selection of a port register (OPA or OPB).
+    --
+    -- Dir is the current content of the matching direction register.
+    -------------------------------------------------------------------------
+    procedure CheckPortRS(
+      constant RegName : in string;
+      constant RSAddr  : in std_logic_vector(16 downto 0);
+      constant TestVal : in std_logic_vector(7 downto 0);
+      constant Dir     : in std_logic_vector(7 downto 0)
+    ) is
+    begin
+
+      Log(
+        "TC-LH5810-101 : CS0 / " &
+        RegName &
+        " / RS=" &
+        to_hstring(RSAddr) &
+        " / DATA=" &
+        to_hstring(TestVal) &
+        " / DIR=" &
+        to_hstring(Dir),
+        INFO
+      );
+
+      Write(
+        CPURec,
+        RSAddr,
+        TestVal
+      );
+
+      Read(
+        CPURec,
+        RSAddr,
+        ReadData
+      );
+
+      AffirmIfEqual(
+        ReadData,
+        PortPins(TestVal, Dir),
+        "TC-LH5810-101 : " &
+        RegName &
+        " RS selection/readback error: "
+      );
+
+    end procedure CheckPortRS;
 
 
   begin
@@ -269,10 +335,11 @@ begin
       INFO
     );
 
-    CheckRS(
+    CheckPortRS(
       "OPA",
       RS_OPA_REG,
-      VAL_C
+      VAL_C,
+      VAL_A   -- DDA content written by TEST 1
     );
 
 
@@ -288,10 +355,11 @@ begin
       INFO
     );
 
-    CheckRS(
+    CheckPortRS(
       "OPB",
       RS_OPB_REG,
-      VAL_00
+      VAL_00,
+      VAL_B   -- DDB content written by TEST 2
     );
 
 
@@ -395,7 +463,7 @@ begin
 
     AffirmIfEqual(
       ReadData,
-      x"56",
+      PortPins(x"56", x"12"),
       "TC-LH5810-101 : RS=1110 selected incorrect register: "
     );
 
@@ -411,7 +479,7 @@ begin
 
     AffirmIfEqual(
       ReadData,
-      x"78",
+      PortPins(x"78", x"34"),
       "TC-LH5810-101 : RS=1111 selected incorrect register: "
     );
 
@@ -439,16 +507,18 @@ begin
       x"FF"
     );
 
-    CheckRS(
+    CheckPortRS(
       "OPA",
       RS_OPA_REG,
-      x"A5"
+      x"A5",
+      x"00"   -- DDA: PA all inputs, the read returns the pull-ups
     );
 
-    CheckRS(
+    CheckPortRS(
       "OPB",
       RS_OPB_REG,
-      x"5A"
+      x"5A",
+      x"FF"   -- DDB: PB all outputs, the read returns the latch
     );
 
 
@@ -494,6 +564,8 @@ begin
         " : RS=1100 / DDA error: "
       );
 
+      DirA := WriteData;
+
 
       -----------------------------------------------------------------------
       -- RS = 1101 : DDB
@@ -520,6 +592,8 @@ begin
         " : RS=1101 / DDB error: "
       );
 
+      DirB := WriteData;
+
 
       -----------------------------------------------------------------------
       -- RS = 1110 : OPA
@@ -540,7 +614,7 @@ begin
 
       AffirmIfEqual(
         ReadData,
-        WriteData,
+        PortPins(WriteData, DirA),
         "TC-LH5810-101 : iteration " &
         integer'image(i) &
         " : RS=1110 / OPA error: "
@@ -566,7 +640,7 @@ begin
 
       AffirmIfEqual(
         ReadData,
-        WriteData,
+        PortPins(WriteData, DirB),
         "TC-LH5810-101 : iteration " &
         integer'image(i) &
         " : RS=1111 / OPB error: "
@@ -632,7 +706,7 @@ begin
 
       AffirmIfEqual(
         ReadData,
-        x"44",
+        PortPins(x"44", x"11"),
         "TC-LH5810-101 : consecutive access OPA error: "
       );
 
@@ -644,7 +718,7 @@ begin
 
       AffirmIfEqual(
         ReadData,
-        x"88",
+        PortPins(x"88", x"22"),
         "TC-LH5810-101 : consecutive access OPB error: "
       );
 

@@ -67,7 +67,8 @@ begin
     variable Data_w_RS_U_READ : std_logic_vector(7 downto 0);                  
     variable Data_r_RS_U_READ : std_logic_vector(7 downto 0);                  
     variable Data_r_RS_IF_REG : std_logic_vector(7 downto 0);                  
-    variable RS_IF_RD_MASK    : std_logic_vector(7 downto 0);               
+    constant RS_IF_RD_MASK    : std_logic_vector(7 downto 0) := x"04";  -- IF bit 2 = RD
+    variable PollCount        : integer;
 
   begin
     Rv.InitSeed(Rv'instance_name);
@@ -84,19 +85,24 @@ begin
 
     WaitForClock(StreamTxRec, 500);
 
-    -- Preconditions
+    -- Preconditions: receive one byte, then wait until RD is set.
     Data_w_RS_U_READ    := RV.RandSlv(0, 255, 8);
-    Push(UART_SB, Data_w_RS_U_READ);
     Send(StreamTxRec, Data_w_RS_U_READ);
-    Read(CPURec,  RS_IF_REG    , Data_r_RS_IF_REG   );
-    while (Data_r_RS_IF_REG and RS_IF_RD_MASK) = RS_IF_RD_MASK loop
-      Read(CPURec,  RS_IF_REG    , Data_r_RS_IF_REG   );
-    end loop;
 
-    -- Procedure
+    PollCount := 0;
+    loop
+      Read(CPURec,  RS_IF_REG    , Data_r_RS_IF_REG   );
+      exit when (Data_r_RS_IF_REG and RS_IF_RD_MASK) = RS_IF_RD_MASK;
+      PollCount := PollCount + 1;
+      exit when PollCount = 1000;
+    end loop;
+    AffirmIfEqual(Data_r_RS_IF_REG and RS_IF_RD_MASK, RS_IF_RD_MASK, "RD is set once a byte has been received and stored in U.");
+
+    -- Procedure: read U, then read IF again to observe RD.
     Read(CPURec,  RS_U_READ    , Data_r_RS_U_READ   );
-    AffirmIfEqual(Data_w_RS_U_READ, Data_r_RS_U_READ, "D0-D7 contain exactly the content of U and RD is cleared to 0 as a result of the read.");
-    AffirmIfEqual(Data_r_RS_IF_REG and RS_IF_RD_MASK, 0x"00", "D0-D7 contain exactly the content of U and RD is cleared to 0 as a result of the read.");
+    Read(CPURec,  RS_IF_REG    , Data_r_RS_IF_REG   );
+    AffirmIfEqual(Data_r_RS_U_READ, Data_w_RS_U_READ, "D0-D7 contain exactly the content of U.");
+    AffirmIfEqual(Data_r_RS_IF_REG and RS_IF_RD_MASK, x"00", "RD is cleared to 0 as a result of the read of U.");
 
     WaitForBarrier(TestDone);
     wait;

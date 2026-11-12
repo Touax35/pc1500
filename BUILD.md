@@ -1,87 +1,153 @@
 # T5810 Build and Simulation
 
-Status: **the build is not yet passing.** The testbench has not been compiled or run to completion. This file records the setup and the steps so far.
+Status: **the build works with GHDL 6.0.0 and `--std=08`, and all seven test architectures pass.** See [Results](#results).
 
 ## Tools
 
 | Tool | Location | Notes |
 |------|----------|-------|
-| GHDL 6.0.0 (LLVM backend) | `/Users/lionel/ghdl/bin/ghdl` | Not on `PATH`. `/opt/homebrew/bin/ghdl` is a dangling symlink into a missing Caskroom path, so do not use it. |
-
-Either add `/Users/lionel/ghdl/bin` to `PATH` or call the binary by its full path.
+| GHDL 6.0.0 (LLVM backend) | `/Users/lionel/ghdl/bin/ghdl` | Not on `PATH`. `/opt/homebrew/bin/ghdl` is a dangling symlink, so do not use it. |
 
 ## Repository layout (T5810/)
 
 | Path | Contents |
 |------|----------|
-| `src/LH5810_pkg.vhd` | Package `LH5810_PKG` (DUT types and constants). |
+| `src/LH5810_pkg.vhd` | Package `LH5810_PKG`. |
 | `src/LH5810.vhd` | DUT entity `LH5810`, architecture `RTL`. |
-| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810`, architecture `TestHarness`. Instantiates the DUT, the VC models and `TestCtrl_LH5810`. |
-| `tb/TestCtrl/` | Test controller `TestCtrl_LH5810` (`TestCtrl_LH5810.vhd`) and test-case sources `TC_001.vhd` to `TC_004.vhd`, `TC-LH5810-100.vhd`, `TC-LH5810-101.vhd`. |
-| `tb/VC/` | Verification components: `vcPort.vhd`, `vcUartTX.vhd`, `vcUartRX.vhd`, `vcCPUbus.vhd`. |
-| `tb/TestCtrl%/` | Stale copy of part of `tb/TestCtrl/` (duplicate entity `TestCtrl_LH5810`). **Do not compile it.** |
+| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810`. Instantiates the DUT, the VC models and `TestCtrl_LH5810`. |
+| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` and its architecture `UartTest1`. |
+| `tb/TestCtrl/TC*.vhd` | Six more architectures of `TestCtrl_LH5810`, one test each. |
+| `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`. |
+| `tb/TestCtrl%/` | Stale, untracked copy of part of `tb/TestCtrl/`. **Do not compile it.** |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
-## OSVVM dependencies
+## How a test is selected
 
-The testbench uses the `osvvm` and `osvvm_common` libraries from `vendor/OsvvmLibraries/`:
+`tbLH5810` instantiates `TestCtrl_LH5810` as a component with no configuration, so it binds to the **most recently analysed architecture**. To run a given test:
 
-- `osvvm/osvvm.pro` gives the compile order for the `osvvm` library.
-- `Common/src/build.pro` gives the compile order for `osvvm_common`.
+1. Analyse `TestCtrl_LH5810.vhd`. On its own this selects `UartTest1`.
+2. Analyse the one test-case file you want, if any.
+3. Analyse `tbLH5810.vhd`, then elaborate and run.
 
-Those `.pro` files are Tcl-based and select between generated and `deprecated/` variants depending on the VHDL standard and tool. The manual build below follows the same order and takes the same branches. It writes only into a scratch directory, so the submodule is not modified.
+Three files name their architecture `TC_001` (`TC_001.vhd`, `TC-LH5810-100.vhd`, `TC-LH5810-101.vhd`), so they overwrite each other in the library. Build each test in its own work directory, or re-analyse from step 1 each time.
 
-For a standard other than 2019, OSVVM's `deprecated/` branch is used for:
-- the `StreamTransaction*`, `AddressBus*` and `InterruptHandler*` packages in `osvvm_common`;
-- the `LanguageSupport2019`, `FileLinePath`, `AssertApi`, `DynamicVector` and `RandomPkg2019` stubs in `osvvm`.
+## Build
 
-The `*_default.vhd` files stand in for the settings packages that OSVVM normally generates.
-
-## Manual build (GHDL)
-
-Run from a scratch directory, not from the repository. `$R` is the repository root and `$O` is `$R/vendor/OsvvmLibraries`.
+Run from a scratch directory outside the repository. Nothing is written into the submodule.
 
 ```sh
 GHDL=/Users/lionel/ghdl/bin/ghdl
 R=/Users/lionel/Projects/CCLH5801/T5810
-O=$R/vendor/OsvvmLibraries
+O=$R/vendor/OsvvmLibraries/osvvm
+C=$R/vendor/OsvvmLibraries/Common/src
+A="$GHDL -a --std=08 -frelaxed"
 mkdir -p build && cd build
-
-# 1. osvvm library: compile in the order of osvvm/osvvm.pro
-#    (IfElsePkg ... OsvvmContext.vhd)
-$GHDL -a --std=08 --work=osvvm $O/osvvm/IfElsePkg.vhd
-# ... remaining files in osvvm.pro order, default/deprecated branches as above
-
-# 2. osvvm_common library: compile in the order of Common/src/build.pro
-$GHDL -a --std=08 --work=osvvm_common $O/Common/src/ModelParametersPtPkg.vhd
-# ... remaining files in build.pro order
-
-# 3. DUT, compiled into both LH5810 and work (tb uses `library LH5810` and `entity work.LH5810`)
-for lib in LH5810 work; do
-  $GHDL -a --std=08 --work=$lib $R/src/LH5810_pkg.vhd
-  $GHDL -a --std=08 --work=$lib $R/src/LH5810.vhd
-done
-
-# 4. Testbench
-for f in vcPort vcUartTX vcUartRX vcCPUbus; do $GHDL -a --std=08 --work=work $R/tb/VC/$f.vhd; done
-$GHDL -a --std=08 --work=work $R/tb/TestCtrl/TestCtrl_LH5810.vhd
-$GHDL -a --std=08 --work=work $R/tb/LH5810/tbLH5810.vhd
-
-# 5. Elaborate and run
-$GHDL -e --std=08 --work=work tbLH5810
-$GHDL -r --std=08 --work=work tbLH5810
 ```
 
-Step 1 and step 2 use `--std=08`, which selects the deprecated branches. A VHDL-2019 build would need GHDL support for those features, which has not been checked.
+### 1. `osvvm` library
 
-## Known issues
+Order follows `osvvm/osvvm.pro`. For `--std=08` the VHDL-2019 packages are replaced by the stubs in `deprecated/`.
 
-- **Common library order.** The first attempt skipped the `StreamTransaction*`, `AddressBus*` and `InterruptHandler*` packages. `AddressBusVersionCompatibilityPkg.vhd` then failed to analyse with "no declaration for readpoll / getwrite / sendread" and similar errors. Those packages must be compiled before it, from `deprecated/` for non-2019 builds. A fix for this was being applied to the scratch build script when this file was written. Whether it was applied is not confirmed.
-- **Test-case files.** `TC_001`–`TC_004` and `TC-LH5810-100/101` are not yet compiled. Their entity and architecture relationship to `TestCtrl_LH5810.vhd` is not yet checked.
-- **Duplicate `TestCtrl%` directory.** It holds a second `TestCtrl_LH5810` entity. Keep it out of any file list.
+```sh
+for f in IfElsePkg OsvvmTypesPkg SetGetBoundedGenericPkg SetGetBoundedPkg_Instances \
+  OsvvmScriptSettingsPkg OsvvmScriptSettingsPkg_default OsvvmSettingsPkg OsvvmSettingsPkg_default \
+  TextUtilPkg FileUtilPkg ResolutionPkg NamePkg OsvvmGlobalPkg CoverageVendorApiPkg_default \
+  NameStorePkg TranscriptBasePkg \
+  deprecated/LanguageSupport2019Pkg_c deprecated/FileLinePathPkg_c deprecated/AssertApiPkg_c \
+  AlertLogPkg IdFifoPtPkg TbUtilPkg MessageListPkg SortListPkg_int RandomBasePkg RandomPkg \
+  RandomProcedurePkg CoveragePkg CoveragePtPkg DelayCoveragePkg ResizePkg \
+  deprecated/DynamicVectorPkg_IntV_c deprecated/DynamicVectorPkg_slv_c \
+  ScoreboardGenericPkg ScoreboardPkg_IntV ScoreboardPkg_slv ScoreboardPkg_int \
+  ScoreboardPkg_signed ScoreboardPkg_unsigned MemorySupportPkg MemoryGenericPkg MemoryPkg \
+  TranscriptPkg ReportPkg deprecated/RandomPkg2019_c ClockResetPkg OsvvmContext
+do $A --work=osvvm $O/$f.vhd || break; done
+```
 
-## Not yet done
+### 2. `osvvm_common` library
 
-- The full build has not been verified end to end.
-- No simulation has been run, so there are no pass/fail results.
-- No automation script lives in the repository. The `tools/` directory is empty.
+Order follows `Common/src/build.pro`, again taking the `deprecated/` branch.
+
+```sh
+for f in ModelParametersPtPkg ModelParametersSingletonPkg FifoFillPkg_slv \
+  deprecated/StreamTransactionPkg deprecated/StreamTransactionArrayPkg \
+  deprecated/AddressBusTransactionPkg deprecated/AddressBusTransactionArrayPkg \
+  deprecated/AddressBusResponderTransactionPkg deprecated/AddressBusResponderTransactionArrayPkg \
+  AddressBusVersionCompatibilityPkg InterruptGlobalSignalPkg \
+  deprecated/InterruptHandler_c deprecated/InterruptHandlerComponentPkg_c \
+  InterruptGeneratorBit InterruptGeneratorBitVti InterruptGeneratorComponentPkg OsvvmCommonContext
+do $A --work=osvvm_common $C/$f.vhd || break; done
+```
+
+### 3. DUT
+
+The testbench has `library LH5810;` and also instantiates `entity work.LH5810(RTL)`, so the DUT goes into both libraries.
+
+```sh
+for lib in LH5810 work; do
+  $A --work=$lib $R/src/LH5810_pkg.vhd
+  $A --work=$lib $R/src/LH5810.vhd
+done
+```
+
+### 4. Testbench, one test
+
+```sh
+for f in vcPort vcUartTX vcUartRX vcCPUbus; do $A --work=work $R/tb/VC/$f.vhd; done
+$A --work=work $R/tb/TestCtrl/TestCtrl_LH5810.vhd
+$A --work=work $R/tb/TestCtrl/TC-LH5810-100.vhd     # omit this line to run UartTest1
+$A --work=work $R/tb/LH5810/tbLH5810.vhd
+$GHDL -e --std=08 -frelaxed --work=work tbLH5810
+$GHDL -r --std=08 -frelaxed --work=work tbLH5810 --stop-time=500ms
+```
+
+OSVVM prints the verdict on the `DONE` line and writes `OsvvmRun.yml` plus `OsvvmTemp*_alerts.yml` in the run directory. GHDL's exit code is 0 even when the test reports errors, so read the `DONE` line.
+
+The OSVVM sources produce many `-Whide` warnings. They are harmless.
+
+## Results
+
+Run on 2026-11-12 with GHDL 6.0.0, `--std=08`.
+
+| Architecture | File | Verdict | Passed / checked |
+|---|---|---|---|
+| `UartTest1` | `TestCtrl_LH5810.vhd` | PASSED | 694 / 694 |
+| `TC_001` | `TC-LH5810-100.vhd` | PASSED | 115 / 115 |
+| `TC_001` | `TC-LH5810-101.vhd` | PASSED | 500 / 500 |
+| `TC_001` | `TC_001.vhd` | PASSED | 101 / 101 |
+| `TC_002` | `TC_002.vhd` | PASSED | 808 / 808 |
+| `TC_003` | `TC_003.vhd` | PASSED | 3 / 3 |
+| `TC_004` | `TC_004.vhd` | PASSED | 3 / 3 |
+
+Before the test fixes listed below, six of the seven reported errors. None of those errors came from the RTL.
+
+The fixed tests were checked against two deliberately broken copies of the DUT:
+
+| Injected fault | Tests that fail | Tests that still pass |
+|---|---|---|
+| OPA and OPB write decode swapped | `TC_001.vhd`, `TC_002.vhd`, `TC-LH5810-100.vhd`, `TC-LH5810-101.vhd` | `TC_003.vhd` |
+| Read of U does not clear RD | `TC_003.vhd`, `TC_004.vhd` | `TC_001.vhd` |
+
+Notes:
+
+- **`UartTest1`** runs all its stimulus and the scoreboard checks 8 transmitted bytes. The run ends on the 100 ms barrier timeout because `ReceiverProc` waits for 100 bytes and `LH5810Proc` never joins the barrier.
+- **`TC_004.vhd`** is a copy of `TC_003.vhd` with a different architecture name.
+- `TC_001.vhd` to `TC_004.vhd` all call `SetTestName("Uart_Transmitter_Test_1")`, so their `DONE` lines and report files carry that name.
+
+## Coverage limits
+
+- `doc/LH5810_Test_Specification_Suite.md` defines test cases up to TC-LH5810-1400. Only 100 and 101 exist as testbench code, plus the older `UartTest1` and `TC_001`–`TC_004`.
+- Interrupts, wait control, the F register, serial receive beyond one byte and modulated serial mode are not checked by any test.
+
+## Testbench changes
+
+Compile fixes:
+
+- `tb/VC/vcPort.vhd`: `TransRec.Ack <= '0'` changed to `<= 0`. `Ack` is an integer in this OSVVM version.
+- `tb/VC/vcUartRX.vhd`: generics renamed to `MODEL_ID_NAME`, `BAUD_PERIOD`, `SAMPLE_POINT` to match the component declaration in `tbLH5810.vhd` and the other VCs.
+
+Test fixes. A read at `RS=1110` / `RS=1111` returns the PA / PB pins, not the OPA / OPB latch (`doc/LH5810_specification.md`, section 3-4-1). The testbench pulls input pins high.
+
+- `TC_001.vhd`, `TC-LH5810-100.vhd`: set DDA / DDB to `FF` before reading OPA / OPB back.
+- `TC-LH5810-101.vhd`: keeps arbitrary data in DDA / DDB. The expected port read is now `(latch and dir) or (not dir)`.
+- `TC_002.vhd`: performs only the operations in the section 3-4-1 table. It checks OPC, G, DDA, DDB on 8 bits, MSK on bits 3:0, IF on bits 1:0, and OPA / OPB as pin reads. `RS=0100`, L and F are written without a read check, and U is read without a value check.
+- `TC_003.vhd`, `TC_004.vhd`: the RD mask is now the constant `x"04"`. The test waits for RD to be set, reads U, then reads IF again to check that RD is cleared.

@@ -113,7 +113,14 @@ architecture TC_001 of TestCtrl_LH5810 is
 
     -------------------------------------------------------------------------
     -- Use deterministic values first.
+    --
+    -- A read at RS=1110 / RS=1111 returns the PA / PB pins, not the OPA /
+    -- OPB latch (spec 3-4-1). Put both ports in output mode so that the
+    -- pins carry the value written to the latch.
     -------------------------------------------------------------------------
+    Write(CPURec, RS_DDA_REG, x"FF");
+    Write(CPURec, RS_DDB_REG, x"FF");
+
     check_register_access("OPA", RS_OPA_REG, x"A5");
     check_register_access("OPA", RS_OPA_REG, x"3C");
     check_register_access("OPA", RS_OPA_REG, x"F0");
@@ -148,6 +155,9 @@ architecture TC_001 of TestCtrl_LH5810 is
       "TC-LH5810-100 : randomized D0-D7 register access",
       INFO
     );
+
+    -- The DDA checks above left PA partly in input mode. Restore output mode.
+    Write(CPURec, RS_DDA_REG, x"FF");
 
     for i in 0 to 100 loop
 

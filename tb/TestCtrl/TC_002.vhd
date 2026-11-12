@@ -64,31 +64,45 @@ begin
   -- LH5810Proc
   LH5810Proc : process
 
+    constant MSG : string :=
+      "The selected register exactly matches the RS3:RS0 decode table of the specification: ";
 
-    variable Data_w_RS_RESET_DIV : std_logic_vector(7 downto 0);         
-    variable Data_r_RS_RESET_DIV : std_logic_vector(7 downto 0);         
-    variable Data_w_RS_U_READ    : std_logic_vector(7 downto 0);     
-    variable Data_r_RS_U_READ    : std_logic_vector(7 downto 0);     
-    variable Data_w_RS_L_REG     : std_logic_vector(7 downto 0);     
-    variable Data_r_RS_L_REG     : std_logic_vector(7 downto 0);     
-    variable Data_w_RS_F_REG     : std_logic_vector(7 downto 0);     
-    variable Data_r_RS_F_REG     : std_logic_vector(7 downto 0);     
-    variable Data_w_RS_OPC_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_OPC_REG   : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_G_REG     : std_logic_vector(7 downto 0);     
-    variable Data_r_RS_G_REG     : std_logic_vector(7 downto 0);     
-    variable Data_w_RS_MSK_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_MSK_REG   : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_IF_REG    : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_IF_REG    : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_DDA_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_DDA_REG   : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_DDB_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_DDB_REG   : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_OPA_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_OPA_REG   : std_logic_vector(7 downto 0);       
-    variable Data_w_RS_OPB_REG   : std_logic_vector(7 downto 0);       
-    variable Data_r_RS_OPB_REG   : std_logic_vector(7 downto 0);       
+    variable WData : std_logic_vector(7 downto 0);
+    variable RData : std_logic_vector(7 downto 0);
+    variable DirA  : std_logic_vector(7 downto 0);
+    variable DirB  : std_logic_vector(7 downto 0);
+
+    -- Write a random value, read it back, and compare the bits selected by Mask.
+    -- Used for the registers that the operation table (3-4-1) lists with both
+    -- a "stored in" row and a "sent on the data bus" row.
+    procedure CheckReadWrite(
+      constant RegName : in string;
+      constant RSAddr  : in std_logic_vector(16 downto 0);
+      constant Mask    : in std_logic_vector(7 downto 0)
+    ) is
+    begin
+      WData := RV.RandSlv(0, 255, 8);
+      Write(CPURec, RSAddr, WData);
+      Read(CPURec,  RSAddr, RData);
+      AffirmIfEqual(RData and Mask, WData and Mask, MSG & RegName & " ");
+    end procedure CheckReadWrite;
+
+    -- Write a random value to OPA / OPB and read the port back.
+    -- The read returns the port pins, not the latch (3-4-1): an output bit
+    -- (DDx=1) carries the latch value, an input bit (DDx=0) carries the
+    -- testbench pull-up, which reads as '1'.
+    procedure CheckPort(
+      constant RegName : in string;
+      constant RSAddr  : in std_logic_vector(16 downto 0);
+      constant Dir     : in std_logic_vector(7 downto 0)
+    ) is
+    begin
+      WData := RV.RandSlv(0, 255, 8);
+      Write(CPURec, RSAddr, WData);
+      Read(CPURec,  RSAddr, RData);
+      AffirmIfEqual(RData, (WData and Dir) or (not Dir), MSG & RegName & " ");
+    end procedure CheckPort;
+
   begin
     RV.InitSeed("tb_seed");
 
@@ -106,66 +120,41 @@ begin
 --Expected result	The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.
 
     for i in 0 to 100 loop
-      Data_w_RS_RESET_DIV := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_RESET_DIV , Data_w_RS_RESET_DIV);
-      Read(CPURec,  RS_RESET_DIV , Data_r_RS_RESET_DIV);
 
-      Data_w_RS_U_READ    := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_U_READ    , Data_w_RS_U_READ   );
-      Read(CPURec,  RS_U_READ    , Data_r_RS_U_READ   );
+      -- RS=0100 write: resets the divider. The table has no read row.
+      Write(CPURec, RS_RESET_DIV, RV.RandSlv(0, 255, 8));
 
-      Data_w_RS_L_REG     := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_L_REG     , Data_w_RS_L_REG    );
-      Read(CPURec,  RS_L_REG     , Data_r_RS_L_REG    );
+      -- RS=0101 read: U register. The table has no write row, and no byte
+      -- is received in this test, so the value is not checked here.
+      Read(CPURec, RS_U_READ, RData);
 
-      Data_w_RS_F_REG     := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_F_REG     , Data_w_RS_F_REG    );
-      Read(CPURec,  RS_F_REG     , Data_r_RS_F_REG    );
+      -- RS=0110 write: L register, starts a transmission. No read row.
+      Write(CPURec, RS_L_REG, RV.RandSlv(0, 255, 8));
 
-      Data_w_RS_OPC_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_OPC_REG   , Data_w_RS_OPC_REG  );
-      Read(CPURec,  RS_OPC_REG   , Data_r_RS_OPC_REG  );
+      -- RS=0111 write: F register. No read row.
+      Write(CPURec, RS_F_REG, RV.RandSlv(0, 255, 8));
 
-      Data_w_RS_G_REG     := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_G_REG     , Data_w_RS_G_REG    );
-      Read(CPURec,  RS_G_REG     , Data_r_RS_G_REG    );
+      -- RS=1000 / 1001: OPC and G, read/write on all 8 bits.
+      CheckReadWrite("OPC", RS_OPC_REG, x"FF");
+      CheckReadWrite("G",   RS_G_REG,   x"FF");
 
-      Data_w_RS_MSK_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_MSK_REG   , Data_w_RS_MSK_REG  );
-      Read(CPURec,  RS_MSK_REG   , Data_r_RS_MSK_REG  );
+      -- RS=1010: MSK. Bits 3:0 are read/write. On a read, bits 7:4 carry
+      -- CL1, SD1, PB7 and IRQ (3-3-2 item 2).
+      CheckReadWrite("MSK", RS_MSK_REG, x"0F");
 
-      Data_w_RS_IF_REG    := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_IF_REG    , Data_w_RS_IF_REG   );
-      Read(CPURec,  RS_IF_REG    , Data_r_RS_IF_REG   );
+      -- RS=1011: IF. IF0 and IF1 are read/write. RD and TD are read only
+      -- (3-3-2 item 3).
+      CheckReadWrite("IF",  RS_IF_REG,  x"03");
 
-      Data_w_RS_DDA_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_DDA_REG   , Data_w_RS_DDA_REG  );
-      Read(CPURec,  RS_DDA_REG   , Data_r_RS_DDA_REG  );
+      -- RS=1100 / 1101: DDA and DDB, read/write on all 8 bits.
+      CheckReadWrite("DDA", RS_DDA_REG, x"FF");
+      DirA := WData;
+      CheckReadWrite("DDB", RS_DDB_REG, x"FF");
+      DirB := WData;
 
-      Data_w_RS_DDB_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_DDB_REG   , Data_w_RS_DDB_REG  );
-      Read(CPURec,  RS_DDB_REG   , Data_r_RS_DDB_REG  );
-
-      Data_w_RS_OPA_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_OPA_REG   , Data_w_RS_OPA_REG  );
-      Read(CPURec,  RS_OPA_REG   , Data_r_RS_OPA_REG  );
-
-      Data_w_RS_OPB_REG   := RV.RandSlv(0, 255, 8);
-      Write(CPURec, RS_OPB_REG   , Data_w_RS_OPB_REG  );
-      Read(CPURec,  RS_OPB_REG   , Data_r_RS_OPB_REG  );
-
-      AffirmIfEqual(Data_w_RS_RESET_DIV, Data_r_RS_RESET_DIV, "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_U_READ   , Data_r_RS_U_READ   , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_L_REG    , Data_r_RS_L_REG    , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_F_REG    , Data_r_RS_F_REG    , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_OPC_REG  , Data_r_RS_OPC_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_G_REG    , Data_r_RS_G_REG    , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_MSK_REG  , Data_r_RS_MSK_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_IF_REG   , Data_r_RS_IF_REG   , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_DDA_REG  , Data_r_RS_DDA_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_DDB_REG  , Data_r_RS_DDB_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_OPA_REG  , Data_r_RS_OPA_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
-      AffirmIfEqual(Data_w_RS_OPB_REG  , Data_r_RS_OPB_REG  , "The selected register exactly matches the RS3:RS0 decode table of the specification for every combination tested.");
+      -- RS=1110 / 1111: OPA and OPB writes, PA and PB pin reads.
+      CheckPort("OPA", RS_OPA_REG, DirA);
+      CheckPort("OPB", RS_OPB_REG, DirB);
 
       wait for 100 us;
     end loop;

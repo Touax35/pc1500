@@ -53,7 +53,7 @@ begin
     variable Expected  : std_logic_vector(7 downto 0);
   begin
     -- Initialize interface signals
-    TransRec.Ack <= '0';
+    TransRec.Ack <= 0;
     PA           <= (others => 'Z');
     PB           <= (others => 'Z');
 
