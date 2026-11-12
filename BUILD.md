@@ -22,7 +22,7 @@ Status (2026-11-12): the build works with GHDL 6.0.0 and `--std=08`. All 34 suit
 | `tb/TestCtrl/TC_LH5810_S13.vhd` | Section 13 (register map), test cases 1301–1307. |
 | `tb/TestCtrl/TC_LH5810_S14.vhd` | Section 14 (operation decode), test cases 1400–1405. |
 | `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
-| `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`. |
+| `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
 | `tb/TestCtrl%/` | Stale, untracked copy of part of `tb/TestCtrl/`. **Do not compile it.** |
 | `tools/run_tests.sh` | The regression runner. |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |

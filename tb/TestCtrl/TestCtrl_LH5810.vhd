@@ -22,18 +22,8 @@ entity TestCtrl_LH5810 is
     StreamRxRec  : inout StreamRecType;
     CPURec       : inout AddressBusRecType;
     PortsRec     : inout StreamRecType;
-    -- Observation of the DUT pins (read only)
-    Obs_D        : in    std_logic_vector(7 downto 0);
-    Obs_PA       : in    std_logic_vector(7 downto 0);
-    Obs_PB       : in    std_logic_vector(7 downto 0);
-    Obs_PC       : in    std_logic_vector(7 downto 0);
-    Obs_SD0      : in    std_logic;
-    Obs_CL0      : in    std_logic;
-    Obs_P_PHI    : in    std_logic;
-    -- Drive of the testbench inputs
-    Drv_IRQ      : out   std_logic := '0';
-    Drv_PA_PULL  : out   std_logic_vector(7 downto 0) := (others => 'H');
-    Drv_PB_PULL  : out   std_logic_vector(7 downto 0) := (others => 'H')
+    -- Pin model (vcLH5810Pins): observes the DUT pins, drives IRQ and the pull-ups
+    PinsRec      : inout StreamRecType
   );
 end entity TestCtrl_LH5810;
 

@@ -95,31 +95,31 @@ begin
   -------------------------------------------------------------------------
   procedure test_1202(id : AlertLogIDType) is
     variable ReadData : std_logic_vector(7 downto 0);
+    variable DataPins : std_logic_vector(7 downto 0);
     variable released : boolean;
   begin
+    -- D is sampled 5 ns after each clock edge (set in the pin VC)
+    PinControl(PinsRec, CTRL_SAMPLE, 5);
     released := true;
     for i in 1 to 5 loop
-      WaitForClock(CPURec, 1);
-      wait for 5 ns;
-      if Obs_D /= "ZZZZZZZZ" then
+      PinGet(PinsRec, PIN_D, DataPins);
+      if DataPins /= "ZZZZZZZZ" then
         released := false;
       end if;
     end loop;
 
     Read(CPURec, RS_G_REG, ReadData);
     for i in 1 to 5 loop
-      WaitForClock(CPURec, 1);
-      wait for 5 ns;
-      if Obs_D /= "ZZZZZZZZ" then
+      PinGet(PinsRec, PIN_D, DataPins);
+      if DataPins /= "ZZZZZZZZ" then
         released := false;
       end if;
     end loop;
 
     Write(CPURec, RS_G_REG, x"5A");
     for i in 1 to 5 loop
-      WaitForClock(CPURec, 1);
-      wait for 5 ns;
-      if Obs_D /= "ZZZZZZZZ" then
+      PinGet(PinsRec, PIN_D, DataPins);
+      if DataPins /= "ZZZZZZZZ" then
         released := false;
       end if;
     end loop;

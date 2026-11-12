@@ -34,7 +34,7 @@ begin
       Read(CPURec, RS_OPC_REG, ReadData);
       AffirmIfEqual(id, ReadData, WriteData, "TC-LH5810-1301 OPC readback");
       WaitForClock(CPURec, 1);
-      AffirmIfEqual(id, to_x01(Obs_PC), WriteData, "TC-LH5810-1301 PC pins follow OPC");
+      PinCheck(id, PinsRec, PIN_PC, WriteData, "TC-LH5810-1301 PC pins follow OPC");
     end loop;
     Write(CPURec, RS_OPC_REG, x"00");
   end procedure test_1301;
@@ -88,15 +88,15 @@ begin
     Write(CPURec, RS_DDA_REG, x"FF");
     Write(CPURec, RS_OPA_REG, x"C3");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PA), x"C3", "TC-LH5810-1305 output mode: PA follows OPA");
+    PinCheck(id, PinsRec, PIN_PA, x"C3", "TC-LH5810-1305 output mode: PA follows OPA");
 
     -- Input mode: PA pins are read into the CPU, OPA is not driving them
     Write(CPURec, RS_DDA_REG, x"00");
-    Drv_PA_PULL <= x"69";
+    PinDrive(PinsRec, DRV_PA_PULL, x"69");
     WaitForClock(CPURec, 1);
     Read(CPURec, RS_OPA_REG, ReadData);
     AffirmIfEqual(id, to_x01(ReadData), x"69", "TC-LH5810-1305 input mode: OPA read returns the PA pins");
-    Drv_PA_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
     Write(CPURec, RS_DDA_REG, x"00");
   end procedure test_1305;
 
@@ -107,14 +107,14 @@ begin
     Write(CPURec, RS_DDB_REG, x"FF");
     Write(CPURec, RS_OPB_REG, x"3C");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PB), x"3C", "TC-LH5810-1306 output mode: PB follows OPB");
+    PinCheck(id, PinsRec, PIN_PB, x"3C", "TC-LH5810-1306 output mode: PB follows OPB");
 
     Write(CPURec, RS_DDB_REG, x"00");
-    Drv_PB_PULL <= x"96";
+    PinDrive(PinsRec, DRV_PB_PULL, x"96");
     WaitForClock(CPURec, 1);
     Read(CPURec, RS_OPB_REG, ReadData);
     AffirmIfEqual(id, to_x01(ReadData), x"96", "TC-LH5810-1306 input mode: OPB read returns the PB pins");
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
   end procedure test_1306;
 
   -- TC-LH5810-1307 : each DDB bit controls its own PB pin. The PB pins are
@@ -128,14 +128,14 @@ begin
       expected := (others => '1');
       expected(i) := '0';
       WaitForClock(CPURec, 1);
-      AffirmIfEqual(id, to_x01(Obs_PB), expected, "TC-LH5810-1307 only the DDB bit set drives its PB pin");
+      PinCheck(id, PinsRec, PIN_PB, expected, "TC-LH5810-1307 only the DDB bit set drives its PB pin");
     end loop;
     Write(CPURec, RS_DDB_REG, x"00");
   end procedure test_1307;
   begin
     RV.InitSeed("S13");
-    Drv_PA_PULL <= "HHHHHHHH";
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
     WaitForClock(CPURec, 2);

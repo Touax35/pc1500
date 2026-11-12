@@ -99,7 +99,7 @@ build_work() {
 
   local f
   compile work "$WORK" "$TB/TestCtrl/LH5810_TbPkg.vhd"
-  for f in vcPort vcUartTX vcUartRX vcCPUbus; do compile work "$WORK" "$TB/VC/$f.vhd"; done
+  for f in vcPort vcUartTX vcUartRX vcCPUbus vcLH5810Pins; do compile work "$WORK" "$TB/VC/$f.vhd"; done
 
   # Entity first; its architecture UartTest1 is in the same file
   compile work "$WORK" "$TB/TestCtrl/TestCtrl_LH5810.vhd"

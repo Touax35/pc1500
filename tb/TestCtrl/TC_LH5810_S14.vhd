@@ -13,30 +13,10 @@ architecture TC_LH5810_S14 of TestCtrl_LH5810 is
   signal TestDone : BarrierType;
   shared variable RV : RandomPType;
 
-  -- Counts PC changes while PΦ is high (checked by TC-LH5810-1404)
-  signal phi_mon_en : boolean := false;
-  signal phi_viol   : natural := 0;
-
   type snap_t is array (0 to 5) of std_logic_vector(7 downto 0);
 
 begin
-
-  -------------------------------------------------------------------------
-  -- Monitor for TC-LH5810-1404: counts PC changes while PΦ is high
-  -------------------------------------------------------------------------
-  MonitorPhi : process
-    variable prev : std_logic_vector(7 downto 0) := (others => '0');
-  begin
-    loop
-      wait for 1 ns;
-      if phi_mon_en then
-        if (Obs_P_PHI = '1') and (Obs_PC /= prev) then
-          phi_viol <= phi_viol + 1;
-        end if;
-      end if;
-      prev := Obs_PC;
-    end loop;
-  end process MonitorPhi;
+  -- PC-while-PΦ monitoring (TC-LH5810-1404) runs in vcLH5810Pins
 
   ControlProc : process
   begin
@@ -86,20 +66,25 @@ begin
     variable dt : out time;
     variable ok : out boolean
   ) is
-    variable prev : std_logic;
+    variable n    : integer;
+    variable last : integer;
     variable t0   : time;
   begin
-    prev := Obs_CL0;
+    -- Count CL0 transitions from now on. dt is measured from the call to the
+    -- transition time recorded by the pin VC, so it is exact to 1 ns.
+    PinControl(PinsRec, CTRL_CLEAR, 0);
     t0 := now;
     ok := false;
-    for i in 1 to 2000 loop
-      wait for 1 ns;
-      if Obs_CL0 /= prev then
+    for i in 1 to 200 loop
+      WaitForClock(CPURec, 1);
+      QueryCount(PinsRec, Q_CL0_TOGGLES, n);
+      if n > 0 then
         ok := true;
         exit;
       end if;
     end loop;
-    dt := now - t0;
+    QueryCount(PinsRec, Q_CL0_LAST_NS, last);
+    dt := last * 1 ns - t0;
   end procedure measure_next_toggle;
 
   -- Read the registers that the write decode test checks.
@@ -187,7 +172,7 @@ begin
     Write(CPURec, RS_DDA_REG, x"FF");
     Write(CPURec, RS_OPA_REG, x"5C");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PA), x"5C", "TC-LH5810-1400 RS=1110 write OPA drives PA");
+    PinCheck(id, PinsRec, PIN_PA, x"5C", "TC-LH5810-1400 RS=1110 write OPA drives PA");
     Write(CPURec, RS_DDA_REG, x"00");
 
     v := RV.RandSlv(0, 255, 8);
@@ -197,7 +182,7 @@ begin
     Write(CPURec, RS_DDB_REG, x"FF");
     Write(CPURec, RS_OPB_REG, x"A3");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PB), x"A3", "TC-LH5810-1400 RS=1111 write OPB drives PB");
+    PinCheck(id, PinsRec, PIN_PB, x"A3", "TC-LH5810-1400 RS=1111 write OPB drives PB");
     Write(CPURec, RS_DDB_REG, x"00");
   end procedure test_1400;
 
@@ -282,8 +267,8 @@ begin
     Write(CPURec, RS_IF_REG, x"01");
     Write(CPURec, RS_DDA_REG, x"00");
     Write(CPURec, RS_DDB_REG, x"00");
-    Drv_PA_PULL <= x"96";
-    Drv_PB_PULL <= x"69";
+    PinDrive(PinsRec, DRV_PA_PULL, x"96");
+    PinDrive(PinsRec, DRV_PB_PULL, x"69");
     WaitForClock(CPURec, 1);
 
     Read(CPURec, RS_G_REG, r);
@@ -303,30 +288,31 @@ begin
     Read(CPURec, RS_OPB_REG, r);
     AffirmIfEqual(id, to_x01(r), x"69", "TC-LH5810-1403 RS=1111 read returns the PB pins");
 
-    Drv_PA_PULL <= "HHHHHHHH";
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
     Write(CPURec, RS_MSK_REG, x"00");
     Write(CPURec, RS_IF_REG, x"00");
   end procedure test_1403;
 
   -------------------------------------------------------------------------
   -- TC-LH5810-1404 (redefined, see the header): OPC does not change while
-  -- PΦ is high. A monitor process counts PC changes during PΦ high.
+  -- PΦ is high. The pin VC counts PC changes during PΦ high.
   -------------------------------------------------------------------------
   procedure test_1404(id : AlertLogIDType) is
     variable r : std_logic_vector(7 downto 0);
-    variable viol0 : natural;
+    variable viol : integer;
   begin
     Write(CPURec, RS_OPC_REG, x"A5");
-    viol0 := phi_viol;
-    phi_mon_en <= true;
+    PinControl(PinsRec, CTRL_CLEAR, 0);
+    PinControl(PinsRec, CTRL_MON_PHI, 1);
     WaitForClock(CPURec, 1);
 
     Write(CPURec, RS_D, x"3C");    -- PΦ pulse with 3C on D0-D7
     WaitForClock(CPURec, 2);
-    phi_mon_en <= false;
+    PinControl(PinsRec, CTRL_MON_PHI, 0);
 
-    AffirmIf(id, phi_viol = viol0, "TC-LH5810-1404 PC does not change while PΦ is high");
+    QueryCount(PinsRec, Q_PHI_VIOL, viol);
+    AffirmIf(id, viol = 0, "TC-LH5810-1404 PC does not change while PΦ is high");
     Read(CPURec, RS_OPC_REG, r);
     AffirmIfEqual(id, r, x"3C", "TC-LH5810-1404 OPC is latched from D0-D7 on the PΦ falling edge");
   end procedure test_1404;
@@ -340,7 +326,7 @@ begin
   procedure test_1405(id : AlertLogIDType) is
     variable dt : time;
     variable ok : boolean;
-    variable t1, t2 : time;
+    variable t0, t1, t2 : time;
     variable v : std_logic_vector(7 downto 0);
     variable r : std_logic_vector(7 downto 0);
   begin
@@ -349,8 +335,9 @@ begin
     for n in 0 to 3 loop
       -- Reset the divider and find a toggle
       Write(CPURec, RS_RESET_DIV, x"00");
+      t0 := now;
       measure_next_toggle(dt, ok);
-      t1 := now;
+      t1 := t0 + dt;
       AffirmIf(id, ok, "TC-LH5810-1405 CL0 toggles after the reset");
 
       WaitForClock(CPURec, 5);
@@ -364,8 +351,9 @@ begin
         when others => Read(CPURec, RS_OPC_REG, r);
       end case;
 
+      t0 := now;
       measure_next_toggle(dt, ok);
-      t2 := now;
+      t2 := t0 + dt;
       AffirmIf(id, ok, "TC-LH5810-1405 CL0 toggles after the neighbouring operation");
       AffirmIf(id, t2 - t1 = 640 ns,
                "TC-LH5810-1405 the neighbouring operation does not reset the divider");
@@ -375,8 +363,8 @@ begin
   end procedure test_1405;
   begin
     RV.InitSeed("S14");
-    Drv_PA_PULL <= "HHHHHHHH";
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
     WaitForClock(CPURec, 2);

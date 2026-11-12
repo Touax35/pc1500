@@ -38,6 +38,11 @@ architecture TestHarness of tbLH5810 is
     DataToModel(7 downto 0), DataFromModel(7 downto 0),
     ParamToModel(1 downto 0), ParamFromModel(1 downto 0)
   );
+  -- Pin model (vcLH5810Pins): 32-bit data, 4-bit selector
+  signal PinsRec : StreamRecType(
+    DataToModel(31 downto 0), DataFromModel(31 downto 0),
+    ParamToModel(3 downto 0), ParamFromModel(0 downto 0)
+  );
 
   signal Clk, nReset : std_logic;
 
@@ -154,16 +159,28 @@ architecture TestHarness of tbLH5810 is
       StreamTxRec : inout StreamRecType;
       CPURec      : inout AddressBusRecType;
       PortsRec    : inout StreamRecType;
-      Obs_D       : in    std_logic_vector(7 downto 0);
-      Obs_PA      : in    std_logic_vector(7 downto 0);
-      Obs_PB      : in    std_logic_vector(7 downto 0);
-      Obs_PC      : in    std_logic_vector(7 downto 0);
-      Obs_SD0     : in    std_logic;
-      Obs_CL0     : in    std_logic;
-      Obs_P_PHI   : in    std_logic;
-      Drv_IRQ     : out   std_logic;
-      Drv_PA_PULL : out   std_logic_vector(7 downto 0);
-      Drv_PB_PULL : out   std_logic_vector(7 downto 0)
+      PinsRec     : inout StreamRecType
+    );
+  end component;
+
+  component vcLH5810Pins
+    generic (
+      MODEL_ID_NAME : string := ""
+    );
+    port (
+      Clk         : in    std_logic;
+      nReset      : in    std_logic;
+      D           : in    std_logic_vector(7 downto 0);
+      PA          : in    std_logic_vector(7 downto 0);
+      PB          : in    std_logic_vector(7 downto 0);
+      PC          : in    std_logic_vector(7 downto 0);
+      SD0         : in    std_logic;
+      CL0         : in    std_logic;
+      P_PHI       : in    std_logic;
+      IRQ         : out   std_logic;
+      PA_PULL     : out   std_logic_vector(7 downto 0);
+      PB_PULL     : out   std_logic_vector(7 downto 0);
+      TransRec    : inout StreamRecType
     );
   end component;
 
@@ -270,6 +287,28 @@ begin
   PA <= PA_PULL;
   PB <= PB_PULL;
 
+  -- Pin Virtual Component: observes the DUT pins, drives IRQ and the pull-ups,
+  -- and runs the pin monitors (PC while PΦ high, CL0 toggles)
+  Pins_VC : vcLH5810Pins
+    generic map (
+      MODEL_ID_NAME => "LH5810Pins_VC"
+    )
+    port map (
+      Clk       => Clk,
+      nReset    => nReset,
+      D         => D,
+      PA        => PA,
+      PB        => PB,
+      PC        => PC,
+      SD0       => SD0,
+      CL0       => CL0,
+      P_PHI     => P_PHI,
+      IRQ       => IRQ,
+      PA_PULL   => PA_PULL,
+      PB_PULL   => PB_PULL,
+      TransRec  => PinsRec
+    );
+
   -- Test Controller
   TestCtrl_1 : TestCtrl_LH5810
     port map (
@@ -278,16 +317,7 @@ begin
       StreamTxRec => StreamTxRec,
       CPURec      => CPURec,
       PortsRec    => PortsRec,
-      Obs_D       => D,
-      Obs_PA      => PA,
-      Obs_PB      => PB,
-      Obs_PC      => PC,
-      Obs_SD0     => SD0,
-      Obs_CL0     => CL0,
-      Obs_P_PHI   => P_PHI,
-      Drv_IRQ     => IRQ,
-      Drv_PA_PULL => PA_PULL,
-      Drv_PB_PULL => PB_PULL
+      PinsRec     => PinsRec
     );
 
 end architecture TestHarness;

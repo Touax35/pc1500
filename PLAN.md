@@ -155,7 +155,7 @@ Decisions applied:
 - **D9 (chip select):** unchanged. ME0 stays in the chip select.
 
 Changes to the testbench, from GHDL limits found on the way:
-- The test controller gained observation ports (`Obs_*`, connected to the DUT pins) and drive ports (`Drv_*`, connected to IRQ and the pull-ups). VHDL-2008 external names were tried first but fail under GHDL 6.0.0.
+- Pin access moves into a dedicated VC, `tb/VC/vcLH5810Pins.vhd`, instead of ports on the test controller. The VC connects to the DUT pins and to IRQ and the pull-ups. The test controller reaches them only through transactions: `GET` and `CHECK` read a pin (`ParamToModel` selects it), and `SEND` drives IRQ, PA_PULL or PB_PULL. This replaces the `Obs_*` and `Drv_*` ports, because VHDL-2008 external names fail under GHDL 6.0.0. The VC also runs the pin monitors: PC changes while PΦ is high (TC-1404), and CL0 transitions with the time of the last one (TC-117, TC-1405). A sample offset sets how long after the clock edge the pins are read (TC-104, TC-1202). Status: `tbLH5810` and all test architectures use the VC. All 39 test cases pass. TC-1404 was mutation-checked against the VC monitor. See `VC.md` for the OSVVM `Send` pitfall found during the change.
 - Test procedures are declared inside each test process. GHDL rejects architecture-level procedures that refer to entity ports.
 - The per-test-case verdicts come from the OSVVM alerts file, one alert ID per test case, created with `NewID`.
 - TC-LH5810-100 and TC-LH5810-101 moved into `TC_LH5810_S01`. Their old architectures were removed.

@@ -219,8 +219,11 @@ begin
     variable bits  : std_logic_vector(7 downto 0);
     variable stop  : std_logic;
     variable found : boolean;
+    variable sd    : std_logic_vector(7 downto 0);
   begin
     Write(CPURec, RS_G_REG, x"00");
+    -- SD0 is sampled 5 ns after each clock edge (set in the pin VC)
+    PinControl(PinsRec, CTRL_SAMPLE, 5);
     for n in 0 to 4 loop
       case n is
         when 0      => pat := x"00";
@@ -236,8 +239,8 @@ begin
       found := false;
       for k in 1 to 4 loop
         WaitForClock(CPURec, 1);
-        wait for 5 ns;
-        if Obs_SD0 = '0' then
+        PinGet(PinsRec, PIN_SD0, sd);
+        if sd(0) = '0' then
           found := true;
           exit;
         end if;
@@ -247,13 +250,13 @@ begin
       -- The start bit was seen mid-cycle, so each later bit is 10 ns on
       -- (one ΦOS period) and is still sampled mid-cycle.
       for i in 0 to 7 loop
-        wait for 10 ns;
-        bits(i) := Obs_SD0;
+        PinGet(PinsRec, PIN_SD0, sd);
+        bits(i) := sd(0);
       end loop;
       AffirmIfEqual(id, to_x01(bits), pat, "TC-LH5810-104 SD0 carries L, LSB first");
 
-      wait for 10 ns;
-      stop := Obs_SD0;
+      PinGet(PinsRec, PIN_SD0, sd);
+      stop := sd(0);
       AffirmIf(id, stop = '1', "TC-LH5810-104 stop bit is 1");
     end loop;
   end procedure test_104;
@@ -288,14 +291,14 @@ begin
     Read(CPURec, RS_OPC_REG, r);
     AffirmIfEqual(id, r, x"A5", "TC-LH5810-107 OPC CPU write/read");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PC), x"A5", "TC-LH5810-107 PC pins show OPC");
+    PinCheck(id, PinsRec, PIN_PC, x"A5", "TC-LH5810-107 PC pins show OPC");
 
     Write(CPURec, RS_OPC_REG, x"00");
     Write(CPURec, RS_D, x"3C");   -- PΦ falling edge latches 3C
     Read(CPURec, RS_OPC_REG, r);
     AffirmIfEqual(id, r, x"3C", "TC-LH5810-107 PΦ falling edge latches D0-D7 into OPC");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PC), x"3C", "TC-LH5810-107 PC follows the latched OPC");
+    PinCheck(id, PinsRec, PIN_PC, x"3C", "TC-LH5810-107 PC follows the latched OPC");
 
     Write(CPURec, RS_OPC_REG, x"FF");
     Write(CPURec, RS_D, x"F0");
@@ -357,8 +360,8 @@ begin
         else
           irqv := '1';
         end if;
-        Drv_PB_PULL <= pbv;
-        Drv_IRQ <= irqv;
+        PinDrive(PinsRec, DRV_PB_PULL, pbv);
+        PinDrive(PinsRec, DRV_IRQ, (0 => irqv, others => '0'));
         WaitForClock(CPURec, 2);
 
         Read(CPURec, RS_MSK_REG, r);
@@ -369,8 +372,8 @@ begin
       end loop;
     end loop;
 
-    Drv_PB_PULL <= "HHHHHHHH";
-    Drv_IRQ <= '0';
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_IRQ, x"00");
   end procedure test_109;
 
   -------------------------------------------------------------------------
@@ -382,7 +385,7 @@ begin
     variable b : std_logic_vector(7 downto 0);
     variable ok : boolean;
   begin
-    Drv_IRQ <= '0';
+    PinDrive(PinsRec, DRV_IRQ, x"00");
     Write(CPURec, RS_MSK_REG, x"00");
     Write(CPURec, RS_G_REG, x"00");
 
@@ -457,13 +460,13 @@ begin
     Write(CPURec, RS_OPB_REG, x"A5");
     Write(CPURec, RS_DDB_REG, x"FF");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PB), x"A5", "TC-LH5810-112 DDB=FF: PB outputs follow OPB");
+    PinCheck(id, PinsRec, PIN_PB, x"A5", "TC-LH5810-112 DDB=FF: PB outputs follow OPB");
     Write(CPURec, RS_DDB_REG, x"00");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PB), x"FF", "TC-LH5810-112 DDB=00: PB inputs are not driven");
+    PinCheck(id, PinsRec, PIN_PB, x"FF", "TC-LH5810-112 DDB=00: PB inputs are not driven");
     Write(CPURec, RS_DDB_REG, x"0F");
     WaitForClock(CPURec, 1);
-    AffirmIfEqual(id, to_x01(Obs_PB), x"F5", "TC-LH5810-112 DDB=0F: only PB3:0 are driven");
+    PinCheck(id, PinsRec, PIN_PB, x"F5", "TC-LH5810-112 DDB=0F: only PB3:0 are driven");
     Write(CPURec, RS_DDB_REG, x"00");
   end procedure test_112;
 
@@ -485,7 +488,7 @@ begin
       end case;
       Write(CPURec, RS_OPA_REG, WriteData);
       WaitForClock(CPURec, 1);
-      AffirmIfEqual(id, to_x01(Obs_PA), WriteData, "TC-LH5810-113 PA pins follow OPA when DDA=FF");
+      PinCheck(id, PinsRec, PIN_PA, WriteData, "TC-LH5810-113 PA pins follow OPA when DDA=FF");
       Read(CPURec, RS_OPA_REG, ReadData);
       AffirmIfEqual(id, to_x01(ReadData), WriteData, "TC-LH5810-113 OPA readback");
     end loop;
@@ -508,12 +511,12 @@ begin
         when 3      => pat := x"0F";
         when others => pat := RV.RandSlv(0, 255, 8);
       end case;
-      Drv_PA_PULL <= pat;
+      PinDrive(PinsRec, DRV_PA_PULL, pat);
       WaitForClock(CPURec, 1);
       Read(CPURec, RS_OPA_REG, ReadData);
       AffirmIfEqual(id, to_x01(ReadData), pat, "TC-LH5810-114 PA input pins read on the CPU read");
     end loop;
-    Drv_PA_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
   end procedure test_114;
 
   -------------------------------------------------------------------------
@@ -534,7 +537,7 @@ begin
       end case;
       Write(CPURec, RS_OPB_REG, WriteData);
       WaitForClock(CPURec, 1);
-      AffirmIfEqual(id, to_x01(Obs_PB), WriteData, "TC-LH5810-115 PB pins follow OPB when DDB=FF");
+      PinCheck(id, PinsRec, PIN_PB, WriteData, "TC-LH5810-115 PB pins follow OPB when DDB=FF");
       Read(CPURec, RS_OPB_REG, ReadData);
       AffirmIfEqual(id, to_x01(ReadData), WriteData, "TC-LH5810-115 OPB readback");
     end loop;
@@ -557,12 +560,12 @@ begin
         when 3      => pat := x"0F";
         when others => pat := RV.RandSlv(0, 255, 8);
       end case;
-      Drv_PB_PULL <= pat;
+      PinDrive(PinsRec, DRV_PB_PULL, pat);
       WaitForClock(CPURec, 1);
       Read(CPURec, RS_OPB_REG, ReadData);
       AffirmIfEqual(id, to_x01(ReadData), pat, "TC-LH5810-116 PB input pins read on the CPU read");
     end loop;
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
   end procedure test_116;
 
   -------------------------------------------------------------------------
@@ -574,20 +577,25 @@ begin
     variable dt : out time;
     variable ok : out boolean
   ) is
-    variable prev : std_logic;
+    variable n    : integer;
+    variable last : integer;
     variable t0   : time;
   begin
-    prev := Obs_CL0;
+    -- Count CL0 transitions from now on. dt is measured from the call to the
+    -- transition time recorded by the pin VC, so it is exact to 1 ns.
+    PinControl(PinsRec, CTRL_CLEAR, 0);
     t0 := now;
     ok := false;
-    for i in 1 to 2000 loop
-      wait for 1 ns;
-      if Obs_CL0 /= prev then
+    for i in 1 to 200 loop
+      WaitForClock(CPURec, 1);
+      QueryCount(PinsRec, Q_CL0_TOGGLES, n);
+      if n > 0 then
         ok := true;
         exit;
       end if;
     end loop;
-    dt := now - t0;
+    QueryCount(PinsRec, Q_CL0_LAST_NS, last);
+    dt := last * 1 ns - t0;
   end procedure measure_next_toggle;
 
   procedure test_117(id : AlertLogIDType) is
@@ -607,15 +615,15 @@ begin
     AffirmIf(id, okA and okB, "TC-LH5810-117 CL0 toggles after the divider reset");
     AffirmIf(id, dtA = dtB,
              "TC-LH5810-117 first CL0 toggle after the reset is at the same time, whatever the divider phase before it");
-    AffirmIf(id, dtA <= 650 ns, "TC-LH5810-117 first toggle comes within 64 ΦOS cycles of the reset (plus the 1 ns polling step)");
+    AffirmIf(id, dtA <= 650 ns, "TC-LH5810-117 first toggle comes within 64 ΦOS cycles of the reset");
 
     Write(CPURec, RS_G_REG, x"00");
   end procedure test_117;
   begin
     RV.InitSeed("S01");
-    Drv_IRQ <= '0';
-    Drv_PA_PULL <= "HHHHHHHH";
-    Drv_PB_PULL <= "HHHHHHHH";
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
 
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
