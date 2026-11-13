@@ -161,7 +161,9 @@ architecture TestHarness of tbLH5810 is
       StreamTxRec : inout StreamRecType;
       CPURec      : inout AddressBusRecType;
       PortsRec    : inout StreamRecType;
-      PinsRec     : inout StreamRecType
+      PinsRec     : inout StreamRecType;
+      SD0Obs      : in    std_logic;
+      CL0Obs      : in    std_logic
     );
   end component;
 
@@ -325,7 +327,9 @@ begin
       StreamTxRec => StreamTxRec,
       CPURec      => CPURec,
       PortsRec    => PortsRec,
-      PinsRec     => PinsRec
+      PinsRec     => PinsRec,
+      SD0Obs      => SD0,
+      CL0Obs      => CL0
     );
 
 end architecture TestHarness;

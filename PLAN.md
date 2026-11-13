@@ -251,19 +251,17 @@ Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06`
 - Add the two test cases from D2 if accepted.
 - **Exit:** 12 test cases pass.
 
-**Status: in progress (2026-11-13). Not complete.** The section compiles and runs, but no test case passes yet.
+**Status: completed (2026-11-13). All 12 spec cases (TC-LH5810-900 to 911) pass.**
 
 Files created/modified:
-- `TC_LH5810_S09.vhd` - architecture only, matching the other section files. Covers TC-LH5810-900 to 904 at Φ/1, Φ/2, Φ/4, Φ/8, Φ/16.
+- `TC_LH5810_S09.vhd` - architecture only. Frame decoder samples SD0 on each CL0 falling edge and checks start, eight data bits, two stop bits, TD and bit timing (d × 10 ns).
+- `TestCtrl_LH5810.vhd`, `tbLH5810.vhd` - new `SD0Obs` and `CL0Obs` ports on the test controller, wired to the DUT pins. Other sections ignore them.
 - `tb_configs.vhd` - Configuration `cfg_S09` referencing `TC_LH5810_S09`
 - `tools/run_tests.sh` - S09 added to SECTION_RUNS and to the compile list
 
-Open gaps, found on check:
-- Test IDs are NewID("Φ/1_900") etc. The runner matches `TC-LH5810-NNN`, so it gives no per-case verdict ("no suite results").
-- TD is checked after a fixed 20 PHI cycles. That is too short at Φ/16, and TD errors are logged at every ratio.
-- No frame decoder: start bit, data bits, stop bits and bit timing are not checked.
-- TC-LH5810-905 to 911 (Φ/128 to Φ/4096 and frame integrity) are not implemented.
-- The `vcUartTX` variants in `tb/VC/` (`_updated`, `_new`, `_modified`) are not wired to the DUT divider and are not compiled. They are not part of this phase.
+Divisors: 900 to 904 run at Φ/1. 905 to 910 run at Φ/128, Φ/256, Φ/512, Φ/1024, Φ/2048 and Φ/4096, the RTL's G2:G0 codes. There is no Φ/4, Φ/8 or Φ/16 in the hardware.
+
+Extension: 900 to 904 repeated at Φ/2 as `EXT-LH5810-900 Φ/2` and so on. The runner does not count these. Their affirmations are included in the sim total, and the sim passes.
 
 ### Phase 7 — Serial reception
 
