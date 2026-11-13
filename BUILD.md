@@ -1,6 +1,6 @@
 # T5810 Build and Simulation
 
-Status (2026-11-12): the build works with GHDL 6.0.0 and `--std=08`. All 34 suite test cases implemented in phase 1 pass, and the five legacy test runs pass. The other 96 suite test cases are not implemented yet; see `PLAN.md`.
+Status (2026-11-13): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 88 suite test cases in 11 sections, and the five legacy runs. The other 42 suite test cases are not implemented or are informational; see `PLAN.md`.
 
 ## Tools
 
@@ -13,17 +13,16 @@ Status (2026-11-12): the build works with GHDL 6.0.0 and `--std=08`. All 34 suit
 | Path | Contents |
 |------|----------|
 | `src/LH5810_pkg.vhd`, `src/LH5810.vhd` | Package `LH5810_PKG` and DUT entity `LH5810` (architecture `RTL`). |
-| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810`. Instantiates the DUT, the verification components and `TestCtrl_LH5810`, and connects the observation and drive ports of the test controller. |
-| `tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S12`, … `cfg_TC_004`). |
+| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810` (architecture `TestHarness`). Instantiates the DUT, the verification components and `TestCtrl_LH5810`. Connects the DUT serial pins SD0 and CL0 to the test controller's `SD0Obs` and `CL0Obs` ports. |
+| `tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S09`, … `cfg_TC_004`). |
 | `tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
-| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` with its legacy architecture `UartTest1`. |
-| `tb/TestCtrl/TC_LH5810_S01.vhd` | Section 1 (CPU interface), test cases 100–117. |
-| `tb/TestCtrl/TC_LH5810_S12.vhd` | Section 12 (data bus), test cases 1200–1203. |
-| `tb/TestCtrl/TC_LH5810_S13.vhd` | Section 13 (register map), test cases 1301–1307. |
-| `tb/TestCtrl/TC_LH5810_S14.vhd` | Section 14 (operation decode), test cases 1400–1405. |
+| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` (the ports every section uses). Its legacy architecture is `UartTest1`. |
+| `tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506, 600–610. |
+| `tb/TestCtrl/TC_LH5810_S09.vhd` | Section 9 (serial transmission), test cases 900–911. |
+| `tb/TestCtrl/TC_LH5810_S11.vhd` | Section 11 (CPU bus and register access), test cases 1100–1112. |
+| `tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1301–1307, 1400–1405. |
 | `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
 | `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
-| `tb/TestCtrl%/` | Stale, untracked copy of part of `tb/TestCtrl/`. **Do not compile it.** |
 | `tools/run_tests.sh` | The regression runner. |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
@@ -31,14 +30,14 @@ Status (2026-11-12): the build works with GHDL 6.0.0 and `--std=08`. All 34 suit
 
 ```sh
 tools/run_tests.sh                    # all section runs and legacy runs
-tools/run_tests.sh S01                # one section run: its test case IDs
+tools/run_tests.sh S09                # one section run: its test case IDs
 tools/run_tests.sh TC_002             # one legacy run
 tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
 ```
 
 The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by git). It then elaborates and runs one configuration per run.
 
-- **Section runs** (`S01`, `S12`, `S13`, `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
+- **Section runs** (`S01` … `S06`, `S09`, `S11` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
 - **Legacy runs** (`UartTest1`, `TC_001` … `TC_004`) report one verdict per run.
 - The summary lists the suite test cases from `doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
 
@@ -58,22 +57,32 @@ All options: `--std=08 -frelaxed`. OSVVM prints many `-Whide` warnings; they are
 
 ## Results
 
-Run on 2026-11-12, GHDL 6.0.0, `--std=08`.
+Full regression run on 2026-11-13, GHDL 6.0.0, `--std=08`. Exit status 0. 93 passed, 0 failed.
 
 | Run | Test cases | Result |
 |---|---|---|
 | `S01` | 100–105, 107–117 (17) | all pass |
+| `S02` | 200–205 (6) | all pass |
+| `S03` | 300–304 (5) | all pass |
+| `S04` | 400–402 (3) | all pass |
+| `S05` | 500, 501, 504, 505, 506 (5) | all pass |
+| `S06` | 600–610 (11) | all pass |
+| `S09` | 900–911 (12) | all pass |
+| `S11` | 1100–1111 (12) | all pass |
 | `S12` | 1200–1203 (4) | all pass |
 | `S13` | 1301–1307 (7) | all pass |
 | `S14` | 1400–1405 (6) | all pass |
-| `UartTest1` | legacy, 694 checks | pass |
-| `TC_001` … `TC_004` | legacy | pass |
+| `UartTest1`, `TC_001` … `TC_004` | legacy | pass |
 
-TC-LH5810-106 (F write) and TC-LH5810-1300 (F writable) are deferred to phase 8, because F has no observable effect before the modulation functions are implemented.
+Not run, as the runner lists them (42 cases):
 
-### Fault injection
+- **Not implemented:** TC-LH5810-502, 503, 700–713 (wait controller, phase 9), 800–807 (serial reception, phase 7), 1000–1005 (serial modulation, phase 8), 1500–1508 (coverage models, section 15).
+- **Deferred to phase 8:** TC-LH5810-106 (F write) and TC-LH5810-1300 (F writable). F has no observable effect before the modulation functions are implemented.
+- **Informational:** TC-LH5810-1112 (reset duration) logs only and has no verdict.
 
-Each intended fault was injected into a copy of the RTL, then the four section runs were run. The table lists the test cases that failed.
+### Fault injection (phase 1)
+
+Each intended fault was injected into a copy of the RTL, then the four phase 1 section runs were run. The table lists the test cases that failed.
 
 | Injected fault | Failing test cases |
 |---|---|
@@ -86,16 +95,48 @@ Each intended fault was injected into a copy of the RTL, then the four section r
 
 The old PΦ latch is caught only by 1404. TC-107 gives the same final OPC value either way. TC-1405 checks that neighbouring operations do not reset the divider; the reset itself is checked by TC-117.
 
-## Known limits of the phase 1 tests
+### Fault injection (phase 6)
+
+Two checks were made on the S09 frame decoder:
+
+- A Φ/128 frame checked with the Φ/256 divisor: TC-LH5810-905 fails (timing check, 1 error).
+- Not done: a fault injected into the RTL serial transmitter. The S09 checks have not been run against a broken RTL copy.
+
+## Known limits
 
 - **TC-109:** CL1 and SD1 are checked at their idle levels only, because the UART transmitter VC drives those pins.
 - **TC-1202:** D0–D7 are checked for high impedance only in idle windows.
 - **TC-1400:** the RS=0111 write (F) has no read check.
 - **TC-104:** SD0 is sampled mid-cycle with a fixed 10 ns step from the start bit, with G = 00 (one step per ΦOS cycle).
+- **S09 (phase 6):** frames are decoded from the DUT pins, not checked against the RTL's internal state. Bit timing is checked as d × 10 ns between CL0 falling edges; SD0 is sampled 2 ns after each falling edge. The Φ/2 extension (`EXT-LH5810-900 Φ/2` … `904 Φ/2`) is not counted by the runner. Its affirmations are included in the sim total only.
+- **S09 divisors:** the RTL's G2:G0 codes are Φ/1, Φ/2, then Φ/128 to Φ/4096. Φ/4, Φ/8 and Φ/16 do not exist in the hardware and are not tested.
 
 ## Testbench notes
 
-- **Observation and drive through ports.** The test controller reads the DUT pins through `Obs_*` ports and drives PA_PULL, PB_PULL and IRQ through `Drv_*` ports. VHDL-2008 external names were tried first, but GHDL 6.0.0 fails on them: a signal assignment to an external name crashes the compiler, and an external read fails at run time with a null access.
+### Pin access
+
+- **Pins through the pin VC.** The test controller reaches the DUT pins only through `vcLH5810Pins` transactions: `GET` and `CHECK` read a pin, `SEND` drives IRQ, PA_PULL or PB_PULL. The VC also runs the pin monitors (PΦ edges for TC-1404, CL0 transitions for TC-117 and TC-1405). See `VC.md`.
+- **Exception: SD0 and CL0 ports on the test controller (phase 6).** The S09 frame decoder samples SD0 once per CL0 falling edge. At Φ/1 a bit cell is one PΦ, so polled transactions cannot follow it. `TestCtrl_LH5810` therefore has input ports `SD0Obs` and `CL0Obs`, wired in `tbLH5810.vhd`. Only S09 reads them. The other sections ignore them.
+- **External names are not used.** VHDL-2008 external names fail under GHDL 6.0.0. A signal assignment to an external name crashes the compiler. An external read fails at run time with a null access, even with a legal path. The architecture-qualified form `.tbLH5810(TestHarness).SD0` is rejected at compile time.
+
+### Other
+
 - **Procedures inside the test process.** GHDL rejects architecture-level procedures that refer to the entity's ports directly. The section architectures therefore declare their test procedures inside the test process.
+- **Random seed.** S09 calls `RV.InitSeed("S09")` at the start of its process, as the other sections do. A run that exits with status 255 and no message was traced to an unresolved external name, not to the random seed.
+- **Edge detection.** S09 detects a CL0 falling edge as `wait until CL0Obs = '1'` followed by `wait until CL0Obs = '0'`. This is equivalent to `'event`, and it is the form used since the ports replaced the external names. The `'event` form was not separately tested.
 - **Pull-ups.** `PA_PULL` and `PB_PULL` default to weak `'H'`, so a port in output mode is not disturbed. Pin reads are converted with `to_x01` before comparison.
 - **Settling after writes.** A pin is updated one clock after the write call returns, so each probe after a write waits one clock.
+
+## Deviations from the verification plan architecture
+
+`doc/LH5810_Verification Plan.md` section 2 describes the target testbench: entity `tb_lh5810`, OSVVM TLM agents for driver and monitor, a `Scoreboard`, `CovFsmCovModel` and `CovExprCovModel` coverage, a sequence library, and a `new_test_runner`. The implemented testbench differs as follows.
+
+| Plan | Implemented | Why |
+|---|---|---|
+| Top entity `tb_lh5810`, `dut_inst`, `tb_top` process | Top entity `tbLH5810`, architecture `TestHarness`. Each run is a configuration `cfg_<run>`. | The suite is split by section, one test architecture per file, so the top is shared and the architecture is chosen by configuration. |
+| OSVVM TLM agents (`agent_tlm_generic`) for the bus and pins | OSVVM stream and address-bus records with the project VCs `vcCPUbus`, `vcLH5810Pins`, `vcUartTX`, `vcUartRX`, `vcPort`. | The existing VCs were already in place, and they give per-transaction logging. |
+| `Scoreboard` for register and serial checks | Each check is an `AffirmIf` on a per-ID alert (`NewID("TC-LH5810-nnn")`). The S09 frame decoder compares the sampled frame against the expected byte, stop bits and timing in the test process. | The suite asks for a verdict per test case ID. A scoreboard would give one verdict for the whole run. |
+| `CovFsmCovModel`, `CovExprCovModel` coverage (section 15) | Not implemented. TC-LH5810-1500 to 1508 are not run. | Phase 10 work. |
+| Sequence library and `new_test_runner` | Each section's test process runs its procedures in order. No sequence library, no test runner. | Same as above. The runner is `tools/run_tests.sh`, outside the simulation. |
+| Test-only signals observed via TLM | Pins through the pin VC, except SD0 and CL0 for S09 (ports). | See Pin access above. |
+| Serial frame check by a monitor or independent decoder (TX-EDGE-001) | The S09 decoder runs in the test process and reads SD0 and CL0. There is no separate decoder component. | Keeps the frame check next to the test that needs it. |

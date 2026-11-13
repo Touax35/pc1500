@@ -255,7 +255,7 @@ Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06`
 
 Files created/modified:
 - `TC_LH5810_S09.vhd` - architecture only. Frame decoder samples SD0 on each CL0 falling edge and checks start, eight data bits, two stop bits, TD and bit timing (d × 10 ns).
-- `TestCtrl_LH5810.vhd`, `tbLH5810.vhd` - new `SD0Obs` and `CL0Obs` ports on the test controller, wired to the DUT pins. Other sections ignore them.
+- `TestCtrl_LH5810.vhd`, `tbLH5810.vhd` - new `SD0Obs` and `CL0Obs` ports on the test controller, wired to the DUT pins. Other sections ignore them. This is an exception to the pin-VC rule in Phase 2. See `BUILD.md`, "Pin access" and "Deviations".
 - `tb_configs.vhd` - Configuration `cfg_S09` referencing `TC_LH5810_S09`
 - `tools/run_tests.sh` - S09 added to SECTION_RUNS and to the compile list
 
