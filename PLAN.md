@@ -230,9 +230,15 @@ RTL change in `src/LH5810.vhd`: PB7 rising edge sets IF1 only when PB7 is config
 |---|---|
 | 6. Clock Source & Divider | 600–610 (11) |
 
-- **Testbench:** clock monitor that measures period in ΦOS cycles; CL0 driver for the external source.
-- **RTL (expected):** external clock path for G3 = 1.
-- Long divisions need long runs: Φ/4096 needs several thousand ΦOS cycles per period. Keep each test's run time bounded and stated.
+**Status: done (2026-11-13). All 11 test cases implemented and passing.**
+
+Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06` added to `SECTION_RUNS` and the compile list in `tools/run_tests.sh`.
+
+- **Testbench:** the tests count CL0 transitions over a window of ΦOS cycles (`Q_CL0_TOGGLES`). A window of W = 8d cycles gives 16 transitions for divide-by-d, accepted within ±1. TC-610 times the first transition after the divider reset (64 ±2 cycles).
+- **External CL0 source:** `vcLH5810Pins` gains `CL0Src`, a free-running generator enabled by `SEND_CL0_EN` with its half-period set by `SEND_CL0_HALF` (`CTRL_CL0_EN` and `CTRL_CL0_HALF` in `LH5810_TbPkg`). TC-600 uses it.
+- **Limit of TC-600:** it shows that G3=1 selects the external source at the pin, but not that the controller clock follows CL0 internally. That is visible only through serial frames, so the controller-follows-source part is checked in phase 6. The current RTL divider always uses ΦOS, so that part is likely to fail when phase 6 runs.
+- **RTL:** no RTL change for this phase yet.
+- **Run time:** the Φ/4096 test (608) runs 32768 cycles, about 0.33 ms of simulation time. The whole section is under 1 ms, well inside the 500 ms default stop time.
 - **Exit:** 11 test cases pass.
 
 ### Phase 6 — Serial transmission
