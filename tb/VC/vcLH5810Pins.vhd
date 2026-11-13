@@ -19,6 +19,10 @@
 --           as Param: the two-argument Send overwrites ParamToModel.
 --   WAIT_FOR_CLOCK : waits on Clk.
 --
+-- External CL0 source: CL0Src drives CL0 while SEND_CL0_EN is set to 1.
+-- It toggles every SEND_CL0_HALF ns (free running, not tied to Clk). When
+-- disabled it is released ('Z'), so the DUT is the only driver of CL0.
+--
 -- SEND_RESET returns at once. The reset runs in ResetProc, so a test can
 -- check the pins while reset is held.
 -- Monitor counts are relative to the last SEND_CLEAR.
@@ -53,6 +57,7 @@ entity vcLH5810Pins is
     INT_OUT   : in    std_logic;
 
     -- Driven external inputs
+    CL0Src    : out   std_logic := 'Z';    -- external CL0 source (see header)
     IRQ       : out   std_logic := '0';
     PA_PULL   : out   std_logic_vector(7 downto 0) := (others => 'H');
     PB_PULL   : out   std_logic_vector(7 downto 0) := (others => 'H');
@@ -86,6 +91,8 @@ architecture Behavioral of vcLH5810Pins is
   constant SEND_CLEAR    : integer := 4;     -- restart the monitor counts
   constant SEND_SAMPLE   : integer := 5;     -- DataToModel = ns after the clock edge at which pins are sampled
   constant SEND_RESET    : integer := 6;     -- DataToModel = ΦOS cycles to hold nResetCtl low
+  constant SEND_CL0_HALF : integer := 7;     -- DataToModel = half period of the CL0 source, ns (>= 1)
+  constant SEND_CL0_EN   : integer := 8;     -- DataToModel(0) = 1 drives CL0 from the source
 
   -- Monitor state, written only by MonitorProc
   signal PhiMonEn  : std_logic := '0';
@@ -96,6 +103,10 @@ architecture Behavioral of vcLH5810Pins is
   -- Reset request, written only by TransactionHandler; ResetProc drives nResetCtl
   signal ResetSeq    : natural := 0;         -- incremented for each SEND_RESET
   signal ResetCycles : natural := 0;         -- cycles of the latest SEND_RESET
+
+  -- External CL0 source, written only by TransactionHandler
+  signal Cl0En     : std_logic := '0';
+  signal Cl0HalfNs : natural := 1;
 
   -- Returns the raw value of the pin selected by Sel, in bit 0 for single-bit pins
   function ReadPin(
@@ -161,6 +172,24 @@ begin
   end process ResetProc;
 
   ------------------------------------------------------------
+  -- External CL0 source. Drives CL0Src while Cl0En is set, else releases it.
+  ------------------------------------------------------------
+  Cl0Gen : process
+  begin
+    CL0Src <= 'Z';
+    loop
+      wait until Cl0En = '1';
+      while Cl0En = '1' loop
+        CL0Src <= '0';
+        wait for Cl0HalfNs * 1 ns;
+        CL0Src <= '1';
+        wait for Cl0HalfNs * 1 ns;
+      end loop;
+      CL0Src <= 'Z';
+    end loop;
+  end process Cl0Gen;
+
+  ------------------------------------------------------------
   -- Pin monitors
   -- PC changes while PΦ is high, and CL0 transitions with their time.
   ------------------------------------------------------------
@@ -193,6 +222,7 @@ begin
     PA_PULL <= (others => 'H');
     PB_PULL <= (others => 'H');
     PhiMonEn <= '0';
+    Cl0En    <= '0';
 
     loop
       WaitForTransaction(Clk, TransRec.Rdy, TransRec.Ack);
@@ -248,6 +278,13 @@ begin
               -- ResetProc applies the reset; this only posts the request
               ResetCycles <= to_integer(unsigned(TransRec.DataToModel(7 downto 0)));
               ResetSeq    <= ResetSeq + 1;
+            when SEND_CL0_HALF =>
+              if TransRec.DataToModel(15 downto 0) = x"0000" then
+                Alert(ModelID, "CL0 source half period must be at least 1 ns", FAILURE);
+              else
+                Cl0HalfNs <= to_integer(unsigned(TransRec.DataToModel(15 downto 0)));
+              end if;
+            when SEND_CL0_EN   => Cl0En <= TransRec.DataToModel(0);
             when others       =>
               Alert(ModelID, "Unknown SEND target: " & integer'image(Sel), FAILURE);
           end case;

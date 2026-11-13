@@ -67,6 +67,8 @@ package LH5810_TbPkg is
   constant CTRL_CLEAR   : integer := 4;
   constant CTRL_SAMPLE  : integer := 5;
   constant CTRL_RESET   : integer := 6;   -- Value = ΦOS cycles to hold RESET
+  constant CTRL_CL0_HALF : integer := 7;  -- Value = half period of the CL0 source, ns
+  constant CTRL_CL0_EN   : integer := 8;  -- Value = 1 drives CL0 from the source, 0 releases it
 
   -- Expected value of a read at RS=1110 (PA) or RS=1111 (PB).
   -- The read returns the port pins, not the latch (spec 3-4-1). A bit in
