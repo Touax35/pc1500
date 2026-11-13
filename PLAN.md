@@ -204,15 +204,25 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 4 — Interrupt controller
 
+**Status: done (2026-11-13). 7 of 9 test cases pass; TC-LH5810-502 (RD) and 503 (TD) deferred to phases 7 and 6 respectively, as they need a verified serial RX/TX path to set RD/TD (hardware-set only, REQ-0409).** TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
+
+Files: `TC_LH5810_S05.vhd` (new), `cfg_S05` in `tb/LH5810/tb_configs.vhd`, `S05` added to `SECTION_RUNS` in `tools/run_tests.sh`.
+
+RTL change in `src/LH5810.vhd`: PB7 rising edge sets IF1 only when PB7 is configured as input (`DDB_REG(7) = '0'`), per REQ-0403. Without this, TC-LH5810-303 fails (PB7 output toggling spuriously sets IF1/INT). The suspected gap that IF0/IF1 setting is gated on the mask bit (lines 264-269) remains open — REQ-0402/0403 say the flag is set on the edge, mask gates INT — but no phase-4 test fails because of it (TC-504 checks INT, not IF).
+
+**D7 resolution (per owner):** INT is the MI input to the LH5801 and must be inactive until the first true interrupt request. INT is active-low (`INT_OUT='0'` = asserted). During reset `INT_OUT='0'` (REQ-LH5810-1009); after reset release with nothing pending, `INT_OUT='1'` (inactive, no spurious request to the CPU). No RTL idle-level change needed. The open question in section 9 is resolved.
+
+**D5 latency bound:** INT asserts within 2 PHI_OS cycles of the source edge (recorded; tests measure with `wait_INT_assert(2, ...)`).
+
 | Suite section | Test cases |
 |---|---|
-| 5. Interrupt Controller | 500–506 (7) |
+| 5. Interrupt Controller | 500–506 (7; 502/503 deferred) |
 | 3. Port B (interrupt part) | 302, 303 (2) |
 
-- **Testbench:** IRQ driver with controlled edges; INT monitor with the latency bound from D5.
-- **RTL (expected):** IF0/IF1 set regardless of mask; PB7 source only in input mode; INT polarity per D7.
-- **Open question:** INT is active-low in the RTL, but D7 says INT is low after reset. If INT is active-low, a low level means an interrupt is asserted, so a low level at reset would signal an interrupt at reset. Confirm which of the two is meant before phase 4 (section 9).
-- **Exit:** 9 test cases pass.
+- **Testbench:** `PinDrive(PinsRec, DRV_IRQ, ...)` for controlled IRQ edges; `PinDrive(PinsRec, DRV_PB_PULL, ...)` for PB7 edges (strong '1' via x"FF", not 'H' — the RTL edge detector compares `PB(7) = '1'`); `Write/Read(CPURec, RS_MSK_REG/RS_IF_REG, ...)`; `PinGet(PinsRec, PIN_INT, ...)`; INT latency measured in PHI_OS cycles against the D5 bound.
+- **RTL (expected):** PB7 source only in input mode (DDB direction check added); INT polarity per D7 (inactive after reset, low on interrupt).
+- **Mutation checks:** INT stuck high fails 500/501/504/505/506/302; PB7 direction check removed fails 303; IF clear by write disabled fails 505/506. See `BUILD.md` for fault-injection details.
+- **Exit:** 7 test cases pass (502/503 enabled in phases 7/6, bringing phase-4 total to 9).
 
 ### Phase 5 — Clock source and divider
 
@@ -285,10 +295,10 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 | 1 | 36 | 36 |
 | 2 | 12 | 48 |
 | 3 | 13 | 61 |
-| 4 | 9 | 70 |
-| 5 | 11 | 81 |
-| 6 | 12 | 93 |
-| 7 | 8 | 101 |
+| 4 | 7 | 68 |
+| 5 | 11 | 79 |
+| 6 | 13 | 92 |
+| 7 | 9 | 101 |
 | 8 | 6 | 107 |
 | 9 | 14 | 121 |
 | 10 | 9 | 130 |

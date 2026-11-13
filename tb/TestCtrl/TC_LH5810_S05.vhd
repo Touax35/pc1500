@@ -1,0 +1,476 @@
+-------------------------------------------------------------------------------
+-- TC_LH5810_S05 : suite section 5, Interrupt controller.
+--
+-- Test cases TC-LH5810-500 to TC-LH5810-506, plus TC-LH5810-302 and 303
+-- (PB7 interrupts, moved from section 3 per the plan).
+--
+-- Runnable now: 500 (IRQ), 501 (PB7), 504 (mask: IRQ+PB7 parts), 505 (IF clear),
+--               506 (multiple: IRQ+PB7 parts), 302, 303.
+-- Deferred (need serial RX/TX paths, phases 6-7): 502 (RD), 503 (TD).
+--   RD/TD are hardware-set only (REQ-0409), so 502/503 cannot be driven without
+--   a verified serial reception/transmission path.
+--
+-- INT is active-low: '0' = asserted (interrupt requested), '1' = inactive.
+-- After reset release with nothing pending, INT idles '1' (REQ-LH5810-1009,
+-- D7 resolution: no spurious request to the LH5801 MI input).
+-- D5 latency bound: INT asserts within 2 PHI_OS cycles of the source edge
+-- (recommendation recorded in PLAN.md section 4).
+-------------------------------------------------------------------------------
+architecture TC_LH5810_S05 of TestCtrl_LH5810 is
+
+  signal TestDone : BarrierType;
+  shared variable RV : RandomPType;
+
+begin
+
+  -------------------------------------------------------------------------
+  -- Control: report and stop
+  -------------------------------------------------------------------------
+  ControlProc : process
+  begin
+    SetTestName("S05_Interrupt_Controller");
+    wait until nReset = '1';
+    WaitForBarrier(TestDone, 100 ms);
+    EndOfTestReports;
+    std.env.stop;
+    wait;
+  end process ControlProc;
+
+  -------------------------------------------------------------------------
+  -- Test sequence
+  -------------------------------------------------------------------------
+  LH5810Proc : process
+    variable id : AlertLogIDType;
+
+  -------------------------------------------------------------------------
+  -- Wait for INT to assert (go low) within maxcycles PHI_OS cycles.
+  -- ok is true when INT went low in time.
+  -------------------------------------------------------------------------
+  procedure wait_INT_assert(
+    constant maxcycles : in  integer;
+    variable ok        : out boolean
+  ) is
+    variable got : std_logic_vector(7 downto 0);
+  begin
+    ok := false;
+    for i in 1 to maxcycles loop
+      WaitForClock(CPURec, 1);
+      PinGet(PinsRec, PIN_INT, got);
+      if to_x01(got) = x"00" then
+        ok := true;
+        exit;
+      end if;
+    end loop;
+  end procedure wait_INT_assert;
+
+  -------------------------------------------------------------------------
+  -- Wait for INT to deassert (go high) within maxcycles PHI_OS cycles.
+  -------------------------------------------------------------------------
+  procedure wait_INT_deassert(
+    constant maxcycles : in  integer;
+    variable ok        : out boolean
+  ) is
+    variable got : std_logic_vector(7 downto 0);
+  begin
+    ok := false;
+    for i in 1 to maxcycles loop
+      WaitForClock(CPURec, 1);
+      PinGet(PinsRec, PIN_INT, got);
+      if to_x01(got) = x"01" then
+        ok := true;
+        exit;
+      end if;
+    end loop;
+  end procedure wait_INT_deassert;
+
+  -------------------------------------------------------------------------
+  -- Read a single bit of the IF register.
+  -------------------------------------------------------------------------
+  procedure read_IF_bit(
+    constant bitnum : in  integer;
+    variable bitval : out std_logic
+  ) is
+    variable r : std_logic_vector(7 downto 0);
+  begin
+    Read(CPURec, RS_IF_REG, r);
+    bitval := r(bitnum);
+  end procedure read_IF_bit;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-500: IRQ interrupt source (REQ-LH5810-0401, 0402, 0404)
+  -- MSK0=1; IRQ rising edge -> IF0=1 and INT asserted (low) within 2 PHI_OS.
+  -------------------------------------------------------------------------
+  procedure test_500(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+    variable ok  : boolean;
+  begin
+    -- Enable IRQ only.
+    Write(CPURec, RS_MSK_REG, x"01");
+
+    -- INT idles inactive (high) with nothing pending (D7 resolution).
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-500 INT inactive before IRQ");
+
+    -- IRQ rising edge: drive low, then high.
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"01");
+    WaitForClock(CPURec, 1);
+
+    -- INT must assert within 2 PHI_OS cycles (D5 bound).
+    wait_INT_assert(2, ok);
+    AffirmIf(id, ok,
+             "TC-LH5810-500 INT asserted within 2 PHI_OS cycles of IRQ edge");
+
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"00",
+                  "TC-LH5810-500 INT asserted (low) on IRQ");
+
+    read_IF_bit(0, got(0));
+    AffirmIfEqual(id, got(0), '1',
+                  "TC-LH5810-500 IF0 set on IRQ rising edge");
+
+    -- Clean up: clear IF0, disable all masks.
+    Write(CPURec, RS_IF_REG, x"FC");   -- bits 0,1 = 0 clear IF0 and IF1
+    Write(CPURec, RS_MSK_REG, x"00");
+    WaitForClock(CPURec, 1);
+  end procedure test_500;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-501: PB7 interrupt source (REQ-LH5810-0403, 0405)
+  -- PB7 configured as input, MSK1=1, PB7 rising edge -> IF1=1 and INT asserted.
+  -------------------------------------------------------------------------
+  procedure test_501(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+    variable ok  : boolean;
+  begin
+    -- PB7 as input (DDB7=0); other bits unchanged.
+    Write(CPURec, RS_DDB_REG, x"7F");
+
+    -- Enable PB7 only.
+    Write(CPURec, RS_MSK_REG, x"02");
+    WaitForClock(CPURec, 1);
+
+    -- INT idles inactive (high).
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-501 INT inactive before PB7 edge");
+
+    -- PB7 rising edge: drive PB7 low via the pull-up, then drive high (strong
+    -- '1', not 'H' — the RTL edge detector compares PB(7) = '1').
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 1);
+    WaitForClock(CPURec, 1);
+
+    -- INT must assert within 2 PHI_OS cycles (D5 bound).
+    wait_INT_assert(2, ok);
+    AffirmIf(id, ok,
+             "TC-LH5810-501 INT asserted within 2 PHI_OS cycles of PB7 edge");
+
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"00",
+                  "TC-LH5810-501 INT asserted (low) on PB7 rising edge");
+
+    read_IF_bit(1, got(0));
+    AffirmIfEqual(id, got(0), '1',
+                  "TC-LH5810-501 IF1 set on PB7 rising edge (input mode)");
+
+    -- Clean up: release PB7, clear IF1, disable masks, PB7 back to input.
+    Write(CPURec, RS_IF_REG, x"FC");   -- bits 0,1 = 0 clear IF0 and IF1
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    WaitForClock(CPURec, 1);
+  end procedure test_501;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-504: Mask=0 suppresses each interrupt source (REQ-LH5810-0408)
+  -- For IRQ and PB7: source enabled, then masked, then triggered -> INT stays
+  -- inactive. RD/TD parts are stubbed (need serial, deferred to phases 6-7).
+  -------------------------------------------------------------------------
+  procedure test_504(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+  begin
+    -- --- IRQ with MSK0=0 ---
+    Write(CPURec, RS_MSK_REG, x"00");   -- all masks off
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"01");
+    WaitForClock(CPURec, 2);
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"01",
+                  "TC-LH5810-504 INT stays inactive when MSK0=0 and IRQ toggles");
+
+    -- Control: IRQ with MSK0=1 must assert INT.
+    Write(CPURec, RS_MSK_REG, x"01");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"01");
+    WaitForClock(CPURec, 2);
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"00",
+                  "TC-LH5810-504 INT asserts when MSK0=1 and IRQ toggles (control)");
+    Write(CPURec, RS_IF_REG, x"FC");   -- clear IF0 (and IF1)
+    WaitForClock(CPURec, 1);
+
+    -- --- PB7 with MSK1=0 ---
+    Write(CPURec, RS_DDB_REG, x"7F");  -- PB7 input
+    Write(CPURec, RS_MSK_REG, x"00");  -- all masks off
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 2);
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"01",
+                  "TC-LH5810-504 INT stays inactive when MSK1=0 and PB7 toggles");
+
+    -- Control: PB7 with MSK1=1 must assert INT.
+    Write(CPURec, RS_MSK_REG, x"02");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 2);
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"00",
+                  "TC-LH5810-504 INT asserts when MSK1=1 and PB7 toggles (control)");
+    Write(CPURec, RS_IF_REG, x"FC");   -- clear IF1 (and IF0)
+    WaitForClock(CPURec, 1);
+
+    -- --- RD and TD stubs (deferred: need serial RX/TX) ---
+    -- With MSK2=0 (RD) and MSK3=0 (TD), no serial activity occurs, so INT
+    -- cannot be asserted by RD/TD. The masked-off check is trivially satisfied
+    -- here and will be exercised with real serial traffic in phases 6-7
+    -- (TC-LH5810-502/503). No assertion is made for RD/TD in this run.
+    Write(CPURec, RS_DDB_REG, x"00");
+    Write(CPURec, RS_MSK_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+  end procedure test_504;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-505: IF0/IF1 CPU clear (REQ-LH5810-0409)
+  -- Set IF0 and IF1 via edges, then clear both by CPU write to IF register.
+  -- RD/TD bits remain hardware-controlled (untouched by this write).
+  -------------------------------------------------------------------------
+  procedure test_505(id : AlertLogIDType) is
+    variable r   : std_logic_vector(7 downto 0);
+    variable bit0 : std_logic;
+    variable bit1 : std_logic;
+  begin
+    -- Enable IRQ and PB7.
+    Write(CPURec, RS_DDB_REG, x"7F");   -- PB7 input
+    Write(CPURec, RS_MSK_REG, x"03");
+    WaitForClock(CPURec, 1);
+
+    -- Set IF0 via IRQ edge.
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"01");
+    WaitForClock(CPURec, 1);
+    read_IF_bit(0, bit0);
+    AffirmIfEqual(id, bit0, '1',
+                  "TC-LH5810-505 IF0 set by IRQ edge before clear");
+
+    -- Set IF1 via PB7 edge.
+    -- PB7 goes 1->0->1; the rising edge is latched on the second clock
+    -- after the release. Two waits after the release give the edge detector
+    -- time to capture it and set IF1.
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 1);
+    WaitForClock(CPURec, 1);
+    read_IF_bit(1, bit1);
+    AffirmIfEqual(id, bit1, '1',
+                  "TC-LH5810-505 IF1 set by PB7 edge before clear");
+
+    -- INT should be asserted (low) with both enabled flags set.
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-505 INT asserted with IF0 and IF1 set");
+
+    -- Clear both IF0 and IF1 by CPU write (bits 0 and 1 = 0).
+    Write(CPURec, RS_IF_REG, x"FC");   -- bits 0,1 = 0 clear IF0/IF1
+    WaitForClock(CPURec, 1);
+
+    Read(CPURec, RS_IF_REG, r);
+    AffirmIfEqual(id, r(0), '0',
+                  "TC-LH5810-505 IF0 cleared by CPU write");
+    AffirmIfEqual(id, r(1), '0',
+                  "TC-LH5810-505 IF1 cleared by CPU write");
+
+    -- INT should be deasserted (high) now that no enabled flag is set.
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-505 INT inactive after IF0/IF1 cleared");
+
+    -- Clean up.
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+  end procedure test_505;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-506: Multiple interrupt sources (cross coverage)
+  -- Enable IRQ and PB7, assert both, INT stays asserted while any enabled
+  -- source is active; deasserts only when all enabled flags are cleared.
+  -------------------------------------------------------------------------
+  procedure test_506(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+    variable ok  : boolean;
+  begin
+    -- Enable IRQ and PB7.
+    Write(CPURec, RS_DDB_REG, x"7F");   -- PB7 input
+    Write(CPURec, RS_MSK_REG, x"03");
+    WaitForClock(CPURec, 1);
+
+    -- Assert IRQ -> INT goes low.
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"01");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-506 INT asserted after IRQ");
+
+    -- Assert PB7 too -> INT stays low.
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 1);
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-506 INT stays asserted with both sources active");
+
+    -- Clear IF0 (IRQ source) only: D(0)=0 clears IF0, D(1)=1 leaves IF1 set.
+    -- INT stays low because IF1 is still active.
+    Write(CPURec, RS_IF_REG, x"FE");   -- bit 0 = 0 clears IF0; bit 1 = 1 keeps IF1
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-506 INT still asserted after IF0 cleared (IF1 active)");
+
+    -- Clear IF1: D(0)=0 keeps IF0 clear, D(1)=0 clears IF1. INT goes high.
+    Write(CPURec, RS_IF_REG, x"FC");   -- bits 0,1 = 0 clear IF0 and IF1
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-506 INT deasserted after IF0 and IF1 cleared");
+
+    -- Clean up.
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+  end procedure test_506;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-302: PB7 rising edge interrupt (REQ-LH5810-0207)
+  -- Port-B section: PB7 input, MSK1=1, 0->1 transition -> IF1 set, INT requested.
+  -------------------------------------------------------------------------
+  procedure test_302(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+    variable ok  : boolean;
+  begin
+    Write(CPURec, RS_DDB_REG, x"7F");   -- PB7 input
+    Write(CPURec, RS_MSK_REG, x"02");   -- enable PB7 interrupt
+    WaitForClock(CPURec, 1);
+
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-302 INT inactive before PB7 edge");
+
+    PinDrive(PinsRec, DRV_PB_PULL, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+    WaitForClock(CPURec, 1);
+    WaitForClock(CPURec, 1);
+
+    wait_INT_assert(2, ok);
+    AffirmIf(id, ok,
+             "TC-LH5810-302 INT asserted within 2 PHI_OS cycles of PB7 edge");
+
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"00",
+                  "TC-LH5810-302 INT asserted (low) on PB7 rising edge");
+
+    read_IF_bit(1, got(0));
+    AffirmIfEqual(id, got(0), '1',
+                  "TC-LH5810-302 IF1 set on PB7 rising edge");
+
+    -- Clean up.
+    Write(CPURec, RS_IF_REG, x"FD");
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+  end procedure test_302;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-303: PB7 output mode suppresses PB7 interrupt (PB7-INT-002)
+  -- PB7 configured as output; toggling the driven value must NOT generate
+  -- a PB7 input interrupt. INT stays inactive.
+  -------------------------------------------------------------------------
+  procedure test_303(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+  begin
+    -- PB7 as output (DDB7=1); MSK1=1 so the interrupt path is enabled.
+    Write(CPURec, RS_DDB_REG, x"80");   -- PB7 output
+    Write(CPURec, RS_OPB_REG, x"00");   -- drive PB7 low via OPB
+    Write(CPURec, RS_MSK_REG, x"02");   -- enable PB7 interrupt
+    WaitForClock(CPURec, 1);
+
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-303 INT inactive before PB7 toggle (output mode)");
+
+    -- Toggle PB7 driven value (output mode): low -> high.
+    Write(CPURec, RS_OPB_REG, x"80");
+    WaitForClock(CPURec, 2);
+
+    -- INT must stay inactive: PB7 interrupt only fires in input mode.
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"01",
+                  "TC-LH5810-303 INT stays inactive when PB7 is output (no PB7 input interrupt)");
+
+    read_IF_bit(1, got(0));
+    AffirmIfEqual(id, got(0), '0',
+                  "TC-LH5810-303 IF1 not set when PB7 is in output mode");
+
+    -- Clean up.
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    Write(CPURec, RS_OPB_REG, x"00");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+  end procedure test_303;
+
+  begin
+    RV.InitSeed("S05");
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+
+    WaitForClock(CPURec, 2);
+    wait until nReset = '1';
+    WaitForClock(CPURec, 2);
+
+    id := NewID("TC-LH5810-500"); test_500(id);
+    id := NewID("TC-LH5810-501"); test_501(id);
+    id := NewID("TC-LH5810-504"); test_504(id);
+    id := NewID("TC-LH5810-505"); test_505(id);
+    id := NewID("TC-LH5810-506"); test_506(id);
+    id := NewID("TC-LH5810-302"); test_302(id);
+    id := NewID("TC-LH5810-303"); test_303(id);
+
+    -- TC-LH5810-502 (RD source) and TC-LH5810-503 (TD source) are deferred:
+    -- they need a verified serial RX/TX path (phases 7 and 6 respectively).
+    -- RD/TD are hardware-set only (REQ-0409), so they cannot be driven without
+    -- a working serial reception/transmission path. They will be enabled when
+    -- phases 6-7 provide that infrastructure.
+
+    WaitForBarrier(TestDone);
+    wait;
+  end process LH5810Proc;
+
+end architecture TC_LH5810_S05;

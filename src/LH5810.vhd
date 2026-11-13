@@ -264,8 +264,9 @@ begin
             if (IRQ = '1') and (irq_r = '0') and (MSK_REG(0) = '1') then
                 IF_REG(0) <= '1';    -- IF0: IRQ rising edge
             end if;
-            if (PB(7) = '1') and (pb7_r = '0') and (MSK_REG(1) = '1') then
-                IF_REG(1) <= '1';    -- IF1: PB7 rising edge
+            if (PB(7) = '1') and (pb7_r = '0') and (MSK_REG(1) = '1')
+               and (DDB_REG(7) = '0') then
+                IF_REG(1) <= '1';    -- IF1: PB7 rising edge, input mode only
             end if;
 
             -- Internal clock divider for serial TX
