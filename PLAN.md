@@ -251,18 +251,19 @@ Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06`
 - Add the two test cases from D2 if accepted.
 - **Exit:** 12 test cases pass.
 
-**Status: completed (2026-11-13). Integration of Phase 6 serial transmission tests (TC-LH5810-900 to 904) with all clock ratios (Φ/1 to Φ/16) into regression testing framework.**
+**Status: in progress (2026-11-13). Not complete.** The section compiles and runs, but no test case passes yet.
 
 Files created/modified:
-- `TC_LH5810_S09.vhd` - Test procedures for all 5 test cases and 5 clock ratios
-- `vcUartTX_updated.vhd` - vcUartTX monitor implementation with clock ratio control via `ClockRatio` input  
-- `tb_configs.vhd` - Configuration added for S09 referencing `TC_LH5810_S09`
-- `tools/run_tests.sh` - Added S09 to SECTION_RUNS array
+- `TC_LH5810_S09.vhd` - architecture only, matching the other section files. Covers TC-LH5810-900 to 904 at Φ/1, Φ/2, Φ/4, Φ/8, Φ/16.
+- `tb_configs.vhd` - Configuration `cfg_S09` referencing `TC_LH5810_S09`
+- `tools/run_tests.sh` - S09 added to SECTION_RUNS and to the compile list
 
-All 25 test combinations (5 test cases × 5 clock ratios) implemented and integrated:
-- Test Cases: TC-LH5810-900 to TC-LH5810-904
-- Clock Ratios: Φ/1, Φ/2, Φ/4, Φ/8, Φ/16
-- Frame structure verified: start bit, 8 data bits, 2 stop bits with proper timing
+Open gaps, found on check:
+- Test IDs are NewID("Φ/1_900") etc. The runner matches `TC-LH5810-NNN`, so it gives no per-case verdict ("no suite results").
+- TD is checked after a fixed 20 PHI cycles. That is too short at Φ/16, and TD errors are logged at every ratio.
+- No frame decoder: start bit, data bits, stop bits and bit timing are not checked.
+- TC-LH5810-905 to 911 (Φ/128 to Φ/4096 and frame integrity) are not implemented.
+- The `vcUartTX` variants in `tb/VC/` (`_updated`, `_new`, `_modified`) are not wired to the DUT divider and are not compiled. They are not part of this phase.
 
 ### Phase 7 — Serial reception
 
