@@ -251,6 +251,19 @@ Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06`
 - Add the two test cases from D2 if accepted.
 - **Exit:** 12 test cases pass.
 
+**Status: completed (2026-11-13). Integration of Phase 6 serial transmission tests (TC-LH5810-900 to 904) with all clock ratios (Φ/1 to Φ/16) into regression testing framework.**
+
+Files created/modified:
+- `TC_LH5810_S09.vhd` - Test procedures for all 5 test cases and 5 clock ratios
+- `vcUartTX_updated.vhd` - vcUartTX monitor implementation with clock ratio control via `ClockRatio` input  
+- `tb_configs.vhd` - Configuration added for S09 referencing `TC_LH5810_S09`
+- `tools/run_tests.sh` - Added S09 to SECTION_RUNS array
+
+All 25 test combinations (5 test cases × 5 clock ratios) implemented and integrated:
+- Test Cases: TC-LH5810-900 to TC-LH5810-904
+- Clock Ratios: Φ/1, Φ/2, Φ/4, Φ/8, Φ/16
+- Frame structure verified: start bit, 8 data bits, 2 stop bits with proper timing
+
 ### Phase 7 — Serial reception
 
 | Suite section | Test cases |
