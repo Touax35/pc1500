@@ -65,7 +65,7 @@ These come from reading `src/LH5810.vhd`. None is proven yet. Each becomes real 
 | PB7 interrupt | Not limited to PB7 in input mode. | REQ-0405 | 4 |
 | INT level | Idles high. Decided: INT is low after reset (D7). | REQ-1009 | 3 |
 | Clock source | G3 = 1 only releases CL0. No external clock path. | REQ-0504 | 5 |
-| Serial receive | Samples SD1 on the CL1 **falling** edge, seen through ΦOS. U loads one CL1 edge after the eighth bit. | REQ-0704, 0707 | 7 |
+| Serial receive | Sampled SD1 on the CL1 **falling** edge, seen through ΦOS. U loaded one CL1 edge after the eighth bit. Both fixed in phase 7. | REQ-0704, 0707 | 7 |
 | Modulation | F6, FX and FY are stored but unused. | REQ-0901–0906 | 8 |
 | Wait control | One counter for tP and tA. WAIT is registered, not `W0·ME0 + W1·ME1`. No self-access wait. | REQ-0601–0614 | 9 |
 | DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. | REQ-0611–0613 | 9 |
@@ -204,7 +204,7 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 4 — Interrupt controller
 
-**Status: done (2026-11-13). 7 of 9 test cases pass; TC-LH5810-502 (RD) and 503 (TD) deferred to phases 7 and 6 respectively, as they need a verified serial RX/TX path to set RD/TD (hardware-set only, REQ-0409).** TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
+**Status: done (2026-11-13). 7 of 9 test cases pass; TC-LH5810-502 (RD) was added in phase 7 (2026-11-15) and passes. TC-LH5810-503 (TD) is still not implemented. Both were deferred to phases 7 and 6 respectively, as they need a verified serial RX/TX path to set RD/TD (hardware-set only, REQ-0409).** TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
 
 Files: `TC_LH5810_S05.vhd` (new), `cfg_S05` in `tb/LH5810/tb_configs.vhd`, `S05` added to `SECTION_RUNS` in `tools/run_tests.sh`.
 
@@ -265,13 +265,45 @@ Extension: 900 to 904 repeated at Φ/2 as `EXT-LH5810-900 Φ/2` and so on. The r
 
 ### Phase 7 — Serial reception
 
+**Status: done (2026-11-15). 9 of 9 test cases pass: TC-LH5810-800 to 807, and TC-LH5810-502 (RD interrupt source, deferred from phase 4). Full regression: 97 suite test cases and the five legacy runs pass.**
+
 | Suite section | Test cases |
 |---|---|
 | 8. Serial Data Reception | 800–807 (8) |
+| 5. Interrupt Controller | 502 (1) |
 
-- **Testbench:** `vcUartTX` with control over where SD1 changes relative to CL1 edges, to tell rising-edge from falling-edge sampling.
-- **RTL (expected):** sample on the CL1 rising edge; store U and set RD at the eighth bit.
-- **Exit:** 8 test cases pass.
+Files:
+- `tb/TestCtrl/TC_LH5810_S08.vhd` - new, architecture only. A second process sends the frames, so the test process can read IF and U while a frame is on the wire.
+- `tb/TestCtrl/TC_LH5810_S05.vhd` - TC-LH5810-502 added.
+- `tb/VC/vcUartTX.vhd` - two modes selected by the `Param` of `Send`: glitch frame and idle clocks. A `Send` without `Param` is unchanged.
+- `tb/LH5810/tbLH5810.vhd` - `StreamTxRec.ParamToModel` widened to two bits.
+- `tb/LH5810/tb_configs.vhd`, `tools/run_tests.sh` - `cfg_S08`; S08 in `SECTION_RUNS` and in the compile list.
+
+RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and the SD1 setup and hold timing on p.83:
+- SD1 is sampled on the CL1 **rising** edge (was the falling edge).
+- Start is an SD1 1→0 change while idle (was SD1 low on a CL1 falling edge). The first CL1 rising edge after it falls in the start bit and is not shifted in.
+- RD is reset on that start-bit clock, so it is low for the eight data bits. The PDF p.77 diagram shows RD undefined during the start bit.
+- U and RD are set on the eighth data sample (was one CL1 edge later).
+
+- **Testbench:** glitch frames invert SD1 from 5 ns before to 15 ns after each data-bit CL1 falling edge. A falling-edge receiver reads the inverted byte (TC-801). Idle clocks (ten CL1 cycles with SD1 = 1) show that clocks alone do not start a reception (TC-800). IF and U are read at fixed offsets inside the frame for 803, 804 and 807.
+- **Mutation checks:** ten faults in the receive block and one in the INT equation, each caught. The RTL before this phase failed 801, 803, 804 and 807, and passed 800, 802, 805 and 806. See `BUILD.md`.
+- **Regression baseline:** before this phase was finished, every run failed at elaboration. The cause was a `cfg_S08` whose architecture was not in the compile list; see `BUILD.md`, "Configurations". With that fixed, the 93 cases of 2026-11-13 passed again before the RTL was changed.
+
+| Case | What it checks |
+|---|---|
+| 800 | CL1 clocks with SD1 = 1 do not start a reception (RD and U unchanged). After SD1 1→0 the receiver leaves idle: RD goes from 1 to 0 and the byte is received. |
+| 801 | Glitch frames: the byte is still correct. |
+| 802 | 00, FF, AA, 55, random bytes, and one bit set or clear in each position. |
+| 803 | U keeps the previous byte after seven data bits and holds the new byte after the eighth. |
+| 804 | RD is 0 after seven data bits and 1 after the eighth. |
+| 805 | Two frames back to back (one stop bit) are both received. A frame after a longer idle time is received. |
+| 806 | Reading IF does not clear RD. Reading U does. |
+| 807 | With RD = 1, a new frame gives RD = 0 in each of the eight data bits and RD = 1 at completion. |
+| 502 | With MSK2 = 1, a completed reception asserts INT. MSK2 = 0 releases it while RD stays 1. Reading U releases it. |
+
+- **Receive stop bits (specification open point 1): still open.** The PDF gives no count and the RTL does not check the stop bit. TC-805 shows that one stop bit is enough (two frames back to back) and that a longer idle time is accepted. It does not show that a missing stop bit is rejected, because no requirement or PDF text defines that.
+- **Not done:** TC-LH5810-503 (TD interrupt source) remains from phase 6.
+- **Exit:** 9 test cases pass.
 
 ### Phase 8 — Serial modulation
 

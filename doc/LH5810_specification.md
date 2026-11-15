@@ -483,6 +483,11 @@ RD will be reset in the course of serial data receiving, which is the period tha
 
 The 8-bit received data is stored in register U (REQ-LH5810-0707, TC-LH5810-803). Reading U clears RD (§3-4-1). The number of stop bits on reception is not stated in the PDF; see Open points, item 1.
 
+Notes on the PDF figures:
+
+- The timing chart on PDF p.83 gives the SD1 setup and hold times relative to the **rising** edge of CL1. This agrees with the text above.
+- In the diagram below (PDF p.77), RD is drawn as undefined during the start bit and is low from data bit 0. The RTL resets RD on the CL1 rising edge that falls in the start bit, and sets U and RD on the rising edge that samples the eighth data bit (TC-LH5810-804, 807).
+
 ```wavedrom
 {
  "signal": [
@@ -773,7 +778,7 @@ config: { hscale: 1 }
 
 These are points the PDF does not settle, or where the other documents disagree with the PDF or with each other. Each needs a decision before RTL sign-off.
 
-1. **Receive stop bits.** PDF §3-2 item A gives two stop bits for transmission. REQ-LH5810-0709 and TC-LH5810-805 require one stop bit (logic 1) after the eighth data bit on reception. The PDF gives no receive stop-bit count. Decide whether reception expects one or two stop bits, and align REQ-0709 and TC-805 with the decision.
+1. **Receive stop bits.** PDF §3-2 item A gives two stop bits for transmission. REQ-LH5810-0709 and TC-LH5810-805 require one stop bit (logic 1) after the eighth data bit on reception. The PDF gives no receive stop-bit count. Decide whether reception expects one or two stop bits, and align REQ-0709 and TC-805 with the decision. Status (2026-11-15): still open. The RTL does not check the stop bit. TC-LH5810-805 shows that one stop bit is enough and that a longer idle time is accepted; no test covers a missing stop bit, because no behaviour is defined for it.
 2. **Transmit ratios Φ/1 and Φ/2.** PDF §3-2 item A lists 1/1 and 1/2 among the transmit clock rates, but REQ-LH5810-0806–0811 and TC-LH5810-905–910 cover only Φ/128 to Φ/4096. Add requirements and tests for Φ/1 and Φ/2, or record why they are excluded.
 3. **Clock output pin.** PDF G4 enables "clock output" when G3 selects the internal clock. The PDF does not say which pin carries it. CL0 is the only clock pin that is an output, so it is the likely candidate. Confirm.
 4. **IF0/IF1 clear method.** The requirements and TC-LH5810-505 define clearing by writing 0. The PDF defines only read/write access.
