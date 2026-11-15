@@ -194,25 +194,30 @@ begin
     -- Purpose : store the bus value into the addressed word while a write
     --           cycle is active.
     -- Active  : CSn = '0' AND WEn = '0' (datasheet truth table, write row).
-    -- Level-sensitive: while active, every change of IO, addr or addr_ok
+    -- Level-sensitive: while active, every change of IO or A
     --           re-writes the addressed word. The value left in ram is the
     --           bus value at the moment WEn or CSn returns high.
     -- Undefined address: an error is reported and the write is suppressed,
     --           so ram is never written at index 0 by mistake.
     --
-    -- Sensitivity list: CSn, WEn, IO, addr, addr_ok.
+    -- The process reads A directly, NOT the derived signals addr and addr_ok.
+    -- addr and addr_ok are updated one delta cycle after A. If this process
+    -- used them, a testbench that changes A and the strobes in the same delta
+    -- could write to the old address (a simulation race, found in testing).
+    --
+    -- Sensitivity list: CSn, WEn, IO, A.
     -------------------------------------------------------------------------
-    write_proc : process(CSn, WEn, IO, addr, addr_ok)
+    write_proc : process(CSn, WEn, IO, A)
     begin
         if CSn = '0' and WEn = '0' then
             -- Report the undefined-address case as a simulation error.
-            assert addr_ok
+            assert is_known(A)
                 report "HM6116: write cycle with undefined address (A contains U/X/Z/W/-); write suppressed"
                 severity error;
 
             -- Only write when the address is fully defined.
-            if addr_ok then
-                ram(addr) <= IO;
+            if is_known(A) then
+                ram(addr_index(A)) <= IO;
             end if;
         end if;
     end process write_proc;

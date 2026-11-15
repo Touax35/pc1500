@@ -44,7 +44,6 @@ architecture PC1500_arch of PC1500 is
                 A   : in std_logic_vector(9 downto 0);
                 IO  : inout std_logic_vector(3 downto 0);
                 CSn : in std_logic;
-                OEn : in std_logic;
                 RW  : in std_logic
             );
         end component TC5514;
@@ -71,9 +70,14 @@ architecture PC1500_arch of PC1500 is
 
         component TC40H139 is
             Port (
-                A    : in  STD_LOGIC_VECTOR (1 downto 0);
-                nG   : in  STD_LOGIC;
-                Y    : out STD_LOGIC_VECTOR (3 downto 0)
+                nG1 : in  STD_LOGIC;
+                A1  : in  STD_LOGIC;
+                B1  : in  STD_LOGIC;
+                Y1  : out STD_LOGIC_VECTOR (3 downto 0);
+                nG2 : in  STD_LOGIC;
+                A2  : in  STD_LOGIC;
+                B2  : in  STD_LOGIC;
+                Y2  : out STD_LOGIC_VECTOR (3 downto 0)
             );
         end component TC40H139;
 
