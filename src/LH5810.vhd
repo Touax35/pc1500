@@ -104,7 +104,7 @@ architecture RTL of LH5810 is
 
     -- Serial state machine
     type serial_tx_state_t is (TX_IDLE, TX_START, TX_DATA, TX_STOP1, TX_STOP2, TX_DONE);
-    type serial_rx_state_t is (RX_IDLE, RX_DATA, RX_DONE);
+    type serial_rx_state_t is (RX_IDLE, RX_START, RX_DATA);
 
     signal tx_state   : serial_tx_state_t := TX_IDLE;
     signal rx_state   : serial_rx_state_t := RX_IDLE;
@@ -127,6 +127,7 @@ architecture RTL of LH5810 is
     signal irq_r  : std_logic := '0';
     signal pb7_r  : std_logic := '0';
     signal cl1_r  : std_logic := '0';
+    signal sd1_r  : std_logic := '1';   -- SD1 on the previous ΦOS edge (idle = 1)
     signal p_phi_r : std_logic := '0';   -- PΦ sampled on the previous ΦOS edge
 
     -- Data bus drive
@@ -245,6 +246,7 @@ begin
             irq_r       <= '0';
             pb7_r       <= '0';
             cl1_r       <= '0';
+            sd1_r       <= '1';
             p_phi_r     <= '0';
             d_out       <= (others => '0');
             d_drive     <= '0';
@@ -258,6 +260,7 @@ begin
             irq_r <= IRQ;
             pb7_r <= PB(7);
             cl1_r <= CL1;
+            sd1_r <= SD1;
             p_phi_r <= P_PHI;
 
             -- Interrupt flag set on rising edges
@@ -438,31 +441,34 @@ begin
                 end case;
             end if;
 
-            -- CL1 falling edge
-            if (CL1 = '0') and (cl1_r = '1') then
+            -- Serial receive (lh5810.pdf p.76-77, section 3-4-3)
+            -- SD1 is read at the rising edge of CL1. Reception starts when
+            -- SD1 changes from idle (1) to low, and data is read from the
+            -- next clock: the first CL1 rising edge after the change falls
+            -- in the start bit and is not shifted in.
+            if rx_state = RX_IDLE then
+                if (SD1 = '0') and (sd1_r = '1') then
+                    rx_state <= RX_START;
+                end if;
+            elsif (CL1 = '1') and (cl1_r = '0') then
                 case rx_state is
-                    when RX_IDLE =>
-                        -- SD1 transitions from idle (1) to low = start bit
-                        if SD1 = '0' then
-                            rx_state  <= RX_DATA;
-                            rx_bitcnt <= 0;
-                            IF_REG(2) <= '0';   -- reset RD while receiving
-                        end if;
+                    when RX_START =>
+                        -- Clock of the start bit: enter serial data receive.
+                        -- RD is reset for the period of the eight data bits.
+                        rx_state  <= RX_DATA;
+                        rx_bitcnt <= 0;
+                        IF_REG(2) <= '0';
                     when RX_DATA =>
-                        rx_shift  <= SD1 & rx_shift(7 downto 1);   -- shift in MSB side
+                        -- LSB first
+                        rx_shift <= SD1 & rx_shift(7 downto 1);
                         if rx_bitcnt = 7 then
-                            rx_state <= RX_DONE;
+                            -- Eighth data bit: store U and set RD
+                            U_REG     <= SD1 & rx_shift(7 downto 1);
+                            IF_REG(2) <= '1';
+                            rx_state  <= RX_IDLE;
                         else
                             rx_bitcnt <= rx_bitcnt + 1;
                         end if;
-                    when RX_DONE =>
-                        U_REG     <= rx_shift;
-                        IF_REG(2) <= '1';   -- set RD flag
-                        if MSK_REG(2) = '1' then
-                            -- interrupt will be generated
-                            null;
-                        end if;
-                        rx_state <= RX_IDLE;
                     when others =>
                         rx_state <= RX_IDLE;
                 end case;
