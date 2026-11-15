@@ -1,61 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Entity/architecture : TC40H138 / rtl
 -- File                : T5810/pc1500/TC40H138.vhd
--- Purpose             : SIMULATION MODEL of the Toshiba TC40H138P/F
---                       (C2MOS 3-to-8 line decoder / demultiplexer, active-low
---                       outputs).
---
--- IMPORTANT - THIS IS NOT SYNTHESISABLE RTL
--- ------------------------------------------
--- Behavioural simulation model. It reproduces the logic of the datasheet.
---   * No propagation delay is modelled (datasheet tpLH/tpHL are 35-60 ns at
---     5 V, 15 pF). All changes propagate in the same time step.
---   * Undefined inputs ('U', 'X', 'Z', 'W', '-') are handled explicitly:
---     the outputs go to 'X' and an error is reported. The datasheet does not
---     define these cases.
---
--- DATASHEET REFERENCE
--- ----------------------------------------------------------------------------
---   Toshiba "TC40H138P/F" C2MOS data sheet, file
---   Technical_Reference_Manuals/datasheet/TC40H138P.pdf (scanned, 4 pages):
---     p.96  Description, pin connection, logic diagram
---     p.97  Maximum ratings, recommended operating conditions, truth table,
---           electrical characteristics
---     p.98  Switching characteristics, test circuit and waveform
---     p.99  Typical graphs
---
--- TRUTH TABLE (datasheet p.97), reproduced by this model
--- ----------------------------------------------------------------------------
---   Enable inputs:   G1 (active high), G2A and G2B (both active low).
---   The decoder is enabled only when  G1 = '1'  AND  G2A = '0'  AND  G2B = '0'.
---   When it is not enabled, all eight outputs are HIGH (inactive).
---
---   Select inputs:   A (bit 0, least significant), B (bit 1), C (bit 2).
---   When enabled, output Yn goes LOW, where n = C*4 + B*2 + A.
---
---     G1  G2A G2B | C B A | Outputs
---     ------------+-------+------------------------------
---      x   x   H  | x x x | all H       (G2B high inhibits)
---      x   H   x  | x x x | all H       (G2A high inhibits)
---      L   x   x  | x x x | all H       (G1 low inhibits)
---      H   L   L  | L L L | Y0 = L, others H
---      H   L   L  | L L H | Y1 = L, others H   (A = H)
---      ...                    (one output LOW for each code 0..7)
---
--- PORT CONVENTIONS
--- ----------------------------------------------------------------------------
---   A  : 3-bit select vector. A(0) = datasheet pin A (LSB),
---        A(1) = pin B, A(2) = pin C (MSB). The vector index is the output number.
---   G1 : enable, active high.        Datasheet pin G1.
---   nG2A : enable, active low.       Datasheet pin G2A (bar).
---   nG2B : enable, active low.       Datasheet pin G2B (bar).
---   Y  : 8 outputs, active low. Y(n) = datasheet pin Yn (bar).
---
--- UNDEFINED INPUTS (this model's own choice, not from the datasheet)
--- ----------------------------------------------------------------------------
---   * If the enable is undefined (not '0' and not '1'), all outputs are 'X'.
---   * If the enable is '1' and any select bit is undefined, all outputs are 'X'
---     and an error is reported. Index 0 is NOT selected by default.
+-- Purpose             : SIMULATION MODEL (not RTL) of the Toshiba TC40H138 3-to-8 decoder.
+-- Documentation       : T5810/pc1500/doc/TC40H138.md
+--                       (behaviour, truth table, datasheet page references,
+--                       deviations from the datasheet)
+-- Testbench           : T5810/pc1500/tb/tb_chips.vhd
 ----------------------------------------------------------------------------------
 
 library ieee;

@@ -1,63 +1,11 @@
 ----------------------------------------------------------------------------------
 -- Entity/architecture : TC40H139 / rtl
 -- File                : T5810/pc1500/TC40H139.vhd
--- Purpose             : SIMULATION MODEL of the Toshiba TC40H139P/F
---                       (C2MOS DUAL 2-to-4 line decoder / demultiplexer,
---                       active-low outputs).
---
--- IMPORTANT - THIS IS NOT SYNTHESISABLE RTL
--- ------------------------------------------
--- Behavioural simulation model. It reproduces the logic of the datasheet.
---   * No propagation delay is modelled (datasheet tpLH/tpHL are 30-48 ns at
---     5 V, 15 pF). All changes propagate in the same time step.
---   * Undefined inputs ('U', 'X', 'Z', 'W', '-') are handled explicitly: the
---     outputs go to 'X' and an error is reported. The datasheet does not
---     define these cases.
---
--- DATASHEET REFERENCE
--- ----------------------------------------------------------------------------
---   Toshiba "TC40H139P/F" C2MOS data sheet, file
---   Technical_Reference_Manuals/datasheet/TC40H139.PDF (scanned, 3 pages):
---     p.100  Description, pin connection, logic diagram, truth table
---     p.101  Maximum ratings, recommended operating conditions,
---            electrical and switching characteristics
---     p.102  Switching test circuit and waveform, typical graphs
---
--- WHAT THE CHIP IS
--- ----------------------------------------------------------------------------
---   Two independent 2-to-4 decoders in one package. Each decoder has its own
---   enable, two select inputs and four outputs. This model implements BOTH.
---   An earlier version modelled only one of the two halves.
---
--- TRUTH TABLE (datasheet p.100), reproduced by this model, for each half
--- ----------------------------------------------------------------------------
---   Enable  G (bar) active low: the decoder is enabled only when nG = '0'.
---   Select  B and A.  A is the least significant bit (index = B*2 + A).
---
---     nG  |  B  A  | Outputs (active low)
---     ----+--------+-------------------------
---      H  |  x  x  | Y0 Y1 Y2 Y3 = H H H H   (inhibited)
---      L  |  L  L  | Y0 = L, others H
---      L  |  L  H  | Y1 = L, others H
---      L  |  H  L  | Y2 = L, others H
---      L  |  H  H  | Y3 = L, others H
---
--- PORT CONVENTIONS
--- ----------------------------------------------------------------------------
---   Section 1 (datasheet pins 1G, 1A, 1B, 1Y0..1Y3):
---     nG1 : enable, active low. Decoder enabled only when nG1 = '0'.
---     A1  : select bit 0 (least significant).
---     B1  : select bit 1 (most significant).
---     Y1  : outputs, active low. Y1(n) = datasheet pin 1Yn.
---
---   Section 2 (datasheet pins 2G, 2A, 2B, 2Y0..2Y3): same as section 1,
---     with the suffix 2.
---
--- UNDEFINED INPUTS (this model's own choice, not from the datasheet)
--- ----------------------------------------------------------------------------
---   * If the enable of a section is undefined, that section's outputs are 'X'.
---   * If the enable is '0' and a select bit is undefined, that section's
---     outputs are 'X' and an error is reported. Index 0 is NOT selected.
+-- Purpose             : SIMULATION MODEL (not RTL) of the Toshiba TC40H139 dual 2-to-4 decoder.
+-- Documentation       : T5810/pc1500/doc/TC40H139.md
+--                       (behaviour, truth table, datasheet page references,
+--                       deviations from the datasheet)
+-- Testbench           : T5810/pc1500/tb/tb_chips.vhd
 ----------------------------------------------------------------------------------
 
 library ieee;

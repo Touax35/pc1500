@@ -21,12 +21,10 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 // IN THE SOFTWARE.
 //
-// Emulates the NEC uPD1990AC used by the ThunderClock Plus.
-// Implements the 40-bit serial shift register, BCD time counter,
-// and command decoder. No external crystal — time is derived from
-// the FPGA's 54 MHz logic clock.
-//
-// Reference: uPD1990AC datasheet, MAME upd1990a.cpp, izapple2 microPD1990ac.go
+// Simulation model (not RTL) of the NEC uPD1990AC serial calendar clock
+// (ThunderClock Plus). No uPD1990AC datasheet is in the repository.
+// Documentation: T5810/pc1500/doc/upd1990.md (sources, interface, command
+// table, open points, fixes). Testbench: T5810/pc1500/tb/tb_upd1990.sv.
 
 module upd1990 #(
     parameter int CLOCK_SPEED_HZ = 54_000_000
@@ -55,7 +53,10 @@ module upd1990 #(
     localparam [2:0] CMD_TP_64    = 3'd4;  // Timer pulse at 64 Hz
     localparam [2:0] CMD_TP_256   = 3'd5;  // Timer pulse at 256 Hz
     localparam [2:0] CMD_TP_2048  = 3'd6;  // Timer pulse at 2048 Hz
-    localparam [2:0] CMD_TP_4096  = 3'd7;  // Timer pulse at 4096 Hz
+    // 3'd7 is "serial command transfer mode" on the uPD4990A (datasheet p.6), not a
+    // timer pulse. The 4096 Hz pulse exists only as the serial command 0111, which
+    // this model does not implement. Entering mode 7 leaves the TP setting unchanged.
+    localparam [2:0] CMD_SERIAL   = 3'd7;
 
     // ========================================================================
     // State registers
@@ -72,19 +73,29 @@ module upd1990 #(
     localparam PRESCALER_MAX = CLOCK_SPEED_HZ - 1;
     localparam PRESCALER_BITS = $clog2(CLOCK_SPEED_HZ);
 
+    // Half-second terminal count. CLOCK_SPEED_HZ must be even.
+    localparam HALF_MAX = CLOCK_SPEED_HZ / 2 - 1;
+
     reg [PRESCALER_BITS-1:0] prescaler;
-    wire tick_1hz = (prescaler == PRESCALER_MAX[PRESCALER_BITS-1:0]);
-    reg  hz1_toggle;  // 1 Hz square wave for data_out in REG_HOLD mode
+    wire tick_1hz  = (prescaler == PRESCALER_MAX[PRESCALER_BITS-1:0]);
+    wire tick_half = (prescaler == HALF_MAX[PRESCALER_BITS-1:0]) || tick_1hz;
+
+    // 1 Hz square wave for data_out (REG_HOLD and TIME_READ modes).
+    // A 1 Hz square wave has a period of 1 s, so it toggles every half second.
+    // Toggling on tick_1hz alone would give a 0.5 Hz output.
+    reg  hz1_toggle;
 
     always @(posedge clk) begin
         if (!reset_n) begin
-            prescaler <= '0;
+            prescaler  <= '0;
             hz1_toggle <= 1'b0;
-        end else if (tick_1hz) begin
-            prescaler <= '0;
-            hz1_toggle <= ~hz1_toggle;
         end else begin
-            prescaler <= prescaler + 1'd1;
+            if (tick_half)
+                hz1_toggle <= ~hz1_toggle;
+            if (tick_1hz)
+                prescaler <= '0;
+            else
+                prescaler <= prescaler + 1'd1;
         end
     end
 
@@ -94,23 +105,26 @@ module upd1990 #(
     localparam TP_64_MAX   = CLOCK_SPEED_HZ / 128 - 1;   // 64 Hz square wave
     localparam TP_256_MAX  = CLOCK_SPEED_HZ / 512 - 1;   // 256 Hz square wave
     localparam TP_2048_MAX = CLOCK_SPEED_HZ / 4096 - 1;  // 2048 Hz square wave
-    localparam TP_4096_MAX = CLOCK_SPEED_HZ / 8192 - 1;  // 4096 Hz square wave
     localparam TP_BITS = $clog2(CLOCK_SPEED_HZ / 128);
 
     reg [TP_BITS-1:0] tp_prescaler;
     reg tp_toggle;
+    reg [2:0] tp_sel;   // last TP frequency command (CMD_TP_64/256/2048)
+    reg       tp_en;    // TP output enabled
 
-    wire [TP_BITS-1:0] tp_max = (command == CMD_TP_64)  ? TP_64_MAX[TP_BITS-1:0] :
-                                (command == CMD_TP_256)  ? TP_256_MAX[TP_BITS-1:0] :
-                                (command == CMD_TP_2048) ? TP_2048_MAX[TP_BITS-1:0] :
-                                                           TP_4096_MAX[TP_BITS-1:0];
+    wire [TP_BITS-1:0] tp_max = (tp_sel == CMD_TP_64)  ? TP_64_MAX[TP_BITS-1:0] :
+                                (tp_sel == CMD_TP_256) ? TP_256_MAX[TP_BITS-1:0] :
+                                                         TP_2048_MAX[TP_BITS-1:0];
 
-    assign tp_out = (command >= CMD_TP_64) ? tp_toggle : 1'b0;
+    assign tp_out = tp_en ? tp_toggle : 1'b0;
 
     // ========================================================================
     // Data output mux
+    // REG_HOLD and TIME_READ drive the 1 Hz square wave (datasheet mode table).
+    // The other modes drive the LSB of the shift register.
     // ========================================================================
-    assign data_out = (command == CMD_REG_HOLD) ? hz1_toggle : shift_reg[0];
+    assign data_out = (command == CMD_REG_HOLD || command == CMD_TIME_RD)
+                    ? hz1_toggle : shift_reg[0];
 
     // ========================================================================
     // BCD time counter field extraction (for increment logic)
@@ -177,17 +191,34 @@ module upd1990 #(
     endfunction
 
     // ========================================================================
+    // Counter hold (TIME_SET)
+    // The time counter is frozen while the TIME_SET command is active, so the
+    // value written from the shift register is not overwritten by the 1 Hz tick.
+    // The second term covers the STB edge that latches TIME_SET. In that same
+    // clock the command register has not changed yet, so the tick must be
+    // blocked explicitly.
+    // ========================================================================
+    wire stb_rise     = stb_in && !prev_stb;
+    wire counter_hold = (command == CMD_TIME_SET) || (stb_rise && cmd_in == CMD_TIME_SET);
+
+    // ========================================================================
     // Main sequential logic
     // ========================================================================
     always @(posedge clk) begin
         if (!reset_n) begin
             shift_reg    <= 40'd0;
-            time_counter <= 40'h01_01_00_00_00;  // Sun Jan 01 00:00:00
+            // Power-on time: Sun Jan 01 00:00:00.
+            // Field layout (bits 39..0): month[39:36] dow[35:32] day[31:24]
+            //   hours[23:16] minutes[15:8] seconds[7:0].
+            // Month is binary 1..12. Day and time fields are BCD.
+            time_counter <= 40'h10_01_00_00_00;
             command      <= CMD_REG_HOLD;
             prev_clk     <= 1'b0;
             prev_stb     <= 1'b0;
             tp_prescaler <= '0;
             tp_toggle    <= 1'b0;
+            tp_sel       <= CMD_TP_64;
+            tp_en        <= 1'b0;
         end else begin
             prev_clk <= clk_in;
             prev_stb <= stb_in;
@@ -204,6 +235,11 @@ module upd1990 #(
             if (stb_in && !prev_stb) begin
                 command <= cmd_in;
 
+                // TP output: on for the three TP frequency commands, off for the
+                // register commands, unchanged for serial mode (111).
+                if (cmd_in != CMD_SERIAL)
+                    tp_en <= (cmd_in == CMD_TP_64 || cmd_in == CMD_TP_256 || cmd_in == CMD_TP_2048);
+
                 case (cmd_in)
                     CMD_TIME_SET: begin
                         // Copy shift register → time counter
@@ -213,10 +249,11 @@ module upd1990 #(
                         // Copy time counter → shift register
                         shift_reg <= time_counter;
                     end
-                    CMD_TP_64, CMD_TP_256, CMD_TP_2048, CMD_TP_4096: begin
-                        // Reset timer pulse prescaler on command change
+                    CMD_TP_64, CMD_TP_256, CMD_TP_2048: begin
+                        // Select the frequency and restart the TP prescaler
+                        tp_sel       <= cmd_in;
                         tp_prescaler <= '0;
-                        tp_toggle <= 1'b0;
+                        tp_toggle    <= 1'b0;
                     end
                     default: ;
                 endcase
@@ -228,8 +265,8 @@ module upd1990 #(
                 shift_reg <= {data_in, shift_reg[39:1]};
             end
 
-            // 1 Hz tick: increment time counter
-            if (tick_1hz) begin
+            // 1 Hz tick: increment time counter (blocked while counter is held)
+            if (tick_1hz && !counter_hold) begin
                 reg sec_carry, min_carry, hr_carry, day_carry;
                 reg [8:0] sec_result, min_result, hr_result;
                 reg [3:0] new_day_ones, new_day_tens, new_dow, new_month;

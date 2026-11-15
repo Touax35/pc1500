@@ -1,690 +1,451 @@
 ----------------------------------------------------------------------------------
--- Component: uPD4990AC (CMOS Serial Calendar & Clock)
--- Based on NEC µPD4990A Datasheet (IC-1755, 1st edition, March 1997)
+-- Entity/architecture : uPD4990AC / rtl
+-- File                : T5810/pc1500/uPD4990AC.vhd
+-- Purpose             : SIMULATION MODEL (not RTL) of the NEC uPD4990A / uPD4990AC
+--                       serial I/O calendar & clock (32.768 kHz crystal, year
+--                       counter, leap years, interval timer, serial command mode).
+-- Documentation       : T5810/pc1500/doc/uPD4990AC.md
+--                       (datasheet mapping, command tables, deviations, open points)
+-- Testbench           : T5810/pc1500/tb/tb_upd4990ac.vhd
 --
--- Corrections and completions vs. original skeleton:
---   * All signals declared (divider stages, BCD regs, flags, serial regs)
---   * 15-stage binary divider correct (32768 Hz -> 1 Hz, 64 Hz, 256 Hz, 2048 Hz, 4096 Hz)
---   * 6-stage binary divider for interval timer (64 Hz -> 1 Hz)
---   * BCD time/date counters fully implemented (sec, min, hour, day, week, month, year)
---   * Leap-year logic implemented (multiples of 4)
---   * Month-length table (28/29/30/31 days) fully implemented
---   * 40-bit shift register (C mode) and 52-bit shift register (serial C' mode)
---   * Command decoding: 3-bit parallel (C2..C0) and 4-bit serial (C3'..C0')
---   * Serial command transfer mode (C2..C0 = "111")
---   * All operating modes: Register Hold, Register Shift, Time Set, Time Read
---   * TP output: 64 Hz, 256 Hz, 2048 Hz, 4096 Hz, interval 1/10/30/60 s
---   * Interval timer: flag reset, run, stop
---   * OUT ENBL (OE): high-impedance on DOUT when OE='0'
---   * CS: inhibits CLK and STB when CS='0'
---   * Fixed syntax errors (case statements, process sensitivity lists, semicolons)
---
--- Notes:
---   * XTAL input is the 32.768 kHz oscillator clock
---   * All BCD fields: seconds(6:0), minutes(6:0), hours(5:0), days(5:0),
---     week(2:0), month(3:0) in hex (1-12), year(7:0) in BCD (00-99)
---   * Shift register order (LSB first on DOUT, per Fig.1 of datasheet):
---     [sec_low(3:0), sec_high(2:0), min_low(3:0), min_high(2:0),
---      hour_low(3:0), hour_high(1:0), day_low(3:0), day_high(1:0),
---      week(2:0), month(3:0), year_low(3:0), year_high(3:0)]
---     = 4+3+4+3+4+2+4+2+3+4+4+4 = 41 bits -> rounded to 40 (no year) / 52 (with year+cmd)
+-- Replaces the earlier uPD4990AC.vhd (that version is in git history). The
+-- behaviour follows the NEC uPD4990A datasheet; the uPD1990AC SystemVerilog
+-- model (upd1990.sv) was used only as a starting point.
 ----------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+use ieee.std_logic_1164.all;   -- std_logic and its resolution rules
+use ieee.numeric_std.all;      -- unsigned type and to_integer conversion
 
 entity uPD4990AC is
     port (
-        C     : in    std_logic_vector(2 downto 0);  -- C2,C1,C0 command pins
-        STB   : in    std_logic;                     -- Strobe (latch command / data)
-        CS    : in    std_logic;                     -- Chip Select (active high)
-        DIN   : in    std_logic;                     -- Serial data input
-        CLK   : in    std_logic;                     -- Serial clock
-        DOUT  : out   std_logic;                     -- Serial data output (open drain emulated)
-        TP    : out   std_logic;                     -- Timing pulse output (open drain emulated)
-        OE    : in    std_logic;                     -- Output Enable (active high)
-        XTAL  : in    std_logic                      -- 32.768 kHz crystal clock input
+        -- Model clock. NOT a chip pin. All internal logic runs on this clock.
+        -- It must be faster than CLK and XTAL: CLK can be up to 500 kHz on the
+        -- chip and XTAL is 32.768 kHz, and both are sampled on sysclk edges.
+        sysclk : in  std_logic;
+
+        -- Command pins. C(0) = C0, C(1) = C1, C(2) = C2. Must be "111" for
+        -- serial command transfer mode (datasheet command table, p.6).
+        C      : in  std_logic_vector(2 downto 0);
+
+        -- Strobe. A rising edge latches the command. Ignored while CS = '0'.
+        STB    : in  std_logic;
+
+        -- Chip select. '1' = enabled. '0' inhibits CLK and STB (datasheet p.4).
+        CS     : in  std_logic;
+
+        -- Serial data input. Sampled on the trailing (falling) edge of CLK.
+        DIN    : in  std_logic;
+
+        -- Serial shift clock. Data shifts on its trailing (falling) edge.
+        CLK    : in  std_logic;
+
+        -- Serial data output, N-channel open drain: drives '0' or releases
+        -- ('Z'). An external pull-up is required (datasheet application circuit).
+        DOUT   : out std_logic;
+
+        -- Timing pulse output, N-channel open drain, same convention as DOUT.
+        TP     : out std_logic;
+
+        -- Output enable. '1' = DOUT enabled. '0' = DOUT released ('Z').
+        -- In test mode DOUT is driven regardless of OE (datasheet p.10).
+        OE     : in  std_logic;
+
+        -- 32.768 kHz crystal oscillator input (the divider clock).
+        XTAL   : in  std_logic
     );
 end entity uPD4990AC;
 
 architecture rtl of uPD4990AC is
 
-    ---------------------------------------------------------------------------
-    -- 15-Stage binary divider (driven by XTAL = 32768 Hz)
-    -- stage(0) = 16384 Hz, stage(14) = 1 Hz
-    -- Useful taps:
-    --   stage( 8) -> 64   Hz  (32768 / 2^9  = 64)
-    --   stage( 6) -> 256  Hz  (32768 / 2^7  = 256)
-    --   stage( 3) -> 4096 Hz  (32768 / 2^3  = 4096)   [actually /8 = 4096]
-    --   Wait: 32768/2^4=2048, /2^3=4096, /2^7=256, /2^9=64, /2^15=1
-    --   stage( 3) -> 4096 Hz
-    --   stage( 4) -> 2048 Hz
-    --   stage( 7) -> 256  Hz  (index 7 means divided by 2^8=256 -> 128Hz; recalc:
-    --     divider(0) toggles every XTAL edge -> f=16384, (1)->8192,(2)->4096,(3)->2048,
-    --     (4)->1024,(5)->512,(6)->256,(7)->128,(8)->64,(9)->32,(14)->1)
-    -- Correct mapping per datasheet frequencies:
-    --   4096 Hz -> bit 2  (32768 / 8  = 4096)
-    --   2048 Hz -> bit 3  (32768 / 16 = 2048)
-    --   256 Hz  -> bit 6  (32768 / 128 = 256)
-    --   64 Hz   -> bit 8  (32768 / 512 = 64)
-    --   1 Hz    -> bit 14 (32768 / 32768 = 1)
-    ---------------------------------------------------------------------------
-    signal divider_15 : unsigned(14 downto 0) := (others => '0');
+    -- Operating modes selected by the latched command (datasheet p.6-8).
+    type op_t is (OP_HOLD, OP_SHIFT, OP_SET, OP_READ);
 
-    -- Derived clock signals (rising-edge pulses, one XTAL cycle wide)
-    signal clk_4096_r  : std_logic := '0';
-    signal clk_2048_r  : std_logic := '0';
-    signal clk_256_r   : std_logic := '0';
-    signal clk_64_r    : std_logic := '0';
-    signal clk_1hz_r   : std_logic := '0';
+    -- ---------------------------------------------------------------------
+    -- Helper functions (BCD and calendar arithmetic)
+    -- ---------------------------------------------------------------------
 
-    -- Previous values for edge detection
-    signal div_prev : unsigned(14 downto 0) := (others => '0');
-
-    ---------------------------------------------------------------------------
-    -- 6-stage interval timer divider (64 Hz -> 1 Hz)
-    ---------------------------------------------------------------------------
-    signal interval_div   : unsigned(5 downto 0) := (others => '0');
-    signal interval_1hz_r : std_logic := '0';
-    signal interval_sec   : integer range 0 to 63 := 0;
-
-    ---------------------------------------------------------------------------
-    -- Interval timer control flags
-    ---------------------------------------------------------------------------
-    signal interval_timer_stop  : std_logic := '0';
-    signal interval_flag_reset  : std_logic := '0';
-    signal interval_mode        : std_logic_vector(1 downto 0) := "00";
-        -- "00"=disabled, "01"=1s, "10"=10s, "11"=30s
-    signal interval_mode_60     : std_logic := '0';
-    signal interval_target      : integer range 0 to 63 := 0;
-    signal interval_flag        : std_logic := '0';
-    signal interval_active      : std_logic := '0';
-    signal interval_tp_out      : std_logic := '0';
-
-    ---------------------------------------------------------------------------
-    -- BCD time/date counters
-    ---------------------------------------------------------------------------
-    signal sec_low   : unsigned(3 downto 0) := (others => '0'); -- units of seconds (0-9)
-    signal sec_high  : unsigned(2 downto 0) := (others => '0'); -- tens of seconds  (0-5)
-    signal min_low   : unsigned(3 downto 0) := (others => '0'); -- units of minutes (0-9)
-    signal min_high  : unsigned(2 downto 0) := (others => '0'); -- tens of minutes  (0-5)
-    signal hour_low  : unsigned(3 downto 0) := (others => '0'); -- units of hours   (0-9)
-    signal hour_high : unsigned(1 downto 0) := (others => '0'); -- tens of hours    (0-2)
-    signal day_low   : unsigned(3 downto 0) := x"1";            -- units of days    (0-9), init 1
-    signal day_high  : unsigned(1 downto 0) := "00";            -- tens of days     (0-3)
-    signal week      : unsigned(2 downto 0) := (others => '0'); -- day of week      (0-6)
-    signal month     : unsigned(3 downto 0) := x"1";            -- month in hex     (1-12)
-    signal year_low  : unsigned(3 downto 0) := (others => '0'); -- units of year    (0-9)
-    signal year_high : unsigned(3 downto 0) := (others => '0'); -- tens of year     (0-9)
-
-    -- Counter hold flag (Time Set mode)
-    signal counter_hold : std_logic := '0';
-
-    -- Leap year helper
-    ---------------------------------------------------------------------------
-    function is_leap_year(yh : unsigned(3 downto 0); yl : unsigned(3 downto 0))
-        return boolean is
-        variable y : integer;
+    -- BCD byte to integer, e.g. x"59" -> 59.
+    function bcd2int (v : std_logic_vector(7 downto 0)) return natural is
     begin
-        y := to_integer(yh) * 10 + to_integer(yl);
-        return (y mod 4) = 0;
-    end function;
+        return to_integer(unsigned(v(7 downto 4))) * 10
+             + to_integer(unsigned(v(3 downto 0)));
+    end function bcd2int;
 
-    -- Days in month (month 1-12, hex; leap year flag)
-    ---------------------------------------------------------------------------
-    function days_in_month(m : unsigned(3 downto 0); leap : boolean)
-        return integer is
+    -- Integer 0..99 to BCD byte, e.g. 59 -> x"59".
+    function int2bcd (n : natural) return std_logic_vector is
     begin
-        case to_integer(m) is
-            when 1  => return 31;
-            when 2  => if leap then return 29; else return 28; end if;
-            when 3  => return 31;
-            when 4  => return 30;
-            when 5  => return 31;
-            when 6  => return 30;
-            when 7  => return 31;
-            when 8  => return 31;
-            when 9  => return 30;
-            when 10 => return 31;
-            when 11 => return 30;
-            when 12 => return 31;
-            when others => return 30;
+        return std_logic_vector(to_unsigned(n / 10, 4))
+             & std_logic_vector(to_unsigned(n mod 10, 4));
+    end function int2bcd;
+
+    -- Leap year. The datasheet uses multiples of 4 on the two-digit year, so
+    -- year 00 (2000) is a leap year.
+    function is_leap (yr : natural) return boolean is
+    begin
+        return (yr mod 4) = 0;
+    end function is_leap;
+
+    -- Days in a month (month 1..12, binary).
+    function days_in_month (mo : natural; leap : boolean) return natural is
+    begin
+        case mo is
+            when 2 =>
+                if leap then return 29; else return 28; end if;
+            when 4 | 6 | 9 | 11 =>
+                return 30;
+            when others =>
+                return 31;
         end case;
-    end function;
+    end function days_in_month;
 
-    -- 2 digits BCD incrementer with max
-    ---------------------------------------------------------------------------
-    function bcd_inc(
-        ones                     : in  unsigned(3 downto 0);
-        tens                     : in  unsigned(3 downto 0);
-        max_tens                 : in  unsigned(3 downto 0);
-        max_ones_at_max_tens     : in  unsigned(3 downto 0);
-        carry_in                 : in  std_logic
-    ) return std_logic_vector is
-        variable new_ones   : unsigned(3 downto 0);
-        variable new_tens   : unsigned(3 downto 0);
-        variable carry_out  : std_logic;
+    -- One second on the time counter.
+    -- Layout (48 bits, MSB first):
+    --   year[47:40] BCD 00..99 | month[39:36] binary 1..12 | week[35:32] binary 0..6
+    --   day[31:24] BCD | hour[23:16] BCD 00..23 | minute[15:8] BCD | second[7:0] BCD
+    function advance (ct_in : std_logic_vector(47 downto 0)) return std_logic_vector is
+        variable sec, mn, hr, dy, wk, mo, yr : natural;
+        variable new_day : boolean := false;
     begin
-        carry_out := '0';
-        new_ones  := ones;
-        new_tens  := tens;    
-        if carry_in = '1' then
-            if (tens = max_tens) and (ones = max_ones_at_max_tens) then
-                -- Rollover
-                new_ones  := (others => '0');
-                new_tens  := (others => '0');
-                carry_out := '1';
-            elsif ones = 9 then
-                new_ones := (others => '0');
-                new_tens := tens + 1;
-            else
-                new_ones := ones + 1;
+        sec := bcd2int(ct_in(7 downto 0));
+        mn  := bcd2int(ct_in(15 downto 8));
+        hr  := bcd2int(ct_in(23 downto 16));
+        dy  := bcd2int(ct_in(31 downto 24));
+        wk  := to_integer(unsigned(ct_in(35 downto 32)));
+        mo  := to_integer(unsigned(ct_in(39 downto 36)));
+        yr  := bcd2int(ct_in(47 downto 40));
+
+        sec := sec + 1;
+        if sec = 60 then
+            sec := 0;
+            mn  := mn + 1;
+            if mn = 60 then
+                mn := 0;
+                hr := hr + 1;
+                if hr = 24 then
+                    hr := 0;
+                    new_day := true;
+                end if;
             end if;
         end if;
-        return std_logic_vector(carry_out & new_tens & new_ones);
-    end function bcd_inc;
 
-    -- 2 digits binary incrementer with max
-    ---------------------------------------------------------------------------
-    function inc(
-        ones                     : in  unsigned;
-        max_ones_at_max_tens     : in  unsigned;
-        carry_in                 : in  std_logic
-    ) return std_logic_vector is
-        constant WIDTH      : natural := ones'length;
-        variable new_ones   : unsigned(WIDTH-1 downto 0);        
-        variable carry_out  : std_logic;
-    begin
-        carry_out := '0';
-        new_ones  := ones;
-        if carry_in = '1' then
-            if ones = max_ones_at_max_tens then
-                -- Rollover
-                new_ones  := (others => '0');
-                carry_out := '1';
+        if new_day then
+            wk := (wk + 1) mod 7;
+            if dy >= days_in_month(mo, is_leap(yr)) then
+                dy := 1;
+                mo := mo + 1;
+                if mo = 13 then
+                    mo := 1;
+                    yr := (yr + 1) mod 100;
+                end if;
             else
-                new_ones := ones + 1;
+                dy := dy + 1;
             end if;
         end if;
-        return std_logic_vector(carry_out & new_ones);
-    end function inc;
 
-    ---------------------------------------------------------------------------
-    -- 52-bit shift register (serial command mode, year effective)
-    -- Bit layout (LSB first, per Fig.1):
-    --   [3:0]   sec_low   (units of seconds)
-    --   [6:4]   sec_high  (tens of seconds)
-    --   [10:7]  min_low   (units of minutes)
-    --   [13:11] min_high  (tens of minutes)
-    --   [17:14] hour_low  (units of hours)
-    --   [19:18] hour_high (tens of hours)
-    --   [23:20] day_low   (units of days)
-    --   [25:24] day_high  (tens of days)
-    --   [28:26] week      (day of week)
-    --   [32:29] month     (month, hex)
-    --   [36:33] year_low  (units of year)
-    --   [40:37] year_high (tens of year)
-    --   [44:41] C0',C1',C2',C3' (serial command register)
-    -- Total useful = 41 data bits + 4 command bits = 45 bits
-    -- Datasheet says 52-bit register; padding to 52 bits
-    ---------------------------------------------------------------------------
-    signal shift_reg : std_logic_vector(51 downto 0) := (others => '0');
+        return int2bcd(yr)
+             & std_logic_vector(to_unsigned(mo, 4))
+             & std_logic_vector(to_unsigned(wk, 4))
+             & int2bcd(dy)
+             & int2bcd(hr)
+             & int2bcd(mn)
+             & int2bcd(sec);
+    end function advance;
 
-    -- Serial command register (C3',C2',C1',C0') latched on STB
-    signal serial_cmd_in  : std_logic_vector(3 downto 0) := (others => '0');
-    signal serial_cmd     : std_logic_vector(3 downto 0) := (others => '0');
+    -- ---------------------------------------------------------------------
+    -- State
+    -- ---------------------------------------------------------------------
 
-    ---------------------------------------------------------------------------
-    -- Mode flags (latched on STB rising edge)
-    ---------------------------------------------------------------------------
-    signal mode_reg_hold    : std_logic := '1'; -- default: register hold
-    signal mode_reg_shift   : std_logic := '0';
-    signal mode_time_set    : std_logic := '0';
-    signal mode_time_read   : std_logic := '0';
-    signal mode_serial_cmd  : std_logic := '0'; -- C = "111"
-    signal year_effective   : std_logic := '0'; -- 1 when serial command mode active
+    -- 15-stage binary divider clocked by XTAL. Bit k toggles every 2^k XTAL
+    -- cycles, so bit k is a square wave at 32768 / 2^(k+1) Hz:
+    --   bit 14 = 1 Hz (DATA OUT in REGISTER HOLD and TIME READ)
+    --   bit 8  = 64 Hz, bit 6 = 256 Hz, bit 3 = 2048 Hz, bit 2 = 4096 Hz
+    --   bit 1  = 8192 Hz (test mode 2)
+    signal div      : unsigned(14 downto 0) := (others => '0');
 
-    -- TP frequency select (encoded)
-    --  "000" = 1Hz (register hold / time read output)
-    --  "001" = 64Hz
-    --  "010" = 256Hz
-    --  "011" = 2048Hz
-    --  "100" = 4096Hz
-    --  "101"-"111" = interval modes
-    signal tp_freq_sel   : std_logic_vector(2 downto 0) := "001"; -- default 64 Hz
+    -- Previous sysclk samples of the external inputs, for edge detection.
+    signal xtal_q   : std_logic := '0';
+    signal clk_q    : std_logic := '0';
+    signal stb_q    : std_logic := '0';
 
-    -- Selected TP base signal
-    signal tp_base       : std_logic := '0';
+    -- 52-bit shift register. Layout (MSB first):
+    --   command[51:48] | year[47:40] | month[39:36] | week[35:32] | day[31:24]
+    --   | hour[23:16] | minute[15:8] | second[7:0]
+    -- In 40-bit mode (C2 C1 C0 commands) bits [51:40] are not shifted or loaded.
+    signal sr       : std_logic_vector(51 downto 0) := (others => '0');
 
-    -- Test mode
-    signal test_mode     : std_logic := '0';
-    signal test_8192_cnt : unsigned(1 downto 0) := "00"; -- /4 from 32768 -> 8192 Hz
-    signal test_8192_r   : std_logic := '0';
+    -- Time counter. Same layout as sr without the command nibble.
+    -- Power-on value: year 00, month 1, week 0, day 01, time 00:00:00.
+    -- The datasheet gives no power-on value; this is a model default.
+    signal ct       : std_logic_vector(47 downto 0) := x"001001000000";
 
-    -- Internal DOUT value (before OE gating)
-    signal dout_int      : std_logic := '1';
-    signal tp_int        : std_logic := '0';
+    signal mode     : op_t := OP_HOLD;
 
-    -- STB edge detection (for latching)
-    signal stb_prev      : std_logic := '0';
-    signal stb_cs        : std_logic; -- STB masked by CS
+    -- TRUE while the serial command transfer mode (C = "111") is active.
+    signal ser_act  : boolean := false;
 
-    -- CLK masked by CS
-    signal clk_cs        : std_logic;
+    -- TRUE from TIME SET until the release sequence (000, 001, 011) completes.
+    -- While TRUE the time counter does not advance.
+    signal cnt_hold : boolean := false;
+    signal rel_stage: natural range 0 to 2 := 0;
 
-    -- 1 Hz output for DOUT in register hold / time read mode
-    signal clk_1hz_out   : std_logic := '0';
+    -- TP source: divider tap (8 = 64 Hz, 6 = 256 Hz, 3 = 2048 Hz, 2 = 4096 Hz),
+    -- or the interval timer output when tp_intv is TRUE.
+    -- Power-on TP is 64 Hz (the datasheet's test-mode release state).
+    signal tp_tap  : natural range 0 to 14 := 8;
+    signal tp_intv : boolean := false;
+
+    -- Interval timer. It counts half-second ticks. The output toggles every
+    -- iv_n ticks, so its period is iv_n seconds (1, 10, 30 or 60 s).
+    signal iv_n    : natural range 0 to 60 := 0;
+    signal iv_cnt  : natural range 0 to 60 := 0;
+    signal iv_run  : boolean := false;
+    signal iv_out  : std_logic := '0';
+
+    -- Test mode (set by serial command 1111). Mode 2 (OE = '1') feeds 8192 Hz
+    -- to the seconds counter. Mode 1 (OE = '0') is not modelled.
+    signal test_mode : boolean := false;
+
+    -- Combinational outputs before open-drain conversion.
+    signal dout_bit : std_logic;
+    signal tp_bit   : std_logic;
 
 begin
 
-    ---------------------------------------------------------------------------
-    -- CS gating: inhibit CLK and STB when CS='0' (per datasheet)
-    ---------------------------------------------------------------------------
-    clk_cs <= CLK when CS = '1' else '0';
-    stb_cs <= STB when CS = '1' else '0';
+    -- ---------------------------------------------------------------------
+    -- Output selection
+    -- ---------------------------------------------------------------------
 
-    ---------------------------------------------------------------------------
-    -- 15-Stage Binary Divider
-    ---------------------------------------------------------------------------
-    process(XTAL)
+    -- DATA OUT value: 1 Hz in REGISTER HOLD and TIME READ, shift LSB otherwise.
+    dout_bit <= div(14) when (mode = OP_HOLD or mode = OP_READ) else sr(0);
+
+    -- TP value: interval output, or the selected divider tap.
+    tp_bit <= iv_out when tp_intv else div(tp_tap);
+
+    -- Open drain: '0' pulls the pin low, otherwise the pin is released.
+    DOUT <= '0' when (dout_bit = '0' and (OE = '1' or test_mode)) else 'Z';
+    TP   <= '0' when tp_bit = '0' else 'Z';
+
+    -- ---------------------------------------------------------------------
+    -- Main clocked process (sysclk)
+    -- ---------------------------------------------------------------------
+    main : process (sysclk)
+        variable xr, clkf, stbr  : boolean;
+        variable nxt             : unsigned(14 downto 0);
+        variable t_half, t_1hz, t_8k : boolean;
+        variable sec_tick        : boolean;
+        variable code            : std_logic_vector(3 downto 0);
+        variable ser_v           : boolean;
+        variable cancel          : boolean;
+        variable rel_clear       : boolean;
+        variable n               : natural;
     begin
-        if rising_edge(XTAL) then
-            divider_15 <= divider_15 + 1;
-            div_prev    <= divider_15;
+        if rising_edge(sysclk) then
 
-            -- Edge-detect rising edges on each tap
-            clk_4096_r <= (not div_prev(2)) and divider_15(2);  -- bit2: 4096 Hz
-            clk_2048_r <= (not div_prev(3)) and divider_15(3);  -- bit3: 2048 Hz
-            clk_256_r  <= (not div_prev(6)) and divider_15(6);  -- bit6: 256 Hz
-            clk_64_r   <= (not div_prev(8)) and divider_15(8);  -- bit8: 64 Hz
-            clk_1hz_r  <= (not div_prev(14)) and divider_15(14); -- bit14: 1 Hz
+            -- Edge detection on sysclk samples.
+            -- CS low inhibits CLK and STB (datasheet p.4), so both edges are
+            -- qualified by CS = '1'.
+            xr   := (XTAL = '1' and xtal_q = '0');
+            clkf := (clk_q = '1' and CLK = '0' and CS = '1');
+            stbr := (stb_q = '0' and STB = '1' and CS = '1');
+            xtal_q <= XTAL;
+            clk_q  <= CLK;
+            stb_q  <= STB;
 
-            -- 1 Hz toggle for DOUT output in hold/read modes
-            if clk_1hz_r = '1' then
-                clk_1hz_out <= not clk_1hz_out;
+            -- -----------------------------------------------------------------
+            -- 15-stage divider and its tick events (on each XTAL rising edge)
+            --   t_half : rising edge of bit 13, every 0.5 s
+            --   t_1hz  : falling edge of bit 14 (wrap), every 1 s
+            --   t_8k   : rising edge of bit 1, 8192 Hz
+            -- -----------------------------------------------------------------
+            t_half := false;
+            t_1hz  := false;
+            t_8k   := false;
+            if xr then
+                nxt    := div + 1;
+                t_half := (div(13) = '0' and nxt(13) = '1');
+                t_1hz  := (div(14) = '1' and nxt(14) = '0');
+                t_8k   := (div(1) = '0' and nxt(1) = '1');
+                div    <= nxt;
             end if;
 
-            -- 8192 Hz for test mode (bit1: 8192 Hz)
-            test_8192_r <= (not div_prev(1)) and divider_15(1);
-        end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- Interval Timer (6-stage divider from 64 Hz -> 1 Hz)
-    ---------------------------------------------------------------------------
-    process(XTAL)
-        variable tgt : integer;
-    begin
-        if rising_edge(XTAL) then
-            interval_1hz_r <= '0';
-            if clk_64_r = '1' then
-                if interval_timer_stop = '0' then
-                    if interval_div = 63 then
-                        interval_div   <= (others => '0');
-                        interval_1hz_r <= '1';
-                    else
-                        interval_div <= interval_div + 1;
-                    end if;
-                end if;
-            end if;
-
-            -- Interval seconds counter
-            if interval_active = '1' then
-                if interval_1hz_r = '1' then
-                    if interval_flag_reset = '0' then
-                        if interval_sec >= interval_target then
-                            interval_sec  <= 0;
-                            interval_flag <= '1';
-                        else
-                            interval_sec <= interval_sec + 1;
-                        end if;
-                    else
-                        interval_sec  <= 0;
-                        interval_flag <= '0';
-                    end if;
-                end if;
-            end if;
-
-            -- Interval TP output (50% duty: flag set = half period high)
-            if interval_flag = '1' then
-                interval_tp_out <= '1';
+            -- -----------------------------------------------------------------
+            -- Time counter: one second per 1 s tick. In test mode 2 (OE = '1')
+            -- the 8192 Hz tick is used instead. The counter does not advance
+            -- while held.
+            -- -----------------------------------------------------------------
+            if test_mode and OE = '1' then
+                sec_tick := t_8k;
             else
-                interval_tp_out <= '0';
+                sec_tick := t_1hz;
             end if;
-        end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- Time/Date Counters
-    -- Driven by 1 Hz (normal) or 8192 Hz (test mode 2)
-    ---------------------------------------------------------------------------
-    process(XTAL)
-        variable tick     : std_logic;
-        variable day_max  : integer;
-        variable leap     : boolean;
-        variable day_val  : integer;
-    begin
-        if rising_edge(XTAL) then
-            if test_mode = '1' then
-                tick := test_8192_r; -- test mode 2: 8192 Hz to second counter
-            else
-                tick := clk_1hz_r;
+            if sec_tick and not cnt_hold then
+                ct <= advance(ct);
             end if;
 
-            if counter_hold = '0' and tick = '1' then
-                -- Increment seconds
-                if sec_low = 9 then
-                    sec_low <= (others => '0');
-                    if sec_high = 5 then
-                        sec_high <= (others => '0');
-                        -- Increment minutes
-                        if min_low = 9 then
-                            min_low <= (others => '0');
-                            if min_high = 5 then
-                                min_high <= (others => '0');
-                                -- Increment hours
-                                if hour_high = 2 and hour_low = 3 then
-                                    hour_low  <= (others => '0');
-                                    hour_high <= (others => '0');
-                                    -- Increment day of week
-                                    if week = 6 then
-                                        week <= (others => '0');
-                                    else
-                                        week <= week + 1;
-                                    end if;
-                                    -- Increment day
-                                    leap    := is_leap_year(year_high, year_low);
-                                    day_max := days_in_month(month, leap);
-                                    day_val := to_integer(day_high) * 10 + to_integer(day_low);
-                                    if day_val >= day_max then
-                                        -- Roll over to day 1, increment month
-                                        day_low  <= x"1";
-                                        day_high <= "00";
-                                        if month = 12 then
-                                            month <= x"1";
-                                            -- Increment year
-                                            if year_low = 9 then
-                                                year_low  <= (others => '0');
-                                                if year_high = 9 then
-                                                    year_high <= (others => '0');
-                                                else
-                                                    year_high <= year_high + 1;
-                                                end if;
-                                            else
-                                                year_low <= year_low + 1;
-                                            end if;
-                                        else
-                                            month <= month + 1;
-                                        end if;
-                                    else
-                                        if day_low = 9 then
-                                            day_low  <= (others => '0');
-                                            day_high <= day_high + 1;
-                                        else
-                                            day_low <= day_low + 1;
-                                        end if;
-                                    end if;
-                                elsif hour_low = 9 then
-                                    hour_low  <= (others => '0');
-                                    hour_high <= hour_high + 1;
-                                else
-                                    hour_low <= hour_low + 1;
-                                end if;
-                            else
-                                min_high <= min_high + 1;
-                            end if;
-                        else
-                            min_low <= min_low + 1;
-                        end if;
-                    else
-                        sec_high <= sec_high + 1;
-                    end if;
+            -- -----------------------------------------------------------------
+            -- Interval timer: counts half-second ticks while running.
+            -- -----------------------------------------------------------------
+            if t_half and iv_run then
+                if iv_cnt + 1 >= iv_n then
+                    iv_cnt <= 0;
+                    iv_out <= not iv_out;
                 else
-                    sec_low <= sec_low + 1;
+                    iv_cnt <= iv_cnt + 1;
                 end if;
             end if;
-        end if;
-    end process;
 
-    ---------------------------------------------------------------------------
-    -- Serial interface: shift register input on rising CLK edge
-    -- Data shifts in LSB-first via DIN
-    -- 52-bit mode when year_effective, else 40-bit (year bits ignored)
-    ---------------------------------------------------------------------------
-    process(clk_cs)
-    begin
-        if rising_edge(clk_cs) then
-            -- Shift in DIN at LSB, shift left (data moves toward MSB)
-            shift_reg <= shift_reg(50 downto 0) & DIN;
-            -- Also capture serial command bits (always last 4 bits shifted in)
-            -- In 52-bit mode, command is in bits [51:48] after full load
-            serial_cmd_in <= shift_reg(2 downto 0) & DIN; -- last 4 CLK edges
-        end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- STB rising edge: latch command
-    ---------------------------------------------------------------------------
-    process(stb_cs)
-    begin
-        if rising_edge(stb_cs) then
-            -- Latch serial command register if in serial command mode
-            if C = "111" then
-                serial_cmd    <= serial_cmd_in;
-                mode_serial_cmd <= '1';
-                year_effective  <= '1';
-            else
-                mode_serial_cmd <= '0';
-                year_effective  <= '0';
-                serial_cmd      <= (others => '0');
+            -- -----------------------------------------------------------------
+            -- Serial shifting, on the trailing (falling) edge of CLK.
+            --   Parallel command: SHIFT mode shifts the 40-bit register.
+            --   Serial command mode: SHIFT mode shifts all 52 bits; in any
+            --   other mode only the 4-bit command nibble is shifted, so a
+            --   command can be sent at any time (datasheet p.7).
+            -- -----------------------------------------------------------------
+            if clkf then
+                if ser_act then
+                    if mode = OP_SHIFT then
+                        sr <= DIN & sr(51 downto 1);
+                    else
+                        sr(51 downto 48) <= DIN & sr(51 downto 49);
+                    end if;
+                elsif mode = OP_SHIFT then
+                    sr(39 downto 0) <= DIN & sr(39 downto 1);
+                end if;
             end if;
 
-            -- Cancel test mode on commands 000..110 (C mode)
-            if C /= "111" then
-                test_mode <= '0';
-            end if;
-        end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- Command decoding (combinational, updated after STB latch)
-    ---------------------------------------------------------------------------
-    process(C, serial_cmd, mode_serial_cmd, year_effective)
-    begin
-        -- Defaults
-        mode_reg_hold   <= '0';
-        mode_reg_shift  <= '0';
-        mode_time_set   <= '0';
-        mode_time_read  <= '0';
-        interval_active <= '0';
-        interval_flag_reset  <= '0';
-        interval_timer_stop  <= '0';
-        tp_freq_sel     <= "001"; -- 64 Hz default
-        counter_hold    <= '0';
-
-        if mode_serial_cmd = '0' then
-            -- 3-bit parallel command (C2,C1,C0)
-            case C is
-                when "000" =>
-                    mode_reg_hold <= '1';
-                    tp_freq_sel   <= "001"; -- 64 Hz in hold mode per datasheet
-                when "001" =>
-                    mode_reg_shift <= '1';
-                when "010" =>
-                    mode_time_set  <= '1';
-                    counter_hold   <= '1';
-                when "011" =>
-                    mode_time_read <= '1';
-                when "100" =>
-                    tp_freq_sel    <= "001"; -- 64 Hz
-                when "101" =>
-                    tp_freq_sel    <= "010"; -- 256 Hz
-                when "110" =>
-                    tp_freq_sel    <= "011"; -- 2048 Hz
-                when "111" =>
-                    mode_serial_cmd <= '1'; -- handled on next STB
-                when others => null;
-            end case;
-        else
-            -- 4-bit serial command (C3',C2',C1',C0')
-            case serial_cmd is
-                when "0000" =>
-                    mode_reg_hold <= '1';
-                    tp_freq_sel   <= "001";
-                when "0001" =>
-                    mode_reg_shift <= '1';
-                when "0010" =>
-                    mode_time_set  <= '1';
-                    counter_hold   <= '1';
-                when "0011" =>
-                    mode_time_read <= '1';
-                when "0100" =>
-                    tp_freq_sel    <= "001"; -- 64 Hz
-                when "0101" =>
-                    tp_freq_sel    <= "010"; -- 256 Hz
-                when "0110" =>
-                    tp_freq_sel    <= "011"; -- 2048 Hz
-                when "0111" =>
-                    tp_freq_sel    <= "100"; -- 4096 Hz
-                when "1000" =>
-                    interval_active <= '1';
-                    interval_target <= 0;   -- 1 s (fires every 1 s)
-                    tp_freq_sel     <= "101";
-                when "1001" =>
-                    interval_active <= '1';
-                    interval_target <= 9;   -- 10 s
-                    tp_freq_sel     <= "101";
-                when "1010" =>
-                    interval_active <= '1';
-                    interval_target <= 29;  -- 30 s
-                    tp_freq_sel     <= "101";
-                when "1011" =>
-                    interval_active <= '1';
-                    interval_target <= 59;  -- 60 s
-                    tp_freq_sel     <= "101";
-                when "1100" =>
-                    interval_flag_reset <= '1';
-                when "1101" =>
-                    interval_timer_stop <= '0'; -- run
-                    interval_active     <= '1';
-                when "1110" =>
-                    interval_timer_stop <= '1'; -- stop
-                when "1111" =>
-                    test_mode <= '1';
-                when others => null;
-            end case;
-        end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- Time Read: load shift register from counters
-    ---------------------------------------------------------------------------
-    process(stb_cs)
-    begin
-        if rising_edge(stb_cs) then
-            if mode_time_read = '1' then
-                -- Load 52-bit shift register from time counters (LSB-first order)
-                -- Bits [3:0]   = sec_low
-                -- Bits [6:4]   = sec_high
-                -- Bits [10:7]  = min_low
-                -- Bits [13:11] = min_high
-                -- Bits [17:14] = hour_low
-                -- Bits [19:18] = hour_high
-                -- Bits [23:20] = day_low
-                -- Bits [25:24] = day_high
-                -- Bits [28:26] = week
-                -- Bits [32:29] = month
-                -- Bits [36:33] = year_low
-                -- Bits [40:37] = year_high
-                -- Bits [51:41] = '0' (padding)
-                shift_reg(3  downto  0) <= std_logic_vector(sec_low);
-                shift_reg(6  downto  4) <= std_logic_vector(sec_high);
-                shift_reg(10 downto  7) <= std_logic_vector(min_low);
-                shift_reg(13 downto 11) <= std_logic_vector(min_high);
-                shift_reg(17 downto 14) <= std_logic_vector(hour_low);
-                shift_reg(19 downto 18) <= std_logic_vector(hour_high);
-                shift_reg(23 downto 20) <= std_logic_vector(day_low);
-                shift_reg(25 downto 24) <= std_logic_vector(day_high);
-                shift_reg(28 downto 26) <= std_logic_vector(week);
-                shift_reg(32 downto 29) <= std_logic_vector(month);
-                if year_effective = '1' then
-                    shift_reg(36 downto 33) <= std_logic_vector(year_low);
-                    shift_reg(40 downto 37) <= std_logic_vector(year_high);
-                    shift_reg(51 downto 41) <= (others => '0');
+            -- -----------------------------------------------------------------
+            -- Command latch on the rising edge of STB.
+            -- Parallel command: C = "000".."110" gives code "0"&C.
+            -- Serial command:   C = "111" and code = command nibble in sr[51:48].
+            -- The two code spaces are identical for 0000..0110, so one decoder
+            -- serves both.
+            -- -----------------------------------------------------------------
+            rel_clear := false;
+            if stbr then
+                if C = "111" then
+                    ser_v := true;
+                    code  := sr(51 downto 48);
                 else
-                    shift_reg(51 downto 33) <= (others => '0');
+                    ser_v := false;
+                    code  := '0' & C;
                 end if;
-            end if;
-        end if;
-    end process;
 
-    ---------------------------------------------------------------------------
-    -- Time Set: transfer shift register to counters on STB rising edge
-    ---------------------------------------------------------------------------
-    process(stb_cs)
-    begin
-        if rising_edge(stb_cs) then
-            if mode_time_set = '1' then
-                sec_low   <= unsigned(shift_reg(3  downto  0));
-                sec_high  <= unsigned(shift_reg(6  downto  4));
-                min_low   <= unsigned(shift_reg(10 downto  7));
-                min_high  <= unsigned(shift_reg(13 downto 11));
-                hour_low  <= unsigned(shift_reg(17 downto 14));
-                hour_high <= unsigned(shift_reg(19 downto 18));
-                day_low   <= unsigned(shift_reg(23 downto 20));
-                day_high  <= unsigned(shift_reg(25 downto 24));
-                week      <= unsigned(shift_reg(28 downto 26));
-                month     <= unsigned(shift_reg(32 downto 29));
-                if year_effective = '1' then
-                    year_low  <= unsigned(shift_reg(36 downto 33));
-                    year_high <= unsigned(shift_reg(40 downto 37));
+                -- Test mode is cancelled by parallel 000..110, and by serial
+                -- 0000 or 0100..1110 (datasheet p.5, p.8). Serial 0001..0011 do
+                -- not cancel it.
+                if ser_v then
+                    cancel := (code = "0000")
+                           or (unsigned(code) >= 4 and unsigned(code) <= 14);
+                else
+                    cancel := true;
                 end if;
+                if cancel then
+                    test_mode <= false;
+                end if;
+
+                -- Release sequence (datasheet p.7): TIME SET holds the counter
+                -- until the commands 000, 001, 011 arrive in order (serial
+                -- equivalents 0000, 0001, 0011). The last one releases the
+                -- counter and clears divider stages 14..9 (the +/-15.625 ms
+                -- accuracy comes from the 9 lower bits that are kept).
+                if cnt_hold then
+                    if code = "0000" then
+                        rel_stage <= 1;
+                    elsif code = "0001" and rel_stage = 1 then
+                        rel_stage <= 2;
+                    elsif code = "0011" and rel_stage = 2 then
+                        cnt_hold  <= false;
+                        rel_stage <= 0;
+                        rel_clear := true;
+                    else
+                        rel_stage <= 0;
+                    end if;
+                end if;
+
+                -- Command decode.
+                case code is
+                    when "0000" =>                      -- REGISTER HOLD
+                        mode <= OP_HOLD;
+                        if cancel then                  -- also releases test mode to 64 Hz
+                            tp_tap  <= 8;
+                            tp_intv <= false;
+                        end if;
+
+                    when "0001" =>                      -- REGISTER SHIFT
+                        mode <= OP_SHIFT;
+
+                    when "0010" =>                      -- TIME SET & COUNTER HOLD
+                        mode     <= OP_SET;
+                        cnt_hold <= true;
+                        if ser_v then
+                            ct <= sr(47 downto 0);      -- 52-bit form: year included
+                        else
+                            ct(39 downto 0) <= sr(39 downto 0);  -- 40-bit form: year ineffective
+                        end if;
+
+                    when "0011" =>                      -- TIME READ
+                        mode <= OP_READ;
+                        if ser_v then
+                            sr(47 downto 0) <= ct;
+                        else
+                            sr(39 downto 0) <= ct(39 downto 0);
+                        end if;
+
+                    when "0100" =>                      -- TP = 64 Hz
+                        tp_tap  <= 8;
+                        tp_intv <= false;
+                    when "0101" =>                      -- TP = 256 Hz
+                        tp_tap  <= 6;
+                        tp_intv <= false;
+                    when "0110" =>                      -- TP = 2048 Hz
+                        tp_tap  <= 3;
+                        tp_intv <= false;
+                    when "0111" =>                      -- TP = 4096 Hz (serial only)
+                        tp_tap  <= 2;
+                        tp_intv <= false;
+
+                    when "1000" | "1001" | "1010" | "1011" =>
+                        -- TP = 1 s / 10 s / 30 s / 60 s interval (counter reset & start)
+                        case code is
+                            when "1000" => n := 1;
+                            when "1001" => n := 10;
+                            when "1010" => n := 30;
+                            when others => n := 60;
+                        end case;
+                        iv_n    <= n;
+                        iv_cnt  <= 0;
+                        iv_run  <= true;
+                        iv_out  <= '0';
+                        tp_intv <= true;
+
+                    when "1100" =>                      -- INTERVAL OUTPUT FLAG RESET
+                        iv_out <= '0';                  -- timer keeps running
+
+                    when "1101" =>                      -- INTERVAL TIMER CLOCK RUN
+                        iv_cnt <= 0;
+                        iv_run <= true;
+
+                    when "1110" =>                      -- INTERVAL TIMER CLOCK STOP
+                        iv_run <= false;                -- output unchanged
+
+                    when "1111" =>                      -- TEST MODE SET
+                        test_mode <= true;
+
+                    when others =>
+                        null;
+                end case;
+
+                ser_act <= ser_v;
             end if;
+
+            -- Divider clear from the release sequence. Placed last so it
+            -- overrides the divider update made above in this clock.
+            if rel_clear then
+                div(14 downto 9) <= (others => '0');
+            end if;
+
         end if;
-    end process;
-
-    ---------------------------------------------------------------------------
-    -- TP output mux
-    ---------------------------------------------------------------------------
-    process(tp_freq_sel, divider_15, interval_tp_out, clk_1hz_out, test_mode)
-    begin
-        case tp_freq_sel is
-            when "001"  => tp_base <= divider_15(8);   -- 64 Hz
-            when "010"  => tp_base <= divider_15(6);   -- 256 Hz
-            when "011"  => tp_base <= divider_15(3);   -- 2048 Hz
-            when "100"  => tp_base <= divider_15(2);   -- 4096 Hz
-            when "101"  => tp_base <= interval_tp_out; -- interval mode
-            when others => tp_base <= divider_15(8);   -- default 64 Hz
-        end case;
-
-        if test_mode = '1' then
-            tp_int <= divider_15(1); -- 8192 Hz in test mode (register hold -> 64 Hz per table; override here for test modes 1/2)
-        else
-            tp_int <= tp_base;
-        end if;
-    end process;
-
-    -- TP is open-drain: drive '0' or high-Z. Emulated with conditional.
-    TP <= tp_int; -- In real open-drain: '0' when tp_int='0' else 'Z'
-
-    ---------------------------------------------------------------------------
-    -- DOUT output mux
-    ---------------------------------------------------------------------------
-    process(mode_reg_hold, mode_time_read, mode_reg_shift, mode_time_set,
-            clk_1hz_out, shift_reg, test_mode)
-    begin
-        if mode_reg_hold = '1' or mode_time_read = '1' then
-            dout_int <= clk_1hz_out; -- 1 Hz square wave
-        elsif mode_reg_shift = '1' or mode_time_set = '1' then
-            dout_int <= shift_reg(0); -- LSB of shift register
-        else
-            dout_int <= clk_1hz_out;
-        end if;
-    end process;
-
-    -- OE=0 -> high impedance (open drain); OE=1 -> normal output
-    -- In test mode, OE is ignored per datasheet
-    DOUT <= dout_int when (OE = '1' or test_mode = '1') else 'Z';
+    end process main;
 
 end architecture rtl;
