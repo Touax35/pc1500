@@ -15,7 +15,7 @@ port (
     HA     : out   std_logic;
 
     -- memory interface
-    AD     : out   std_logic_vector(7 downto 0);
+    AD     : out   std_logic_vector(15 downto 0);
     ME0    : out   std_logic;
     ME1    : out   std_logic;
     D      : inout std_logic_vector(7 downto 0);

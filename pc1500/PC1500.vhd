@@ -1,111 +1,420 @@
+-- =============================================================================
+-- PC1500.vhd : PC-1500 main board, structural top level
+--
+-- Netlist reconstructed from Technical_Reference_Manuals/Schematics.pdf,
+-- page 154 ("5-1 PC-1500"), and cross-checked against the wiki memory map.
+--
+-- Memory map (from schematic decode):
+--   0000-3FFF  Y0 (module connector)
+--   4000-47FF  HM6116 user RAM          (TC40H138 Y0 -> CSn)
+--   7000-77FF  display buffer           (TC40H138 Y6 -> TC40H139-2 G2)
+--   7800-7BFF  system RAM 2x TC5514     (TC40H138 Y7 -> CE)
+--   8000-BFFF  Y2 (module connector)
+--   C000-FFFF  SC613128 system ROM      (TC40H139-1 Y3)
+--
+-- SIMULATION MODEL (not RTL). Uses the chip models in this directory.
+-- Items marked TODO could not be read reliably from the schematic at the
+-- resolution available; they are the best reading and must be verified.
+-- =============================================================================
 
+library ieee;
+use ieee.std_logic_1164.all;
 
 entity PC1500 is
+    port (
+        RESETn    : in    std_logic;                      -- external reset, active low
+        MODEL_CLK : in    std_logic;                      -- uPD4990AC sysclk (model only)
+        XTAL32K   : in    std_logic;                      -- 32.768 kHz for uPD4990AC
+
+        VA, VB    : in    std_logic;                      -- LCD bias (from PSU)
+        VM, VDIS  : in    std_logic;                      -- LCD bias / display disable
+        BFI       : in    std_logic;                      -- BREAK key
+        BRQ       : in    std_logic;                      -- bus request
+        MI        : in    std_logic;
+        HINn      : in    std_logic;
+        IRQ       : in    std_logic;                      -- LH5810 IRQ
+        W0, W1    : in    std_logic;                      -- LH5810 W0/W1
+        CMT_IN    : in    std_logic;                      -- cassette in (LH5810 SD1)
+
+        KEY_IN    : inout std_logic_vector(7 downto 0);   -- key matrix returns (CPU INN)
+        PA        : inout std_logic_vector(7 downto 0);   -- LH5810 PA (key strobes)
+        PB        : inout std_logic_vector(7 downto 0);   -- LH5810 PB
+        PC        : out   std_logic_vector(7 downto 0);   -- LH5810 PC
+
+        CMT_OUT   : out   std_logic;                      -- cassette out (LH5810 SD0)
+        BUZZER    : out   std_logic;
+
+        MOD_Y0    : out   std_logic;                      -- module connector
+        MOD_Y2    : out   std_logic;
+        MOD_OD    : out   std_logic;
+        MOD_ME1   : out   std_logic;
+        MOD_DME0  : out   std_logic;
+        MOD_DME1  : out   std_logic;
+        MOD_PU    : out   std_logic;
+        MOD_PV    : out   std_logic;
+        MOD_POS   : out   std_logic
+    );
 end entity PC1500;
 
 architecture PC1500_arch of PC1500 is
 
-    component LH5801 is
-        port (
-            RESETn : in    std_logic;
-            XL     : inout std_logic_vector(1 downto 0);
-            pOS    : out   std_logic;
-            wWAIT  : in    std_logic;
-            HA     : out   std_logic;
-            AD     : out   std_logic_vector(7 downto 0);
-            ME0    : out   std_logic;
-            ME1    : out   std_logic;
-            D      : inout std_logic_vector(7 downto 0);
-            INN    : inout std_logic_vector(7 downto 0);
-            RWn    : out   std_logic;
-            NMI    : in    std_logic;
-            MI     : in    std_logic;
-            HINn   : in    std_logic;
-            H      : out   std_logic_vector(7 downto 0);
-            VA     : in    std_logic;
-            VB     : in    std_logic;
-            VM     : in    std_logic;
-            VDIS   : in    std_logic;
-            PU     : out   std_logic;
-            PV     : out   std_logic;
-            DISP   : out   std_logic;
-            OPF    : out   std_logic;
-            BAK    : out   std_logic;
-            BRQ    : in    std_logic;
-            OD     : out   std_logic;
-            Pphi   : out   std_logic;
-            BFO    : out   std_logic;
-            BFI    : in    std_logic
-        );
-        end component LH5801;
+    -- Internal buses and nets ---------------------------------------------
+    signal ad        : std_logic_vector(15 downto 0);  -- address bus AD0-15
+    signal dbus      : std_logic_vector(7 downto 0);   -- data bus D0-7 (resolved)
+    signal h         : std_logic_vector(7 downto 0);   -- CPU H0-H7 (LCD column)
+    signal rwn       : std_logic;                      -- CPU R/W (1 = read, 0 = write)
+    signal ram_rw    : std_logic;                      -- TC5514 R/W after diode OR
+    signal me0, me1  : std_logic;
+    signal od        : std_logic;
+    signal pos       : std_logic;                      -- phi OS
+    signal bfo       : std_logic;
+    signal ha        : std_logic;
+    signal disp      : std_logic;                      -- CPU DISP (schematic DIS)
+    signal wait_s    : std_logic;
+    signal nmi_s     : std_logic;
+    signal int_out_s : std_logic;
+    signal pu, pv    : std_logic;
+    signal xl_s      : std_logic_vector(1 downto 0);
+    signal opf_s, bak_s, pphi_s : std_logic;
+    signal hin_n, mi_in, brq_in, bfi_in, va_in, vb_in, vm_in, vdis_in : std_logic;
 
-        component TC5514 is
-            port (
-                A   : in std_logic_vector(9 downto 0);
-                IO  : inout std_logic_vector(3 downto 0);
-                CSn : in std_logic;
-                RW  : in std_logic
-            );
-        end component TC5514;
+    -- LH5810 I/O
+    signal pc_s     : std_logic_vector(7 downto 0);
+    signal dme0, dme1, w0_s, w1_s : std_logic;
+    signal lh_reset : std_logic;
+    signal cl0_s, sd0_s, cl1_s, sd1_s, lc_s : std_logic;
 
-        component HM6116 is
-            port (
-                A   : in std_logic_vector(10 downto 0);
-                IO  : inout std_logic_vector(7 downto 0);
-                CSn : in std_logic;
-                OEn : in std_logic;
-                WEn : in std_logic
-            );
-        end component HM6116;
+    -- Reset path
+    signal reset_buf_i, reset_buf_o : std_logic_vector(5 downto 0);
+    signal cpu_resetn : std_logic;
 
-        component TC40H138 is
-            Port (
-                A    : in  STD_LOGIC_VECTOR (2 downto 0);
-                G1   : in  STD_LOGIC;
-                nG2A : in  STD_LOGIC;
-                nG2B : in  STD_LOGIC;
-                Y    : out STD_LOGIC_VECTOR (7 downto 0)
-            );
-        end component TC40H138;
+    -- Decode
+    signal y138      : std_logic_vector(7 downto 0);   -- TC40H138, active low
+    signal y139a     : std_logic_vector(3 downto 0);   -- TC40H139 sec.1, active low
+    signal y139b     : std_logic_vector(3 downto 0);   -- TC40H139 sec.2, active low
+    signal dec139a_1y : std_logic_vector(3 downto 0);
+    signal dec139b_1y : std_logic_vector(3 downto 0);
 
-        component TC40H139 is
-            Port (
-                nG1 : in  STD_LOGIC;
-                A1  : in  STD_LOGIC;
-                B1  : in  STD_LOGIC;
-                Y1  : out STD_LOGIC_VECTOR (3 downto 0);
-                nG2 : in  STD_LOGIC;
-                A2  : in  STD_LOGIC;
-                B2  : in  STD_LOGIC;
-                Y2  : out STD_LOGIC_VECTOR (3 downto 0)
-            );
-        end component TC40H139;
+    -- Display segments
+    signal seg1, seg2, seg3, seg4 : std_logic_vector(40 downto 1);
 
-        -- ROM at 0xC000
-        component SC618128F is
-            port (
-                nOE0 : in std_logic;                     
-                nOE1 : in std_logic;                     
-                A    : in std_logic_vector(13 downto 0); 
-                D    : out std_logic_vector(7 downto 0)  
-            );
-        end component SC618128F;
-
-        -- LCD driver
-        component SC882G is
-            port (
-                S : out std_logic_vector(40 downto 1);
-                VA : in std_logic;
-                VB : in std_logic;
-                DIS : in std_logic;
-                HA : in std_logic;
-                DIO : inout std_logic_vector(4 downto 1);
-                RW : in std_logic;
-                CE : in std_logic;
-                B : in std_logic_vector(8 downto 1)
-            );
-        end component SC882G;
-
+    -- Misc
+    signal buz_o    : std_logic_vector(3 downto 0);
+    signal buf_unused : std_logic_vector(5 downto 0);
+    signal rtc_dout, rtc_tp : std_logic;
 
 begin
+
+    -- =====================================================================
+    -- Reset and clock path
+    -- =====================================================================
+
+    -- TC50H001F: buffer on the reset line. Only buffer 1 is used.
+    u_reset_buf : entity work.TC50H001F
+        port map (
+            i => reset_buf_i,
+            o => reset_buf_o
+        );
+    reset_buf_i <= "00000" & RESETn;
+    cpu_resetn  <= reset_buf_o(0);
+    buf_unused  <= reset_buf_o(5 downto 1) & "0";  -- unused buffer outputs (sink)
+
+    -- LH5810 RESET is active high
+    lh_reset <= not cpu_resetn;
+
+    -- =====================================================================
+    -- CPU (LH5801, pin-level stub)
+    -- =====================================================================
+    u_cpu : entity work.LH5801
+        port map (
+            RESETn => cpu_resetn,
+            XL     => xl_s,
+            pOS    => pos,
+            wWAIT  => wait_s,
+            HA     => ha,
+            AD     => ad,
+            ME0    => me0,
+            ME1    => me1,
+            D      => dbus,
+            INN    => KEY_IN,
+            RWn    => rwn,
+            NMI    => nmi_s,
+            MI     => mi_in,
+            HINn   => hin_n,
+            H      => h,
+            VA     => va_in,
+            VB     => vb_in,
+            VM     => vm_in,
+            VDIS   => vdis_in,
+            PU     => pu,
+            PV     => pv,
+            DISP   => disp,
+            OPF    => opf_s,
+            BAK    => bak_s,
+            BRQ    => brq_in,
+            OD     => od,
+            Pphi   => pphi_s,
+            BFO    => bfo,
+            BFI    => bfi_in
+        );
+
+    -- Schematic inputs routed straight through from the top level
+    mi_in    <= MI;
+    hin_n    <= HINn;
+    brq_in   <= BRQ;
+    bfi_in   <= BFI;
+    va_in    <= VA;
+    vb_in    <= VB;
+    vm_in    <= VM;
+    vdis_in  <= VDIS;
+
+    -- CPU NMI is driven by the open-drain LH5810 INT_OUT (active low).
+    -- Its pull-up is modelled here.
+    nmi_s <= '1' when int_out_s = 'Z' else int_out_s;
+
+    -- =====================================================================
+    -- Address decode
+    -- =====================================================================
+
+    -- TC40H139 section 1: AD15:AD14 (1B=AD15, 1A=AD14), enabled by BFO (1G).
+    -- TODO: confirm BFO polarity on the schematic (drawn as the 1G enable).
+    u_dec139a : entity work.TC40H139
+        port map (
+            nG1 => bfo,
+            A1  => ad(14),
+            B1  => ad(15),
+            Y1  => dec139a_1y,
+            nG2 => '1',
+            A2  => '0',
+            B2  => '0',
+            Y2  => open
+        );
+    y139a <= dec139a_1y;
+
+    -- TC40H138: AD13:AD11, enabled by ME0 (G1), and by 1Y1 (4000-7FFF) on G2A.
+    -- G2B tied low.
+    u_dec138 : entity work.TC40H138
+        port map (
+            A    => ad(13 downto 11),   -- A(2)=AD13, A(1)=AD12, A(0)=AD11
+            G1   => me0,
+            nG2A => y139a(1),
+            nG2B => '0',
+            Y    => y138
+        );
+
+    -- TC40H139 section 2: AD8 selects the two display pairs, enabled by
+    -- the 7000-77FF select (TC40H138 Y6).
+    -- TODO: the schematic also routes DME0 to this section; it is tied low
+    -- here until that net is confirmed.
+    u_dec139b : entity work.TC40H139
+        port map (
+            nG1 => '1',
+            A1  => '0',
+            B1  => '0',
+            Y1  => dec139b_1y,
+            nG2 => y138(6),
+            A2  => ad(8),
+            B2  => '0',
+            Y2  => y139b
+        );
+
+    -- =====================================================================
+    -- Memories
+    -- =====================================================================
+
+    -- System ROM SC613128 at C000-FFFF.
+    -- TODO: the schematic drives /OS (pin 6) from Y3 and OE0 from INHIBIT,
+    -- with OE1 from DME0. Here nOE0 takes the C000 select and nOE1 takes
+    -- DME0. Confirm the polarity against the datasheet.
+    u_rom : entity work.SC618128F
+        port map (
+            nOE0 => y139a(3),
+            nOE1 => dme0,
+            A    => ad(13 downto 0),
+            D    => dbus
+        );
+
+    -- User RAM HM6116 at 4000-47FF
+    u_ram_user : entity work.HM6116
+        port map (
+            A   => ad(10 downto 0),
+            IO  => dbus,
+            CSn => y138(0),
+            OEn => od,
+            WEn => rwn
+        );
+
+    -- System RAM: 2x TC5514 (4-bit each) at 7800-7BFF.
+    -- R/W is a diode OR of the CPU R/W and AD10, so a write needs both low:
+    -- the upper 1 KB (7C00-7FFF) is read-only.
+    ram_rw <= rwn or ad(10);
+
+    u_sys_ram_lo : entity work.TC5514
+        port map (
+            A   => ad(9 downto 0),
+            IO  => dbus(3 downto 0),
+            CSn => y138(7),
+            RW  => ram_rw
+        );
+
+    u_sys_ram_hi : entity work.TC5514
+        port map (
+            A   => ad(9 downto 0),
+            IO  => dbus(7 downto 4),
+            CSn => y138(7),
+            RW  => ram_rw
+        );
+
+    -- =====================================================================
+    -- LCD: four SC882G drivers feeding the LF8082GE panel
+    -- Pair select: chips 1-2 on AD8=0, chips 3-4 on AD8=1 (y139b).
+    -- TODO: confirm pairing of display chips to V2/V3 on the schematic.
+    -- =====================================================================
+    u_lcd1 : entity work.SC882G
+        port map (
+            S   => seg1,
+            VA  => va_in,
+            VB  => vb_in,
+            DIS => disp,
+            HA  => ha,
+            DIO => dbus(3 downto 0),
+            RW  => rwn,
+            CE  => y139b(0),
+            B   => ad(7 downto 0)
+        );
+
+    u_lcd2 : entity work.SC882G
+        port map (
+            S   => seg2,
+            VA  => va_in,
+            VB  => vb_in,
+            DIS => disp,
+            HA  => ha,
+            DIO => dbus(3 downto 0),
+            RW  => rwn,
+            CE  => y139b(0),
+            B   => ad(7 downto 0)
+        );
+
+    u_lcd3 : entity work.SC882G
+        port map (
+            S   => seg3,
+            VA  => va_in,
+            VB  => vb_in,
+            DIS => disp,
+            HA  => ha,
+            DIO => dbus(3 downto 0),
+            RW  => rwn,
+            CE  => y139b(1),
+            B   => ad(7 downto 0)
+        );
+
+    u_lcd4 : entity work.SC882G
+        port map (
+            S   => seg4,
+            VA  => va_in,
+            VB  => vb_in,
+            DIS => disp,
+            HA  => ha,
+            DIO => dbus(3 downto 0),
+            RW  => rwn,
+            CE  => y139b(1),
+            B   => ad(7 downto 0)
+        );
+
+    u_panel : entity work.LF8082GE
+        port map (
+            H     => h,
+            DP1_S => seg1,
+            DP2_S => seg2,
+            DP3_S => seg3,
+            DP4_S => seg4
+        );
+
+    -- =====================================================================
+    -- I/O: LH5810 (also marked LH5811) with the key matrix and cassette
+    -- TODO: CS0/CS1/nCS2 and RS mapping are read from the schematic labels
+    -- at low resolution. RS is taken as AD3:AD0 pending confirmation.
+    -- =====================================================================
+    u_io : entity work.LH5810
+        port map (
+            PHI_OS   => pos,
+            RESET    => lh_reset,
+            PA       => PA,
+            PB       => PB,
+            PC       => pc_s,
+            P_PHI    => pos,                 -- TODO: confirm P_PHI source
+            CS0      => ad(12),
+            CS1      => ad(13),
+            nCS2     => y139a(3),            -- TODO: confirm nCS2 source
+            RS       => ad(3 downto 0),      -- TODO: confirm RS mapping
+            D        => dbus,
+            RW       => rwn,
+            ME0      => me0,
+            ME1      => me1,
+            DME0     => dme0,
+            DME1     => dme1,
+            W0       => w0_s,
+            W1       => w1_s,
+            WAIT_OUT => wait_s,
+            INT_OUT  => int_out_s,
+            IRQ      => IRQ,
+            CL0      => cl0_s,
+            SD0      => sd0_s,
+            CL1      => cl1_s,
+            SD1      => CMT_IN,
+            LC       => lc_s
+        );
+
+    w0_s  <= W0;
+    w1_s  <= W1;
+    lc_s  <= '0';                            -- TODO: LC is unused in this design
+    cl1_s <= '0';                            -- TODO: CL1 source
+
+    PC      <= pc_s;
+    CMT_OUT <= sd0_s;
+
+    -- =====================================================================
+    -- Real-time clock uPD4990AC, driven from LH5810 PC
+    -- TODO: confirm C/STB/CS/DIN/CLK bit assignments from PC0-PC6.
+    -- =====================================================================
+    u_rtc : entity work.uPD4990AC
+        port map (
+            sysclk => MODEL_CLK,
+            C      => pc_s(2 downto 0),
+            STB    => pc_s(3),
+            CS     => pc_s(4),
+            DIN    => pc_s(5),
+            CLK    => pc_s(6),
+            DOUT   => rtc_dout,              -- TODO: route back to LH5810 PB
+            TP     => rtc_tp,
+            OE     => '1',
+            XTAL   => XTAL32K
+        );
+
+    -- =====================================================================
+    -- Buzzer gate: TC40H000F gate 1, driven from LH5810 PC7.
+    -- TODO: confirm the second gate input (tied high here).
+    -- =====================================================================
+    u_buzzer_gate : entity work.TC40H000F
+        port map (
+            a => "111" & pc_s(7),
+            b => "1111",
+            o => buz_o
+        );
+    BUZZER <= buz_o(0);
+
+    -- =====================================================================
+    -- Module connector (expansion) outputs
+    -- =====================================================================
+    MOD_Y0   <= y139a(0);
+    MOD_Y2   <= y139a(2);
+    MOD_OD   <= od;
+    MOD_ME1  <= me1;
+    MOD_DME0 <= dme0;
+    MOD_DME1 <= dme1;
+    MOD_PU   <= pu;
+    MOD_PV   <= pv;
+    MOD_POS  <= pos;
+
 end architecture PC1500_arch;
