@@ -4,11 +4,11 @@
 -- Test cases TC-LH5810-500 to TC-LH5810-506, plus TC-LH5810-302 and 303
 -- (PB7 interrupts, moved from section 3 per the plan).
 --
--- Runnable now: 500 (IRQ), 501 (PB7), 504 (mask: IRQ+PB7 parts), 505 (IF clear),
---               506 (multiple: IRQ+PB7 parts), 302, 303.
--- Deferred (need serial RX/TX paths, phases 6-7): 502 (RD), 503 (TD).
---   RD/TD are hardware-set only (REQ-0409), so 502/503 cannot be driven without
---   a verified serial reception/transmission path.
+-- Implemented: 500 (IRQ), 501 (PB7), 502 (RD, added in phase 7),
+--              504 (mask: IRQ+PB7 parts), 505 (IF clear),
+--              506 (multiple: IRQ+PB7 parts), 302, 303.
+-- Not implemented: 503 (TD). TD is hardware-set only (REQ-0409), so 503
+--   needs a frame from the serial transmitter (phase 6).
 --
 -- INT is active-low: '0' = asserted (interrupt requested), '1' = inactive.
 -- After reset release with nothing pending, INT idles '1' (REQ-LH5810-1009,
@@ -182,6 +182,57 @@ begin
     Write(CPURec, RS_DDB_REG, x"00");
     WaitForClock(CPURec, 1);
   end procedure test_501;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-502: RD interrupt source (REQ-LH5810-0406)
+  -- MSK2=1; a completed serial reception sets RD and asserts INT (low).
+  -- Reading U clears RD and releases INT.
+  -------------------------------------------------------------------------
+  procedure test_502(id : AlertLogIDType) is
+    variable got : std_logic_vector(7 downto 0);
+    variable r   : std_logic_vector(7 downto 0);
+    variable b   : std_logic_vector(7 downto 0);
+  begin
+    -- RD clear (a U read is the only way to clear it), RD enabled only.
+    Read(CPURec, RS_U_READ, r);
+    Write(CPURec, RS_MSK_REG, x"04");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-502 INT inactive before the reception");
+
+    -- One serial frame on SD1/CL1. Send returns at the end of the frame.
+    b := RV.RandSlv(0, 255, 8);
+    Send(StreamTxRec, b);
+    WaitForClock(CPURec, 2);
+
+    read_IF_bit(2, got(0));
+    AffirmIfEqual(id, got(0), '1',
+                  "TC-LH5810-502 RD set by the completed reception");
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-502 INT asserted (low) on RD with MSK2=1");
+
+    -- The mask gates INT, not RD.
+    Write(CPURec, RS_MSK_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-502 INT inactive with MSK2=0 and RD=1");
+    Write(CPURec, RS_MSK_REG, x"04");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-502 INT asserted again with MSK2=1");
+
+    -- Reading U clears RD and releases INT.
+    Read(CPURec, RS_U_READ, r);
+    AffirmIfEqual(id, r, b, "TC-LH5810-502 U holds the received byte");
+    WaitForClock(CPURec, 1);
+    read_IF_bit(2, got(0));
+    AffirmIfEqual(id, got(0), '0', "TC-LH5810-502 RD cleared by the U read");
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-502 INT released after the U read");
+
+    Write(CPURec, RS_MSK_REG, x"00");
+    WaitForClock(CPURec, 1);
+  end procedure test_502;
 
   -------------------------------------------------------------------------
   -- TC-LH5810-504: Mask=0 suppresses each interrupt source (REQ-LH5810-0408)
@@ -457,17 +508,15 @@ begin
 
     id := NewID("TC-LH5810-500"); test_500(id);
     id := NewID("TC-LH5810-501"); test_501(id);
+    id := NewID("TC-LH5810-502"); test_502(id);
     id := NewID("TC-LH5810-504"); test_504(id);
     id := NewID("TC-LH5810-505"); test_505(id);
     id := NewID("TC-LH5810-506"); test_506(id);
     id := NewID("TC-LH5810-302"); test_302(id);
     id := NewID("TC-LH5810-303"); test_303(id);
 
-    -- TC-LH5810-502 (RD source) and TC-LH5810-503 (TD source) are deferred:
-    -- they need a verified serial RX/TX path (phases 7 and 6 respectively).
-    -- RD/TD are hardware-set only (REQ-0409), so they cannot be driven without
-    -- a working serial reception/transmission path. They will be enabled when
-    -- phases 6-7 provide that infrastructure.
+    -- TC-LH5810-503 (TD source) is not implemented here yet. It needs the
+    -- serial transmission path of phase 6.
 
     WaitForBarrier(TestDone);
     wait;

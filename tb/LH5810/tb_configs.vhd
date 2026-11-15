@@ -134,3 +134,11 @@ configuration cfg_S09 of tbLH5810 is
     end for;
   end for;
 end configuration cfg_S09;
+
+configuration cfg_S08 of tbLH5810 is
+  for TestHarness
+    for TestCtrl_1 : TestCtrl_LH5810
+      use entity work.TestCtrl_LH5810(TC_LH5810_S08);
+    end for;
+  end for;
+end configuration cfg_S08;

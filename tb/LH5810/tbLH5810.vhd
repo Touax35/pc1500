@@ -24,7 +24,7 @@ architecture TestHarness of tbLH5810 is
   -- Transaction signals
   signal StreamTxRec : StreamRecType(
     DataToModel(7 downto 0), DataFromModel(7 downto 0),
-    ParamToModel(0 downto 0), ParamFromModel(0 downto 0)
+    ParamToModel(1 downto 0), ParamFromModel(0 downto 0)
   );
   signal StreamRxRec : StreamRecType(
     DataToModel(7 downto 0), DataFromModel(7 downto 0),
