@@ -55,7 +55,7 @@ architecture PC1500_arch of PC1500 is
                 IO  : inout std_logic_vector(7 downto 0);
                 CSn : in std_logic;
                 OEn : in std_logic;
-                RW  : in std_logic
+                WEn : in std_logic
             );
         end component HM6116;
 

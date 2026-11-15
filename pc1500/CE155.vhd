@@ -53,7 +53,7 @@ begin
             IO  => D,
             CSn => Y_dec(7),
             OEn => ODn,
-            RW  => RWn
+            WEn => RWn
         );
 
     -------------------------------------------------------------------------
@@ -66,7 +66,7 @@ begin
                 IO  => D,
                 CSn => S(i),
                 OEn => ODn,
-                RW  => RWn
+                WEn => RWn
             );
     end generate GEN_SRAM;
 
