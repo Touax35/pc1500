@@ -75,6 +75,22 @@ begin
   TransactionHandler : process
     variable Operation : AddressBusOperationType;
     variable Address   : std_logic_vector(16 downto 0);
+    -- OPT_HONOUR_WAIT (LH5810_TbPkg): when true, an access is held while
+    -- WAIT is high, as the LH5801 does: WAIT is sampled on each ΦOS falling
+    -- edge after the first rising edge, and each high sample adds one cycle.
+    -- Off by default, so register accesses keep their fixed length.
+    variable HonourWait : boolean := false;
+
+    procedure hold_while_wait is
+    begin
+      if HonourWait then
+        loop
+          WaitForClock(Clk, 1, '0');       -- falling edge: sample WAIT
+          exit when WAIT_OUT /= '1';
+          WaitForClock(Clk);               -- one more cycle
+        end loop;
+      end if;
+    end procedure hold_while_wait;
     constant RS_MASK   : std_logic_vector(16 downto 0) := "00000000000001111";
   begin
 
@@ -127,7 +143,8 @@ begin
             --WWAIT <= '0' after tpd_Clk_Write;
             --WaitForClock(Clk, 1, '0'); -- falling edge
             --WWAIT <= '1' after tpd_Clk_Write;
-  
+            hold_while_wait;
+
             WaitForClock(Clk); -- Next clock cycle
           else
             -- Special case: write to base address (e.g., opcode latch)
@@ -179,6 +196,7 @@ begin
           WaitForClock(Clk); -- Rising edge
           --WWAIT <= '0' after tpd_Clk_Write;
 
+          hold_while_wait;
           WaitForClock(Clk); -- Second rising edge to capture data
 
           TransRec.DataFromModel <= SafeResize(D, TransRec.DataFromModel'length);
@@ -196,6 +214,13 @@ begin
 
         when WAIT_FOR_CLOCK =>
           WaitForClock(Clk, TransRec.IntToModel);
+
+        when SET_MODEL_OPTIONS =>
+          if TransRec.Options = work.LH5810_TbPkg.OPT_HONOUR_WAIT then
+            HonourWait := TransRec.BoolToModel;
+          else
+            Alert(ModelID, "Unsupported model option: " & to_string(TransRec.Options), FAILURE);
+          end if;
 
         when MULTIPLE_DRIVER_DETECT =>
           Alert(ModelID, "Multiple driver detected on TransRec", FAILURE);

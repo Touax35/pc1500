@@ -26,7 +26,16 @@ entity TestCtrl_LH5810 is
     PinsRec      : inout StreamRecType;
     -- DUT serial pins, read by the serial transmission and modulation sections (S09, S10)
     SD0Obs       : in    std_logic;
-    CL0Obs       : in    std_logic
+    CL0Obs       : in    std_logic;
+    -- Wait controller (S07): ΦOS, WAIT, DME0 and DME1 observed directly, and
+    -- W0, W1, ME0, ME1 driven directly (MemDrv = W1 W0 ME1 ME0). The harness
+    -- ORs MemDrv with the CPU bus VC outputs. Sections that do not drive
+    -- MemDrv leave it at 0.
+    PhiObs       : in    std_logic := '0';
+    WaitObs      : in    std_logic := '0';
+    DME0Obs      : in    std_logic := '0';
+    DME1Obs      : in    std_logic := '0';
+    MemDrv       : out   std_logic_vector(3 downto 0) := (others => '0')
   );
 end entity TestCtrl_LH5810;
 

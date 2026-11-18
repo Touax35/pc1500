@@ -72,6 +72,9 @@ architecture TestHarness of tbLH5810 is
   signal ME1      : std_logic := '0';
   signal W0       : std_logic := '0';
   signal W1       : std_logic := '0';
+  -- ME/W from the CPU bus VC, and from the test controller (W1 W0 ME1 ME0)
+  signal ME0_vc, ME1_vc, W0_vc, W1_vc : std_logic := '0';
+  signal MemDrv   : std_logic_vector(3 downto 0) := (others => '0');
   signal DME0     : std_logic;
   signal DME1     : std_logic;
   signal WAIT_OUT : std_logic;
@@ -163,7 +166,12 @@ architecture TestHarness of tbLH5810 is
       PortsRec    : inout StreamRecType;
       PinsRec     : inout StreamRecType;
       SD0Obs      : in    std_logic;
-      CL0Obs      : in    std_logic
+      CL0Obs      : in    std_logic;
+      PhiObs      : in    std_logic := '0';
+      WaitObs     : in    std_logic := '0';
+      DME0Obs     : in    std_logic := '0';
+      DME1Obs     : in    std_logic := '0';
+      MemDrv      : out   std_logic_vector(3 downto 0) := (others => '0')
     );
   end component;
 
@@ -247,16 +255,22 @@ begin
       nCS2      => nCS2,
       RS        => RS,
       RW        => RW,
-      ME0       => ME0,
-      ME1       => ME1,
-      W0        => W0,
-      W1        => W1,
+      ME0       => ME0_vc,
+      ME1       => ME1_vc,
+      W0        => W0_vc,
+      W1        => W1_vc,
       DME0      => DME0,
       DME1      => DME1,
       P_PHI     => P_PHI,
       WAIT_OUT  => WAIT_OUT,
       TransRec  => CPURec
     );
+
+  -- ME and W at the DUT: the CPU bus VC or the test controller
+  ME0 <= ME0_vc or MemDrv(0);
+  ME1 <= ME1_vc or MemDrv(1);
+  W0  <= W0_vc  or MemDrv(2);
+  W1  <= W1_vc  or MemDrv(3);
 
   -- Device Under Test (DUT)
   DUT : entity work.LH5810(RTL)
@@ -329,7 +343,12 @@ begin
       PortsRec    => PortsRec,
       PinsRec     => PinsRec,
       SD0Obs      => SD0,
-      CL0Obs      => CL0
+      CL0Obs      => CL0,
+      PhiObs      => Clk,
+      WaitObs     => WAIT_OUT,
+      DME0Obs     => DME0,
+      DME1Obs     => DME1,
+      MemDrv      => MemDrv
     );
 
 end architecture TestHarness;

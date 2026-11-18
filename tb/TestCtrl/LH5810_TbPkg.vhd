@@ -36,6 +36,9 @@ package LH5810_TbPkg is
   -- Extended RS value: only D0-D7 is set, the other signals stay inactive
   constant RS_D         : std_logic_vector(16 downto 0) := "00000000000000000";
 
+  -- vcCPUbus model option: hold an access while WAIT is high (boolean)
+  constant OPT_HONOUR_WAIT : integer := 1;
+
   -- Test values
   constant VAL_A    : std_logic_vector(7 downto 0) := x"A5";
   constant VAL_B    : std_logic_vector(7 downto 0) := x"3C";
