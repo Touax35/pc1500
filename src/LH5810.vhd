@@ -118,6 +118,12 @@ architecture RTL of LH5810 is
     signal serial_clk   : std_logic := '0';   -- derived transmit clock
     signal serial_clk_r : std_logic := '0';
 
+    -- Serial transmit data before modulation (SXO, lh5810.pdf p.69)
+    signal SX0 : std_logic := '1';
+    -- Modulation clocks (lh5810.pdf p.69 and p.72)
+    signal FX  : std_logic;
+    signal FY  : std_logic;
+
     -- Wait control
     signal wait_cnt  : unsigned(3 downto 0) := (others => '0');
     signal wait_tgt  : unsigned(3 downto 0);
@@ -137,6 +143,20 @@ architecture RTL of LH5810 is
     -- DME outputs
     signal dme0_i    : std_logic := '0';
     signal dme1_i    : std_logic := '0';
+
+    -- Modulation clock for an F code: a divider tap, or 0 for an undefined code
+    function mod_clock(code : std_logic_vector(2 downto 0); cnt : unsigned(11 downto 0))
+        return std_logic is
+    begin
+        case code is
+            when "000"  => return cnt(5);   -- Φ/64
+            when "001"  => return cnt(6);   -- Φ/128
+            when "010"  => return cnt(7);   -- Φ/256
+            when "011"  => return cnt(8);   -- Φ/512
+            when "100"  => return cnt(9);   -- Φ/1024
+            when others => return '0';
+        end case;
+    end function mod_clock;
 
 begin
 
@@ -238,7 +258,7 @@ begin
             tx_bitcnt <= 0;
             rx_bitcnt <= 0;
             -- The divider is not reset (lh5810.pdf p.77, REQ-LH5810-1012)
-            SD0         <= '1';          -- SD0 high during reset
+            SX0         <= '1';          -- SD0 high during reset
             serial_clk  <= '0';
             serial_clk_r <= '0';
             wait_cnt    <= (others => '0');
@@ -272,8 +292,11 @@ begin
                 IF_REG(1) <= '1';    -- IF1: PB7 rising edge, input mode only
             end if;
 
-            -- Internal clock divider for serial TX
-            -- G[2:0] selects divisor: 1,2,128,256,512,1024,2048,4096
+            -- Internal clock divider. It runs on every ΦOS cycle whatever G
+            -- selects, because it also gives the modulation clocks FX and FY
+            -- (bits 5 to 9). It is cleared only by the RS=0100 operation.
+            -- G[2:0] selects the transmit clock: 1,2,128,256,512,1024,2048,4096
+            clk_div_cnt  <= clk_div_cnt + 1;
             serial_clk_r <= serial_clk;
             case G_REG(2 downto 0) is
                 when "000" =>               -- ÷1
@@ -281,22 +304,16 @@ begin
                 when "001" =>               -- ÷2
                     serial_clk <= not serial_clk;
                 when "010" =>               -- ÷128
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(5 downto 0) = "111111" then serial_clk <= not serial_clk; end if;
                 when "011" =>               -- ÷256
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(6 downto 0) = "1111111" then serial_clk <= not serial_clk; end if;
                 when "100" =>               -- ÷512
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(7 downto 0) = x"FF" then serial_clk <= not serial_clk; end if;
                 when "101" =>               -- ÷1024
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(8 downto 0) = "111111111" then serial_clk <= not serial_clk; end if;
                 when "110" =>               -- ÷2048
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(9 downto 0) = "1111111111" then serial_clk <= not serial_clk; end if;
                 when "111" =>               -- ÷4096
-                    clk_div_cnt <= clk_div_cnt + 1;
                     if clk_div_cnt(10 downto 0) = "11111111111" then serial_clk <= not serial_clk; end if;
                 when others => null;
             end case;
@@ -406,15 +423,15 @@ begin
             if ((serial_clk = '1') and (serial_clk_r = '0')) or (G_REG(2 downto 0) = "000") then
                 case tx_state is
                     when TX_IDLE =>
-                        SD0 <= '1';
+                        SX0 <= '1';
                     when TX_START =>
                         -- start bit
-                        SD0 <= '0';
+                        SX0 <= '0';
                         tx_state  <= TX_DATA;
                         tx_bitcnt <= 0;
                     when TX_DATA =>
                         -- shift out, LSB first
-                        SD0 <= tx_shift(0);
+                        SX0 <= tx_shift(0);
                         tx_shift  <= '1' & tx_shift(7 downto 1);   -- shift right, fill 1
                         if tx_bitcnt = 7 then
                             tx_state <= TX_STOP1;
@@ -422,13 +439,13 @@ begin
                             tx_bitcnt <= tx_bitcnt + 1;
                         end if;
                     when TX_STOP1 =>
-                        SD0 <= '1';
+                        SX0 <= '1';
                         tx_state <= TX_STOP2;
                     when TX_STOP2 =>
-                        SD0 <= '1';
+                        SX0 <= '1';
                         tx_state  <= TX_DONE;
                     when TX_DONE =>
-                        SD0 <= '1';
+                        SX0 <= '1';
                         IF_REG(3) <= '1';   -- set TD flag
                         if MSK_REG(3) = '1' then
                             -- interrupt will be generated (INT_OUT handled below)
@@ -436,7 +453,7 @@ begin
                         end if;
                         tx_state <= TX_IDLE;
                     when others =>
-                        SD0 <= '1';
+                        SX0 <= '1';
                         tx_state <= TX_IDLE;
                 end case;
             end if;
@@ -492,12 +509,22 @@ begin
            else serial_clk;
 
     -- ============================================================
-    -- Serial data output (SD0 pin / SXO)
-    -- Normal mode (F_REG(6)=0): output SXO directly
-    -- Modulated mode (F_REG(6)=1): SD0 = SXO·FX + /SXO·FY
-    -- (modulated output – simplified: drive LSB of shift register)
+    -- Modulation clocks FX (F2:F0) and FY (F5:F3), lh5810.pdf p.72.
+    -- Square waves from the free-running divider:
+    --   000 = Φ/64, 001 = Φ/128, 010 = Φ/256, 011 = Φ/512, 100 = Φ/1024.
+    -- Codes 101 to 111 are not defined by the PDF; they give a steady 0.
     -- ============================================================
---    SD0 <= tx_shift(0) when tx_state /= TX_IDLE else '1';   -- idle = high
+    FX <= mod_clock(F_REG(2 downto 0), clk_div_cnt);
+    FY <= mod_clock(F_REG(5 downto 3), clk_div_cnt);
+
+    -- ============================================================
+    -- Serial data output (SD0 pin), lh5810.pdf p.69 and p.72
+    -- F6 = 0: normal serial data transfer, SD0 = SX0
+    -- F6 = 1: modulated (audio cassette), SD0 = SX0·FX + /SX0·FY
+    -- RESET clears F, so SD0 = SX0 = 1 during reset.
+    -- ============================================================
+    SD0 <= SX0 when F_REG(6) = '0'
+           else (SX0 and FX) or ((not SX0) and FY);
 
     -- ============================================================
     -- Wait output
