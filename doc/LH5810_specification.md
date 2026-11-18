@@ -446,6 +446,20 @@ If W0 and W1 are in the wait state when the CPU accessed the I/O port controller
 
 **NOTE:** When there is no wait condition in W0 and W1, the same waveforms as ME0 and ME1 are sent on DME0 and DME1.
 
+#### Timing derived from the diagrams (pp. 75, 76, 84)
+
+The PDF gives the timing only as waveforms. The RTL and TC-LH5810-700 to 713 use these readings of them:
+
+- **Unit t.** t is one ΦOS period: the diagram on p.76 marks t across one ΦOS cycle (decision D10).
+- **WAIT** is active high (pp. 75 and 84). It rises as soon as W0·ME0 + W1·ME1 = 1.
+- **Count start.** The count starts at the first ΦOS rising edge after the condition (R1).
+- **tP** runs from R1 to a ΦOS falling edge (1.5t or 2.5t later). DME0 or DME1 is held low during tP (precharge) and rises at its end.
+- **tA** runs from the end of tP to a ΦOS rising edge, where WAIT is released: at R1 + tP + tA, which is a whole number of t (5t, 6t, 9t or 14t).
+- **After the release,** WAIT stays low and DME stays high until ME falls. DME falls with ME.
+- **CPU sampling.** The CPU samples WAIT on ΦOS falling edges: p.84 gives the WAIT setup time tWS against the falling edge. A wait of tP + tA therefore holds the CPU for tP + tA cycles.
+- **Access to the controller itself** (chip select, which includes ME0) gives a wait of one machine cycle, taken as one t: the CPU sees one WAIT sample. This applies even when W0 or W1 is active, and then W0/W1 have no effect: there is no precharge and DME0/DME1 follow ME0/ME1.
+- **Reset.** WAIT, DME0 and DME1 are not affected by RESET (p.77 note).
+
 tP' and tA' for actual ROM are as follows:
 
 ```text
@@ -792,6 +806,9 @@ These are points the PDF does not settle, or where the other documents disagree 
 11. **FX and FY waveform.** The PDF gives the rates of FX and FY, not their duty cycle or their phase relative to CL0. The RTL uses 50 % square waves from the internal divider. The tests check only the rising-edge to rising-edge period, and that SD0 is one unbroken carrier when FX = FY. **Decided (owner, 2026-11-18): keep this behaviour.**
 12. **Shared divider.** FX, FY and the transmit clock come from one divider in the RTL, so the RS=0100 operation ("resets the divider") also restarts FX and FY. The PDF does not say whether the modulation clocks use the same divider. **Decided (owner, 2026-11-18): keep this behaviour.**
 13. **Modulated idle line.** With F6 = 1 and no transmission, SX0 = 1, so the equation gives SD0 = FX. The RTL follows the equation. The PDF waveform on p.69 does not show the idle line clearly, and no test checks it. **Decided (owner, 2026-11-18): keep this behaviour.**
+14. **Machine cycle of the controller's own wait.** p.76 says one CPU machine cycle; the RTL uses one t (one ΦOS period, one WAIT sample at a falling edge). The PDF does not define a machine cycle in units of t. **Decided (owner, 2026-11-18): one t.** Revisit only if an original Sharp LH5801 or PC-1500 timing diagram of an LH5810 access shows otherwise. (`Chapter_2_LH5801_Complete.md` describes a machine cycle of two 768 ns phases, which would give 2t, but that summary is not confirmed against the Sharp PDF.)
+15. **DME0 during an access to the controller with W0 active.** The PDF does not say how DME0 behaves when the controller's own wait overrides a W0 wait. **Decided (owner, 2026-11-18): the controller's own wait replaces the W0/W1 wait completely, so there is no precharge hold and DME0/DME1 follow ME0/ME1, exactly as with W0 = W1 = 0.** This matches the p.75 note (no wait condition: DME has the same waveform as ME) and p.76 (the wait is issued without the W0/W1 condition). TC-LH5810-713 checks that DME0 has the same waveform as in TC-LH5810-712.
+16. **WAIT polarity.** The earlier RTL drove WAIT active low. The diagrams on pp. 75 and 84 show WAIT going high for a wait, so the RTL now drives it active high. The PC-1500 top level (`pc1500/PC1500.vhd`) connects it to the LH5801 stub, which does not use it yet.
 
 ## Requirement traceability
 

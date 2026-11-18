@@ -46,7 +46,7 @@ Each item blocks the listed test cases. D7, D8, D9 and D11 are decided by the pr
 | D7 | **Decided:** INT is low after reset (REQ-1009, TC-1108). The RTL drives INT high when no interrupt is pending, so it must change. | 1108, 500–506 | Fix the RTL in phase 3. See the open question in section 9. |
 | D8 | **Decided:** OPC latches on every PΦ falling edge. REQ-1312's "when the corresponding latch operation is selected" is not implemented. | 107, 401, 1404 | Fix the RTL in phase 1. Test 1404 then checks that OPC does not change on a PΦ edge with no latch operation selected, which is no longer a valid test. Mark 1404 as not applicable, or redefine it in phase 1. |
 | D9 | **Decided:** ME0 is part of the chip select, together with CS and the other select signals. ME1 is not used for chip select. | all CPU access | No change needed. The RTL already decodes `CS0 and CS1 and (not nCS2) and ME0` (line 144). |
-| D10 | Wait timing unit "t" (CPU clock period) against ΦOS in the testbench. | 701–713 | Fix one ratio in the testbench and state it in the test. |
+| D10 | Wait timing unit "t" (CPU clock period) against ΦOS in the testbench. | 701–713 | **Settled by the PDF (2026-11-18):** the diagram on p.76 marks t as one ΦOS period. |
 | D11 | **Decided:** the verification plan's OSVVM package names are replaced by the packages in the vendored OSVVM (`CoveragePkg`, `ScoreboardPkg_slv`, `AlertLogPkg`, `RandomPkg`, `TbUtilPkg`, plus the regression script). Update the verification plan to match. | section 15 | Update `doc/LH5810_Verification Plan.md` in phase 10. |
 | D12 | Coverage threshold. The verification plan says both "≥98%" and "100%". | 1500–1508 | 100% of the bins defined for section 15. |
 
@@ -67,8 +67,8 @@ These come from reading `src/LH5810.vhd`. None is proven yet. Each becomes real 
 | Clock source | G3 = 1 only releases CL0. No external clock path. | REQ-0504 | 5 |
 | Serial receive | Sampled SD1 on the CL1 **falling** edge, seen through ΦOS. U loaded one CL1 edge after the eighth bit. Both fixed in phase 7. | REQ-0704, 0707 | 7 |
 | Modulation | F6, FX and FY were stored but unused. Fixed in phase 8. | REQ-0901–0906 | 8 |
-| Wait control | One counter for tP and tA. WAIT is registered, not `W0·ME0 + W1·ME1`. No self-access wait. | REQ-0601–0614 | 9 |
-| DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. | REQ-0611–0613 | 9 |
+| Wait control | One counter for tP and tA. WAIT was registered and active low, not `W0·ME0 + W1·ME1`. No self-access wait. Fixed in phase 9. | REQ-0601–0614 | 9 |
+| DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. Fixed in phase 9. | REQ-0611–0613 | 9 |
 
 ## 6. Testbench infrastructure (phase 0)
 
@@ -338,9 +338,30 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 |---|---|
 | 7. WAIT Controller & Slow Memory Interface | 700–713 (14) |
 
-- **Testbench:** drivers for W0, W1, ME0, ME1 independent of register access; monitor that measures WAIT, tP and tA in the unit from D10.
-- **RTL (expected):** the largest change in the plan. Rework WAIT, the tP/tA counters, DME0/DME1 shaping and the self-access wait from the PDF timing diagrams.
-- This phase is last among the functional phases because it has the most open timing questions and nothing else depends on it.
+**Status: done (2026-11-18). All 14 test cases pass.** Full regression: 120 suite test cases and the five legacy runs pass.
+
+- **Timing source.** The timing was read from the diagrams on pp. 75, 76 and 84, and is written out in the specification (§3-4-2, "Timing derived from the diagrams").
+  - t is one ΦOS period, so D10 is settled by the PDF.
+  - WAIT is active high and rises with W0·ME0 + W1·ME1.
+  - tP runs from the first ΦOS rising edge (R1) to a falling edge; DME rises there.
+  - WAIT is released at R1 + tP + tA, on a rising edge.
+  - The CPU samples WAIT on falling edges, so it sees tP + tA wait cycles, or one for an access to the controller itself.
+- **Testbench:** `TC_LH5810_S07.vhd`, run `S07`.
+  - `TestCtrl_LH5810` has new ports: `PhiObs`, `WaitObs`, `DME0Obs` and `DME1Obs` to observe, and `MemDrv` to drive W1 W0 ME1 ME0. `tbLH5810` ORs `MemDrv` with the CPU bus VC's ME and W outputs.
+  - A monitor counts the ΦOS falling edges with WAIT high.
+  - tP and tA are measured to the half cycle.
+  - TC-700 has a 16-bin `CoveragePkg` model of the W/ME inputs.
+  - For TC-712 and 713, the CPU bus VC holds each access while WAIT is high (new model option `OPT_HONOUR_WAIT`, off by default). Without it, the end of the access cut the wait short, and a self-access with the wrong length went unnoticed.
+- **RTL changes** (`src/LH5810.vhd`):
+  - A new wait controller: rising-edge count, tP end on the falling edge, a self-access target of one cycle, and no reset.
+  - WAIT is now active high.
+  - DME0/DME1 follow ME directly, except for the precharge hold during tP.
+  - The old registered DME copy and the `in_wait` counter are removed.
+- **Open points** 14 to 16 were added to the specification:
+  - the length of the controller's own wait: one t, decided by the owner;
+  - DME0 during a self-access with W0 active: it follows ME0, decided by the owner and checked by TC-713;
+  - the WAIT polarity change.
+- **Mutation-checked:** ten faults, each failing at least one case. See `BUILD.md`, fault injection (phase 9).
 - **Exit:** 14 test cases pass.
 
 ### Phase 10 — Coverage and sign-off
@@ -384,9 +405,10 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 - **D8 (PΦ latch):** OPC latches on every PΦ falling edge.
 - **D9 (chip select):** ME0 stays in the chip select with CS and the other select signals. ME1 is not used for chip select. The RTL already matches this.
 - **D11 (packages):** use the packages in the vendored OSVVM, and update the verification plan to match.
+- **Wait choices (2026-11-18):** specification open point 14: the controller's own wait is one t. Open point 15: during an access to the controller, W0/W1 have no effect and DME0/DME1 follow ME0/ME1.
 - **Modulation choices (2026-11-18):** specification open points 10 to 13 are approved as implemented. Undefined F codes 101–111 give 0. FX and FY are 50 % square waves. FX, FY and the transmit clock share one divider, so RS=0100 also restarts FX and FY. In modulated mode the idle line carries FX.
 - **REQ-1001 (2026-11-18):** obsolete. The three-cycle minimum on RESET is an input condition, not a behaviour to implement.
-- **D1–D6, D10, D12:** not yet confirmed by the owner. The recommendations in section 4 apply.
+- **D1–D6, D12:** not yet confirmed by the owner. D10 is settled by the PDF (t is one ΦOS period, p.76). The recommendations in section 4 apply.
 
 ## 9. Open questions
 

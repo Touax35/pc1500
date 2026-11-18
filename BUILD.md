@@ -1,6 +1,6 @@
 # T5810 Build and Simulation
 
-Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 106 suite test cases in 13 sections, and the five legacy runs. The other 24 suite test cases are not implemented or are informational; see `PLAN.md`.
+Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 120 suite test cases in 14 sections, and the five legacy runs. The other 10 suite test cases are not implemented (section 15, coverage) or are informational (TC-1112); see `PLAN.md`.
 
 ## Tools
 
@@ -18,6 +18,7 @@ Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full re
 | `tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
 | `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` (the ports every section uses). Its legacy architecture is `UartTest1`. |
 | `tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506, 600–610. |
+| `tb/TestCtrl/TC_LH5810_S07.vhd` | Section 7 (WAIT controller and slow memory interface), test cases 700–713. |
 | `tb/TestCtrl/TC_LH5810_S08.vhd` | Section 8 (serial reception), test cases 800–807. |
 | `tb/TestCtrl/TC_LH5810_S09.vhd` | Section 9 (serial transmission), test cases 900–911. |
 | `tb/TestCtrl/TC_LH5810_S10.vhd` | Section 10 (serial modulation), test cases 1000–1005. |
@@ -39,7 +40,7 @@ tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
 
 The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by git). It then elaborates and runs one configuration per run.
 
-- **Section runs** (`S01` … `S06`, `S08` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
+- **Section runs** (`S01` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
 - **Legacy runs** (`UartTest1`, `TC_001` … `TC_004`) report one verdict per run.
 - The summary lists the suite test cases from `doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
 
@@ -59,7 +60,7 @@ All options: `--std=08 -frelaxed`. OSVVM prints many `-Whide` warnings; they are
 
 ## Results
 
-Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 111 passed, 0 failed.
+Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 125 passed, 0 failed.
 
 | Run | Test cases | Result |
 |---|---|---|
@@ -69,6 +70,7 @@ Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 111 pa
 | `S04` | 400–402 (3) | all pass |
 | `S05` | 500–506, and 302, 303 (9) | all pass |
 | `S06` | 600–610 (11) | all pass |
+| `S07` | 700–713 (14) | all pass |
 | `S08` | 800–807 (8) | all pass |
 | `S09` | 900–911 (12) | all pass |
 | `S10` | 1000–1005 (6) | all pass |
@@ -78,9 +80,9 @@ Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 111 pa
 | `S14` | 1400–1405 (6) | all pass |
 | `UartTest1`, `TC_001` … `TC_004` | legacy | pass |
 
-Not run, as the runner lists them (24 cases):
+Not run, as the runner lists them (10 cases):
 
-- **Not implemented:** 700–713 (wait controller, phase 9), 1500–1508 (coverage models, section 15).
+- **Not implemented:** 1500–1508 (coverage models, section 15).
 - **Informational:** TC-LH5810-1112 (reset duration) logs only and has no verdict.
 
 ### Fault injection (phase 1)
@@ -149,6 +151,26 @@ Each fault was injected into a copy of `src/LH5810.vhd`, then S10 was run.
 | FY in antiphase to FX (same rate) | 1004, 1005 |
 
 The antiphase fault is caught only by the FX = FY checks, which require SD0 to stay one clean carrier across the cell boundaries.
+
+### Fault injection (phase 9)
+
+Each fault was injected into a copy of `src/LH5810.vhd`, then S07 was run.
+
+| Injected fault | Failing test cases |
+|---|---|
+| WAIT active low | 700–713 |
+| tP for G7=0 and G7=1 swapped | 701–708, 710, 711 |
+| tP + tA for G7:G5=001 is 10t instead of 9t | 702, 710, 711 |
+| No one-cycle rule for an access to the controller | 712, 713 |
+| One-cycle rule only when W0 = W1 = 0 | 713 |
+| No DME0 precharge | 701–708, 710 |
+| DME1 precharge gated by W0 | 711 |
+| WAIT never released while the condition holds | 701–708, 710, 711 |
+| W1·ME1 term missing | 700, 711 |
+| Count one cycle late | 701–708, 710, 711 |
+| DME0 precharge applied during an access to the controller with W0 = 1 (the behaviour before open point 15 was decided) | 713 |
+
+The two self-access faults were missed until the CPU bus VC held its access while WAIT is high (`OPT_HONOUR_WAIT`). Before that, the end of the access cut the wait short.
 | Start-bit clock shifted in as data | 800–807 |
 | Read of U does not clear RD | 804, 806 |
 | RD removed from the INT equation | 502 |
@@ -182,6 +204,8 @@ The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) faile
 - **Random seed.** S09 calls `RV.InitSeed("S09")` at the start of its process, as the other sections do. A run that exits with status 255 and no message was traced to an unresolved external name, not to the random seed.
 - **Edge detection.** S09 detects a CL0 falling edge as `wait until CL0Obs = '1'` followed by `wait until CL0Obs = '0'`. This is equivalent to `'event`, and it is the form used since the ports replaced the external names. The `'event` form was not separately tested.
 - **Pull-ups.** `PA_PULL` and `PB_PULL` default to weak `'H'`, so a port in output mode is not disturbed. Pin reads are converted with `to_x01` before comparison.
+- **Wait controller ports (S07).** `TestCtrl_LH5810` has `PhiObs`, `WaitObs`, `DME0Obs`, `DME1Obs` (in) and `MemDrv` (out, W1 W0 ME1 ME0, default 0). `tbLH5810` drives the DUT's ME0, ME1, W0 and W1 as the OR of the CPU bus VC outputs and `MemDrv`. Sections other than S07 leave `MemDrv` at 0.
+- **CPU bus VC and WAIT.** By default `vcCPUbus` ignores WAIT, so every register access has a fixed length. `SetModelOptions(CPURec, OPT_HONOUR_WAIT, true)` makes it sample WAIT on each ΦOS falling edge and add a cycle per high sample, as the LH5801 does. S07 turns it on only for TC-712 and 713.
 - **Settling after writes.** A pin is updated one clock after the write call returns, so each probe after a write waits one clock.
 
 ## Deviations from the verification plan architecture
@@ -195,6 +219,6 @@ The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) faile
 | `Scoreboard` for register and serial checks | Each check is an `AffirmIf` on a per-ID alert (`NewID("TC-LH5810-nnn")`). The S09 frame decoder compares the sampled frame against the expected byte, stop bits and timing in the test process. | The suite asks for a verdict per test case ID. A scoreboard would give one verdict for the whole run. |
 | `CovFsmCovModel`, `CovExprCovModel` coverage (section 15) | Not implemented. TC-LH5810-1500 to 1508 are not run. | Phase 10 work. |
 | Sequence library and `new_test_runner` | Each section's test process runs its procedures in order. No sequence library, no test runner. | Same as above. The runner is `tools/run_tests.sh`, outside the simulation. |
-| Test-only signals observed via TLM | Pins through the pin VC, except SD0 and CL0 for S09 (ports). | See Pin access above. |
+| Test-only signals observed via TLM | Pins through the pin VC, except SD0 and CL0 for S09 and S10, and ΦOS, WAIT, DME0, DME1 and the W/ME drive (`MemDrv`) for S07, which are ports. | The checks need sub-cycle timing that polled VC transactions cannot give. |
 | Serial frame check by a monitor or independent decoder (TX-EDGE-001) | The S09 decoder runs in the test process and reads SD0 and CL0. There is no separate decoder component. | Keeps the frame check next to the test that needs it. |
 | Cycle-accurate modulation reference model (TC-1005) | S10 checks the equation without modelling the divider phase: each bit cell must carry the FX period for a 1 and the FY period for a 0, and with FX = FY SD0 must be one unbroken carrier across the frame. | The phase of FX and FY against CL0 is internal to the divider and not defined by the PDF. |
