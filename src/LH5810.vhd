@@ -113,6 +113,12 @@ architecture RTL of LH5810 is
 
     -- Internal clock divider
     signal clk_div_cnt  : unsigned(11 downto 0) := (others => '0');
+    -- External clock (G3 = 1): CL0 rising edges, counted by a second divider
+    -- (lh5810.pdf p.70: "Clock derived from CL0", rate set by G2:G0)
+    signal cl0_r        : std_logic := '0';   -- CL0 on the previous ΦOS edge
+    signal cl0_rise     : std_logic;
+    signal ext_cnt      : unsigned(11 downto 0) := (others => '0');
+    signal ext_tick     : std_logic;          -- transmit clock edge, G3 = 1
     signal serial_clk   : std_logic := '0';   -- derived transmit clock
     signal serial_clk_r : std_logic := '0';
 
@@ -187,6 +193,19 @@ begin
     -- PC port – always output, driven from OPC_REG
     -- ============================================================
     PC <= OPC_REG;
+
+    -- ============================================================
+    -- IRQ and PB7 samples for the interrupt edge detectors. They follow the
+    -- pins on every ΦOS edge, also while RESET is held, so that a level
+    -- held across the reset is not taken as a rising edge after it.
+    -- ============================================================
+    edge_sample_proc: process(PHI_OS)
+    begin
+        if rising_edge(PHI_OS) then
+            irq_r <= IRQ;
+            pb7_r <= PB(7);
+        end if;
+    end process edge_sample_proc;
 
     -- ============================================================
     -- Wait controller (lh5810.pdf p.70, p.75, p.76, p.84)
@@ -310,9 +329,8 @@ begin
             SX0         <= '1';          -- SD0 high during reset
             serial_clk  <= '0';
             serial_clk_r <= '0';
-            irq_r       <= '0';
-            pb7_r       <= '0';
             cl1_r       <= '0';
+            cl0_r       <= '0';
             sd1_r       <= '1';
             p_phi_r     <= '0';
             d_out       <= (others => '0');
@@ -324,18 +342,23 @@ begin
             d_drive <= '0';
 
             -- Edge detection for interrupts
-            irq_r <= IRQ;
-            pb7_r <= PB(7);
             cl1_r <= CL1;
+            cl0_r <= to_x01(CL0);
+
+            -- External-clock divider: counts CL0 rising edges when G3 = 1
+            if cl0_rise = '1' then
+                ext_cnt <= ext_cnt + 1;
+            end if;
             sd1_r <= SD1;
             p_phi_r <= P_PHI;
 
             -- Interrupt flag set on rising edges
-            if (IRQ = '1') and (irq_r = '0') and (MSK_REG(0) = '1') then
+            -- The flags are set on the edge whatever the mask; the mask gates
+            -- only INT (lh5810.pdf p.71; REQ-LH5810-0402, 0403, 0408).
+            if (IRQ = '1') and (irq_r = '0') then
                 IF_REG(0) <= '1';    -- IF0: IRQ rising edge
             end if;
-            if (PB(7) = '1') and (pb7_r = '0') and (MSK_REG(1) = '1')
-               and (DDB_REG(7) = '0') then
+            if (PB(7) = '1') and (pb7_r = '0') and (DDB_REG(7) = '0') then
                 IF_REG(1) <= '1';    -- IF1: PB7 rising edge, input mode only
             end if;
 
@@ -402,8 +425,9 @@ begin
                             OPB_REG <= D;
                         when "0111" =>   -- F register (modulation clock)
                             F_REG   <= D(6 downto 0);
-                        when "0100" =>   -- RS=0100: start serial transmit
+                        when "0100" =>   -- RS=0100: reset the divider
                             clk_div_cnt <= (others => '0');
+                            ext_cnt     <= (others => '0');
                         when "0110" =>   -- RS=0110: write to L register
                             tx_shift  <= D;
                             IF_REG(3) <= '0';   -- reset TD
@@ -440,6 +464,14 @@ begin
                             end loop;
                         when "1111" =>   -- OPB: read returns PB pin values
                             d_out <= PB;
+                            -- Input bits (DDB=0) are loaded into OPB, as for OPA
+                            -- (lh5810.pdf p.72: OPB "has the same function as the
+                            -- OPA register"; REQ-LH5810-0203).
+                            for i in 0 to 7 loop
+                                if DDB_REG(i) = '0' then
+                                    OPB_REG(i) <= to_x01(PB(i));
+                                end if;
+                            end loop;
                         when "0111" =>   -- F register
                             d_out <= '0' & F_REG;
                         when "0101" =>   -- U register (serial receive) + reset RD
@@ -453,7 +485,10 @@ begin
 
             -- Serial transmit state machine
             -- Triggered on rising edge of internal/external serial clock
-            if ((serial_clk = '1') and (serial_clk_r = '0')) or (G_REG(2 downto 0) = "000") then
+            -- G3 = 0: from the ΦOS divider. G3 = 1: from the CL0 divider.
+            if (G_REG(3) = '0' and (((serial_clk = '1') and (serial_clk_r = '0'))
+                                    or (G_REG(2 downto 0) = "000")))
+               or ext_tick = '1' then
                 case tx_state is
                     when TX_IDLE =>
                         SX0 <= '1';
@@ -540,6 +575,33 @@ begin
            else 'Z'        when G_REG(3) = '1' or G_REG(4) = '0'
            else PHI_OS     when G_REG(2 downto 0) = "000"
            else serial_clk;
+
+    -- ============================================================
+    -- External transmit clock (G3 = 1), lh5810.pdf p.70. A transmit clock
+    -- edge is every d-th CL0 rising edge, d = 1, 2, 128 ... 4096 from
+    -- G2:G0. CL0 is sampled on ΦOS, so it must be slower than ΦOS / 2.
+    -- ============================================================
+    cl0_rise <= '1' when G_REG(3) = '1' and to_x01(CL0) = '1' and cl0_r = '0' else '0';
+
+    ext_tick_proc: process(cl0_rise, ext_cnt, G_REG)
+        variable mask : unsigned(11 downto 0);
+    begin
+        case G_REG(2 downto 0) is
+            when "000"  => mask := to_unsigned(0, 12);      -- ÷1
+            when "001"  => mask := to_unsigned(1, 12);      -- ÷2
+            when "010"  => mask := to_unsigned(127, 12);    -- ÷128
+            when "011"  => mask := to_unsigned(255, 12);    -- ÷256
+            when "100"  => mask := to_unsigned(511, 12);    -- ÷512
+            when "101"  => mask := to_unsigned(1023, 12);   -- ÷1024
+            when "110"  => mask := to_unsigned(2047, 12);   -- ÷2048
+            when others => mask := to_unsigned(4095, 12);   -- ÷4096
+        end case;
+        if cl0_rise = '1' and (ext_cnt and mask) = mask then
+            ext_tick <= '1';
+        else
+            ext_tick <= '0';
+        end if;
+    end process ext_tick_proc;
 
     -- ============================================================
     -- Modulation clocks FX (F2:F0) and FY (F5:F3), lh5810.pdf p.72.
