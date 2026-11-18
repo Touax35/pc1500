@@ -24,7 +24,7 @@ entity TestCtrl_LH5810 is
     PortsRec     : inout StreamRecType;
     -- Pin model (vcLH5810Pins): observes the DUT pins, drives IRQ and the pull-ups
     PinsRec      : inout StreamRecType;
-    -- DUT serial pins, read by the serial-transmission section (S09)
+    -- DUT serial pins, read by the serial transmission and modulation sections (S09, S10)
     SD0Obs       : in    std_logic;
     CL0Obs       : in    std_logic
   );
