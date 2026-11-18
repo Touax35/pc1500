@@ -1,9 +1,8 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S01 : suite section 1, CPU interface and register access.
 --
--- Test cases TC-LH5810-100 to TC-LH5810-117. TC-LH5810-106 (F register write)
--- is not implemented here: F has no observable effect until the modulation
--- functions are tested (phase 8).
+-- Test cases TC-LH5810-100 to TC-LH5810-117. TC-LH5810-106 checks F by
+-- readback (lh5810.pdf p.72: F is read/write at RS=0111).
 --
 -- Each test case reports under its own alert ID, created with NewID.
 -------------------------------------------------------------------------------
@@ -278,6 +277,60 @@ begin
     Read(CPURec, RS_IF_REG, r);
     AffirmIf(id, r(3) = '0', "TC-LH5810-105 loading L clears TD");
   end procedure test_105;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-106 : a CPU write to F stores D0-D7 in F (REQ-LH5810-0007,
+  -- 1201, 1303). F is observed by reading it back: lh5810.pdf p.72 says F
+  -- "can read/write data when the register is selected (0111)". Bit 7 is
+  -- "X" in the PDF, so only F6 (SD0 mode), F5:F3 (FY) and F2:F0 (FX) are
+  -- checked. All 256 bus values are written, so every FX/FY/F6 combination
+  -- is stored with D7 both 0 and 1.
+  -- Write-enable: writes to the other registers leave F unchanged, and a
+  -- write to F leaves G, OPC and MSK unchanged.
+  -------------------------------------------------------------------------
+  procedure test_106(id : AlertLogIDType) is
+    variable w, r : std_logic_vector(7 downto 0);
+  begin
+    for n in 0 to 255 loop
+      w := std_logic_vector(to_unsigned(n, 8));
+      Write(CPURec, RS_F_REG, w);
+      Read(CPURec, RS_F_REG, r);
+      AffirmIfEqual(id, r(6 downto 0), w(6 downto 0),
+                    "TC-LH5810-106 F6:F0 store D6:D0, D=" & to_hxstring(w));
+    end loop;
+
+    -- Other register writes do not reach F
+    Write(CPURec, RS_F_REG, x"2A");
+    Write(CPURec, RS_G_REG, x"D5");
+    Write(CPURec, RS_OPC_REG, x"55");
+    Write(CPURec, RS_MSK_REG, x"0F");
+    Write(CPURec, RS_DDA_REG, x"FF");
+    Write(CPURec, RS_DDB_REG, x"FF");
+    Write(CPURec, RS_OPA_REG, x"55");
+    Write(CPURec, RS_OPB_REG, x"55");
+    Read(CPURec, RS_F_REG, r);
+    AffirmIfEqual(id, r(6 downto 0), "0101010",
+                  "TC-LH5810-106 F unchanged by writes to other registers");
+
+    -- A write to F does not reach the other registers
+    Write(CPURec, RS_F_REG, x"55");
+    Read(CPURec, RS_G_REG, r);
+    AffirmIfEqual(id, r, x"D5", "TC-LH5810-106 G unchanged by the F write");
+    Read(CPURec, RS_OPC_REG, r);
+    AffirmIfEqual(id, r, x"55", "TC-LH5810-106 OPC unchanged by the F write");
+    Read(CPURec, RS_MSK_REG, r);
+    AffirmIfEqual(id, r(3 downto 0), x"F", "TC-LH5810-106 MSK unchanged by the F write");
+
+    -- Restore: F6 = 0 (normal serial output), ports and masks off
+    Write(CPURec, RS_F_REG, x"00");
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_G_REG, x"00");
+    Write(CPURec, RS_OPC_REG, x"00");
+    Write(CPURec, RS_DDA_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00");
+    Write(CPURec, RS_OPA_REG, x"00");
+    Write(CPURec, RS_OPB_REG, x"00");
+  end procedure test_106;
 
   -------------------------------------------------------------------------
   -- TC-LH5810-107 : OPC is readable and writable, PC shows OPC, and a
@@ -635,6 +688,7 @@ begin
     id := NewID("TC-LH5810-103"); test_103(id);
     id := NewID("TC-LH5810-104"); test_104(id);
     id := NewID("TC-LH5810-105"); test_105(id);
+    id := NewID("TC-LH5810-106"); test_106(id);
     id := NewID("TC-LH5810-107"); test_107(id);
     id := NewID("TC-LH5810-108"); test_108(id);
     id := NewID("TC-LH5810-109"); test_109(id);

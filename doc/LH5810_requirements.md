@@ -131,7 +131,7 @@ REQ-LH5810-0906	In modulated mode, SD0 SHALL be generated from the serial trans
 	
 11. Reset and Initial States	
 ID	Functional Requirement
-REQ-LH5810-1001	When RESET is held at 1 for at least three ΦOS clock cycles, the controller SHALL perform an internal reset, clear the internal registers, and configure PA and PB as inputs with the exception of the clock divider.
+REQ-LH5810-1001	**OBSOLETE (2026-11-18, owner decision).** Former text: "When RESET is held at 1 for at least three ΦOS clock cycles, the controller SHALL perform an internal reset, clear the internal registers, and configure PA and PB as inputs with the exception of the clock divider." The three-cycle minimum is a condition on the RESET input (lh5810.pdf p.77), not a behaviour to implement; the implementation resets asynchronously. The reset effects remain required by REQ-LH5810-1002 to 1004 and 1012. A shorter pulse stays undefined (REQ-LH5810-1013).
 REQ-LH5810-1002	Following an internal reset, all applicable internal registers SHALL be cleared to 0 with the exception of the clock divider.
 REQ-LH5810-1003	Following an internal reset, PA0–PA7 SHALL be configured as inputs.
 REQ-LH5810-1004	Following an internal reset, PB0–PB7 SHALL be configured as inputs.

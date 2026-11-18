@@ -63,6 +63,8 @@ begin
   -------------------------------------------------------------------------
   -- TC-LH5810-1100 : RESET held for exactly 3, 4 and 8 cycles resets the
   -- chip. DDA, DDB and OPC, preloaded non-zero, read back 00.
+  -- References REQ-LH5810-1002 to 1004; REQ-LH5810-1001 (three-cycle
+  -- condition) is obsolete since 2026-11-18.
   -------------------------------------------------------------------------
   procedure test_1100(id : AlertLogIDType) is
     variable cycles : integer;

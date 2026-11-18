@@ -5,10 +5,9 @@
 -- (PB7 interrupts, moved from section 3 per the plan).
 --
 -- Implemented: 500 (IRQ), 501 (PB7), 502 (RD, added in phase 7),
+--              503 (TD, from a transmitted frame),
 --              504 (mask: IRQ+PB7 parts), 505 (IF clear),
 --              506 (multiple: IRQ+PB7 parts), 302, 303.
--- Not implemented: 503 (TD). TD is hardware-set only (REQ-0409), so 503
---   needs a frame from the serial transmitter (phase 6).
 --
 -- INT is active-low: '0' = asserted (interrupt requested), '1' = inactive.
 -- After reset release with nothing pending, INT idles '1' (REQ-LH5810-1009,
@@ -233,6 +232,101 @@ begin
     Write(CPURec, RS_MSK_REG, x"00");
     WaitForClock(CPURec, 1);
   end procedure test_502;
+
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-503: TD interrupt source (REQ-LH5810-0407)
+  -- MSK3=1; a frame is transmitted at Φ/128. INT stays inactive while the
+  -- frame is sent and asserts (low) when it completes, with TD=1.
+  -- Completion is the end of the second stop bit (lh5810.pdf p.68: start,
+  -- 8 data, two stop bits), 11 * 128 PHI_OS cycles after the start bit
+  -- appears on SD0. Cycles are measured from simulation time.
+  -- The mask gates INT, not TD. Writing L clears TD and releases INT
+  -- (lh5810.pdf p.71 and p.74).
+  -------------------------------------------------------------------------
+  procedure test_503(id : AlertLogIDType) is
+    constant DIV     : integer := 128;
+    constant MAXCYC  : integer := 13 * DIV;   -- alignment + 11 cells + margin
+    constant FRAME   : integer := 11 * DIV;   -- start + 8 data + 2 stop cells
+    constant PHI_NS  : integer := 10;         -- PHI_OS period (tbLH5810)
+    variable t0      : time;
+    variable got     : std_logic_vector(7 downto 0);
+    variable r       : std_logic_vector(7 downto 0);
+    variable cycles  : integer;
+    variable done    : boolean;
+  begin
+    -- Internal clock at Φ/128 (G2:G0=010), CL0 output on (G4=1); TD enabled.
+    Write(CPURec, RS_G_REG, x"12");
+    Write(CPURec, RS_MSK_REG, x"08");
+    WaitForClock(CPURec, 1);
+    read_IF_bit(3, got(0));
+    AffirmIfEqual(id, got(0), '0', "TC-LH5810-503 TD clear before the frame");
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-503 INT inactive before the frame");
+
+    -- Start a frame. The start bit is the first SD0 1->0 change after the
+    -- L write; cycles are counted from it to INT asserting.
+    Write(CPURec, RS_L_REG, RV.RandSlv(0, 255, 8));
+    if SD0Obs /= '0' then
+      wait until SD0Obs = '0' for MAXCYC * PHI_NS * 1 ns;
+    end if;
+    AffirmIf(id, SD0Obs = '0', "TC-LH5810-503 start bit on SD0 after the L write");
+    t0     := now;
+    PinGet(PinsRec, PIN_INT, got);
+    AffirmIfEqual(id, to_x01(got), x"01",
+                  "TC-LH5810-503 INT inactive at the start bit");
+    cycles := 0;
+    done   := false;
+    while cycles < MAXCYC loop
+      WaitForClock(CPURec, 1);
+      cycles := (now - t0) / (PHI_NS * 1 ns);
+      PinGet(PinsRec, PIN_INT, got);
+      if to_x01(got) = x"00" then
+        done := true;
+        exit;
+      end if;
+    end loop;
+    AffirmIf(id, done, "TC-LH5810-503 INT asserted when the frame completes");
+    -- Completion is the end of the second stop bit: 11 cells after the start
+    -- bit begins. Polling adds at most one PHI_OS cycle.
+    AffirmIf(id, cycles >= FRAME and cycles <= FRAME + 1,
+             "TC-LH5810-503 INT asserted at the end of the frame: " &
+             integer'image(cycles) & " PHI_OS cycles after the start bit, expected " &
+             integer'image(FRAME));
+    read_IF_bit(3, got(0));
+    AffirmIfEqual(id, got(0), '1', "TC-LH5810-503 TD set with INT asserted");
+
+    -- The mask gates INT, not TD.
+    Write(CPURec, RS_MSK_REG, x"00");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-503 INT inactive with MSK3=0 and TD=1");
+    read_IF_bit(3, got(0));
+    AffirmIfEqual(id, got(0), '1', "TC-LH5810-503 TD stays set with MSK3=0");
+    Write(CPURec, RS_MSK_REG, x"08");
+    WaitForClock(CPURec, 1);
+    PinCheck(id, PinsRec, PIN_INT, x"00",
+             "TC-LH5810-503 INT asserted again with MSK3=1");
+
+    -- Loading L clears TD and releases INT.
+    Write(CPURec, RS_L_REG, x"FF");
+    WaitForClock(CPURec, 1);
+    read_IF_bit(3, got(0));
+    AffirmIfEqual(id, got(0), '0', "TC-LH5810-503 TD cleared by the L write");
+    PinCheck(id, PinsRec, PIN_INT, x"01",
+             "TC-LH5810-503 INT released after the L write");
+
+    -- Let the second frame finish with the mask off, then stop the clock.
+    Write(CPURec, RS_MSK_REG, x"00");
+    for i in 1 to MAXCYC / 16 loop
+      Read(CPURec, RS_IF_REG, r);
+      exit when r(3) = '1';
+      WaitForClock(CPURec, 16);
+    end loop;
+    AffirmIf(id, r(3) = '1', "TC-LH5810-503 second frame completes");
+    Write(CPURec, RS_G_REG, x"00");
+    WaitForClock(CPURec, 1);
+  end procedure test_503;
 
   -------------------------------------------------------------------------
   -- TC-LH5810-504: Mask=0 suppresses each interrupt source (REQ-LH5810-0408)
@@ -509,14 +603,12 @@ begin
     id := NewID("TC-LH5810-500"); test_500(id);
     id := NewID("TC-LH5810-501"); test_501(id);
     id := NewID("TC-LH5810-502"); test_502(id);
+    id := NewID("TC-LH5810-503"); test_503(id);
     id := NewID("TC-LH5810-504"); test_504(id);
     id := NewID("TC-LH5810-505"); test_505(id);
     id := NewID("TC-LH5810-506"); test_506(id);
     id := NewID("TC-LH5810-302"); test_302(id);
     id := NewID("TC-LH5810-303"); test_303(id);
-
-    -- TC-LH5810-503 (TD source) is not implemented here yet. It needs the
-    -- serial transmission path of phase 6.
 
     WaitForBarrier(TestDone);
     wait;

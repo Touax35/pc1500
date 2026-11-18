@@ -679,7 +679,7 @@
 ## 11. Reset and Initial States
 
 ### TC-LH5810-1100: Internal Reset After ≥3 ΦOS Cycles
-- **Reference:** REQ-LH5810-1001
+- **Reference:** REQ-LH5810-1002, REQ-LH5810-1003, REQ-LH5810-1004 (formerly REQ-LH5810-1001, obsolete since 2026-11-18)
 - **Objective:** Verify internal reset activation.
 - **Stimulus/Procedure:** Hold RESET=1 for exactly 3, 4 and more ΦOS cycles.
 - **Expected Result:** Internal reset occurs and applicable registers/ports reach specified reset state.

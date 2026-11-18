@@ -1,15 +1,14 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S13 : suite section 13, functional register map.
 --
--- Test cases TC-LH5810-1301 to TC-LH5810-1307. TC-LH5810-1300 (F writable) is
--- not implemented here: F has no observable effect until phase 8.
+-- Test cases TC-LH5810-1300 to TC-LH5810-1307. TC-LH5810-1300 observes F by
+-- readback (lh5810.pdf p.72: F is read/write at RS=0111).
 -------------------------------------------------------------------------------
 architecture TC_LH5810_S13 of TestCtrl_LH5810 is
 
   signal TestDone : BarrierType;
   shared variable RV : RandomPType;
 
-  -- TC-LH5810-1301 : OPC readable and writable; PC pins follow OPC.
 begin
 
   ControlProc : process
@@ -25,6 +24,34 @@ begin
   LH5810Proc : process
     variable id : AlertLogIDType;
 
+  -- TC-LH5810-1300 : F is writable by the CPU (REQ-LH5810-1201). Walking one
+  -- and walking zero over F6:F0 isolate each bit, then every F6:F0 code is
+  -- written with a random D7. Bit 7 is "X" in lh5810.pdf p.72, so it is not
+  -- checked.
+  procedure test_1300(id : AlertLogIDType) is
+    variable w, r : std_logic_vector(7 downto 0);
+  begin
+    for i in 0 to 6 loop
+      w := std_logic_vector(to_unsigned(2**i, 8));
+      Write(CPURec, RS_F_REG, w);
+      Read(CPURec, RS_F_REG, r);
+      AffirmIfEqual(id, r(6 downto 0), w(6 downto 0), "TC-LH5810-1300 F walking one");
+      w := not w;
+      Write(CPURec, RS_F_REG, w);
+      Read(CPURec, RS_F_REG, r);
+      AffirmIfEqual(id, r(6 downto 0), w(6 downto 0), "TC-LH5810-1300 F walking zero");
+    end loop;
+    for n in 0 to 127 loop
+      w := RV.RandSlv(0, 1, 1) & std_logic_vector(to_unsigned(n, 7));
+      Write(CPURec, RS_F_REG, w);
+      Read(CPURec, RS_F_REG, r);
+      AffirmIfEqual(id, r(6 downto 0), w(6 downto 0),
+                    "TC-LH5810-1300 F6:F0 code, D=" & to_hxstring(w));
+    end loop;
+    Write(CPURec, RS_F_REG, x"00");
+  end procedure test_1300;
+
+  -- TC-LH5810-1301 : OPC readable and writable; PC pins follow OPC.
   procedure test_1301(id : AlertLogIDType) is
     variable WriteData, ReadData : std_logic_vector(7 downto 0);
   begin
@@ -140,6 +167,7 @@ begin
     wait until nReset = '1';
     WaitForClock(CPURec, 2);
 
+    id := NewID("TC-LH5810-1300"); test_1300(id);
     id := NewID("TC-LH5810-1301"); test_1301(id);
     id := NewID("TC-LH5810-1302"); test_1302(id);
     id := NewID("TC-LH5810-1303"); test_1303(id);
