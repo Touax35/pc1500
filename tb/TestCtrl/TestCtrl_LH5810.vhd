@@ -16,6 +16,10 @@ use work.LH5810_TbPkg.all;
 
 
 entity TestCtrl_LH5810 is
+  generic (
+    -- Random seed variant: 0 = the fixed seeds of the default regression
+    SEED : integer := 0
+  );
   port (
     nReset       : in    std_logic;
     StreamTxRec  : inout StreamRecType;

@@ -2,7 +2,8 @@
 -- TC_LH5810_S10 : suite section 10, serial modulation / cassette interface
 -- (phase 8).
 --
--- Test cases TC-LH5810-1000 to TC-LH5810-1005.
+-- Test cases TC-LH5810-1000 to TC-LH5810-1005, and the coverage case
+-- TC-LH5810-1507 (FX x FY).
 --
 -- Source: lh5810.pdf p.69 (item 5D) and p.72 (F register).
 --   SD0 = SX0 · FX + /SX0 · FY   when F6 = 1 (modulated)
@@ -387,8 +388,40 @@ begin
       check_equal_carrier(id, 4, "TC-LH5810-1005 FX=FY", ok);
     end procedure test_1005;
 
+
+    -------------------------------------------------------------------------
+    -- TC-LH5810-1507 (COV-008) : FX x FY coverage, the 25 supported pairs,
+    -- in an order chosen by OSVVM intelligent coverage, with random data.
+    -- FX /= FY: the frame is checked cell by cell (FX carrier for 1, FY for
+    -- 0). FX = FY: SD0 must be one unbroken carrier across the frame. A bin
+    -- is covered only when its check passed.
+    -------------------------------------------------------------------------
+    procedure test_1507(id : AlertLogIDType) is
+      variable Cov7 : CoverageIDType;
+      variable pt   : integer_vector(0 to 1);
+      variable ok   : boolean;
+      variable n    : integer;
+    begin
+      Cov7 := NewID("TC-LH5810-1507 FX x FY");
+      AddCross(Cov7, GenBin(0, 4), GenBin(0, 4));
+      n := 0;
+      while not IsCovered(Cov7) and n < 60 loop
+        n  := n + 1;
+        pt := RandCovPoint(Cov7);
+        if pt(0) = pt(1) then
+          check_equal_carrier(id, pt(0), "TC-LH5810-1507", ok);
+        else
+          check_mod_frame(id, pt(0), pt(1), RV.RandSlv(1, 254, 8), "TC-LH5810-1507", ok);
+        end if;
+        if ok then
+          ICover(Cov7, pt);
+        end if;
+      end loop;
+      AffirmIf(id, IsCovered(Cov7), "TC-LH5810-1507 FX x FY coverage " & to_string(GetCov(Cov7), 1) & "%");
+    end procedure test_1507;
   begin
-    RV.InitSeed("S10");
+    RV.InitSeed(seed_name("S10", SEED));
+    Log("Random seed: " & seed_name("S10", SEED), ALWAYS);
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
     WaitForClock(CPURec, 2);
@@ -401,6 +434,7 @@ begin
     id := NewID("TC-LH5810-1003"); test_1003(id);
     id := NewID("TC-LH5810-1004"); test_1004(id);
     id := NewID("TC-LH5810-1005"); test_1005(id);
+    id := NewID("TC-LH5810-1507"); test_1507(id);
 
     Write(CPURec, RS_F_REG, x"00");
     Write(CPURec, RS_G_REG, x"00");

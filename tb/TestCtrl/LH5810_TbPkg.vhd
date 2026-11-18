@@ -38,6 +38,14 @@ package LH5810_TbPkg is
 
   -- vcCPUbus model option: hold an access while WAIT is high (boolean)
   constant OPT_HONOUR_WAIT : integer := 1;
+  -- vcCPUbus model option: CS0, CS1, /CS2 and ME0 levels of an access
+  -- (integer, bits 0 CS0, 1 CS1, 2 /CS2, 3 ME0). OPT_SELECT_ON = selected.
+  constant OPT_SELECT      : integer := 2;
+  constant OPT_SELECT_ON   : integer := 11;
+
+  -- Random seed name for a section: the base name when seed = 0 (the
+  -- default regression), else the base name with the seed appended.
+  function seed_name(base : string; seed : integer) return string;
 
   -- Test values
   constant VAL_A    : std_logic_vector(7 downto 0) := x"A5";
@@ -153,6 +161,15 @@ package LH5810_TbPkg is
 end package LH5810_TbPkg;
 
 package body LH5810_TbPkg is
+
+  function seed_name(base : string; seed : integer) return string is
+  begin
+    if seed = 0 then
+      return base;
+    end if;
+    return base & "_" & integer'image(seed);
+  end function seed_name;
+
 
   function PortPins(
     Latch : std_logic_vector(7 downto 0);

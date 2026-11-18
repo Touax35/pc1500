@@ -2,7 +2,8 @@
 -- TC_LH5810_S07 : suite section 7, WAIT controller and slow memory
 -- interface (phase 9).
 --
--- Test cases TC-LH5810-700 to TC-LH5810-713.
+-- Test cases TC-LH5810-700 to TC-LH5810-713, and the coverage case
+-- TC-LH5810-1506 (G7:G5 x ME channel).
 --
 -- Source: lh5810.pdf p.70 (G7:G5 table), p.75 (wait control), p.76 (wait
 -- of the controller itself, DME timing) and p.84 (WAIT/DME waveforms).
@@ -319,8 +320,38 @@ begin
       SetModelOptions(CPURec, OPT_HONOUR_WAIT, false);
     end procedure test_713;
 
+
+    -------------------------------------------------------------------------
+    -- TC-LH5810-1506 (COV-007) : wait-state coverage, G7:G5 x ME channel
+    -- (16 bins), in an order chosen by OSVVM intelligent coverage. Each
+    -- point runs the full ext_wait check (tP, tA, WAIT samples, DME
+    -- precharge and follow); a bin is covered only when that check raised
+    -- no alert.
+    -------------------------------------------------------------------------
+    procedure test_1506(id : AlertLogIDType) is
+      variable Cov : CoverageIDType;
+      variable pt  : integer_vector(0 to 1);
+      variable e0, n : integer;
+    begin
+      Cov := NewID("TC-LH5810-1506 G7:G5 x channel");
+      AddCross(Cov, GenBin(0, 7), GenBin(0, 1));
+      n := 0;
+      while not IsCovered(Cov) and n < 40 loop
+        n  := n + 1;
+        pt := RandCovPoint(Cov);
+        e0 := GetAlertCount(id);
+        ext_wait(id, pt(1), pt(0), "TC-LH5810-1506");
+        if GetAlertCount(id) = e0 then
+          ICover(Cov, pt);
+        end if;
+      end loop;
+      AffirmIf(id, IsCovered(Cov), "TC-LH5810-1506 G7:G5 x channel coverage " &
+               to_string(GetCov(Cov), 1) & "%");
+      Write(CPURec, RS_G_REG, x"00");
+    end procedure test_1506;
   begin
-    RV.InitSeed("S07");
+    RV.InitSeed(seed_name("S07", SEED));
+    Log("Random seed: " & seed_name("S07", SEED), ALWAYS);
     MemDrv <= "0000";
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
@@ -342,6 +373,7 @@ begin
     end loop;
     id := NewID("TC-LH5810-712"); test_712(id);
     id := NewID("TC-LH5810-713"); test_713(id);
+    id := NewID("TC-LH5810-1506"); test_1506(id);
 
     Write(CPURec, RS_G_REG, x"00");
     WaitForBarrier(TestDone);

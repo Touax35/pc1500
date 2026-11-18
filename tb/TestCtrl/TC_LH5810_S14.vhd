@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S14 : suite section 14, I/O controller operation decode.
 --
--- Test cases TC-LH5810-1400 to TC-LH5810-1405.
+-- Test cases TC-LH5810-1400 to TC-LH5810-1405, and the coverage case
+-- TC-LH5810-1500 (operation table).
 --
 -- TC-LH5810-1404 is redefined. The requirement REQ-LH5810-1312 (latch only
 -- when a latch operation is selected) has no operation in the table of spec
@@ -361,8 +362,144 @@ begin
 
     Write(CPURec, RS_G_REG, x"00");
   end procedure test_1405;
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-1500 (COV-001) : coverage of the 20 operation-table entries
+  -- of lh5810.pdf p.74 (CS2:CS0 = 011; RS3:RS0 and R/W). OSVVM intelligent
+  -- coverage picks the next operation; each bin needs 4 checked hits.
+  -- A reference model of the registers checks every result. A bin is
+  -- counted only when its check passed.
+  --   bins: 0 0100W  1 0101R  2 0110W  3 0111W  4 1000W  5 1000R
+  --         6 1001W  7 1001R  8 1010W  9 1010R 10 1011W 11 1011R
+  --        12 1100W 13 1100R 14 1101W 15 1101R 16 1110W 17 1110R
+  --        18 1111W 19 1111R
+  -- PB7 stays an input (DDB7 = 0) and IRQ stays low, so IF0/IF1 change
+  -- only by CPU writes. PA and PB are pulled up, so an input bit reads 1.
+  -- A port read loads the input bits into OPA/OPB (lh5810.pdf p.72: "the
+  -- contents of PAi are loaded into OPAi"; OPB "has the same function").
+  -------------------------------------------------------------------------
+  procedure test_1500(id : AlertLogIDType) is
+    variable Cov : CoverageIDType;
+    variable b, n : integer;
+    variable ok   : boolean;
+    variable v, r, x : std_logic_vector(7 downto 0);
+    variable mG, mDDA, mDDB, mOPA, mOPB, mOPC, mU : std_logic_vector(7 downto 0);
+    variable mF   : std_logic_vector(6 downto 0);
+    variable mMSK : std_logic_vector(3 downto 0);
+    variable mIF  : std_logic_vector(1 downto 0);
   begin
-    RV.InitSeed("S14");
+    Cov := NewID("TC-LH5810-1500 operation table");
+    AddBins(Cov, 4, GenBin(0, 19));
+
+    -- Known start: all registers written, a byte received into U
+    mG := x"00"; mDDA := x"00"; mDDB := x"00"; mOPA := x"00"; mOPB := x"00";
+    mOPC := x"00"; mF := (others => '0'); mMSK := "0000"; mIF := "00";
+    Write(CPURec, RS_G_REG, mG);     Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_IF_REG, x"00"); Write(CPURec, RS_DDA_REG, mDDA);
+    Write(CPURec, RS_DDB_REG, mDDB); Write(CPURec, RS_OPA_REG, mOPA);
+    Write(CPURec, RS_OPB_REG, mOPB); Write(CPURec, RS_OPC_REG, mOPC);
+    Write(CPURec, RS_F_REG, x"00");
+    mU := RV.RandSlv(0, 255, 8);
+    receive_byte(mU, ok);
+    AffirmIf(id, ok, "TC-LH5810-1500 setup: byte received into U");
+
+    n := 0;
+    while not IsCovered(Cov) and n < 1000 loop
+      n := n + 1;
+      b := RandCovPoint(Cov);
+      v := RV.RandSlv(0, 255, 8);
+      case b is
+        when 0 =>                                   -- 0100W divider reset
+          Write(CPURec, RS_RESET_DIV, v);
+          Read(CPURec, RS_G_REG, r);
+          ok := r = mG;
+        when 1 =>                                   -- 0101R U, clears RD
+          Read(CPURec, RS_U_READ, r);
+          Read(CPURec, RS_IF_REG, x);
+          ok := r = mU and x(2) = '0';
+        when 2 =>                                   -- 0110W L, clears TD
+          Write(CPURec, RS_L_REG, v);
+          Read(CPURec, RS_IF_REG, x);
+          ok := x(3) = '0';
+        when 3 =>                                   -- 0111W F
+          Write(CPURec, RS_F_REG, v);
+          mF := v(6 downto 0);
+          Read(CPURec, RS_F_REG, r);
+          ok := r(6 downto 0) = mF;
+        when 4 =>
+          Write(CPURec, RS_OPC_REG, v); mOPC := v;
+          WaitForClock(CPURec, 1);
+          PinGet(PinsRec, PIN_PC, x);
+          ok := x = mOPC;
+        when 5 =>
+          Read(CPURec, RS_OPC_REG, r); ok := r = mOPC;
+        when 6 =>
+          Write(CPURec, RS_G_REG, v); mG := v;
+          Read(CPURec, RS_G_REG, r); ok := r = mG;
+        when 7 =>
+          Read(CPURec, RS_G_REG, r); ok := r = mG;
+        when 8 =>
+          Write(CPURec, RS_MSK_REG, v); mMSK := v(3 downto 0);
+          Read(CPURec, RS_MSK_REG, r); ok := r(3 downto 0) = mMSK;
+        when 9 =>
+          Read(CPURec, RS_MSK_REG, r); ok := r(3 downto 0) = mMSK;
+        when 10 =>
+          Write(CPURec, RS_IF_REG, v); mIF := v(1 downto 0);
+          Read(CPURec, RS_IF_REG, r); ok := r(1 downto 0) = mIF;
+        when 11 =>
+          Read(CPURec, RS_IF_REG, r); ok := r(1 downto 0) = mIF;
+        when 12 =>
+          Write(CPURec, RS_DDA_REG, v); mDDA := v;
+          Read(CPURec, RS_DDA_REG, r); ok := r = mDDA;
+        when 13 =>
+          Read(CPURec, RS_DDA_REG, r); ok := r = mDDA;
+        when 14 =>
+          v(7) := '0';                              -- PB7 stays an input
+          Write(CPURec, RS_DDB_REG, v); mDDB := v;
+          Read(CPURec, RS_DDB_REG, r); ok := r = mDDB;
+        when 15 =>
+          Read(CPURec, RS_DDB_REG, r); ok := r = mDDB;
+        when 16 =>
+          Write(CPURec, RS_OPA_REG, v); mOPA := v;
+          WaitForClock(CPURec, 1);
+          PinGet(PinsRec, PIN_PA, x);
+          ok := to_x01(x) = ((mOPA and mDDA) or not mDDA);
+        when 17 =>
+          Read(CPURec, RS_OPA_REG, r);
+          x  := (mOPA and mDDA) or not mDDA;
+          ok := to_x01(r) = x;
+          mOPA := x;                                -- input bits loaded into OPA
+        when 18 =>
+          Write(CPURec, RS_OPB_REG, v); mOPB := v;
+          WaitForClock(CPURec, 1);
+          PinGet(PinsRec, PIN_PB, x);
+          ok := to_x01(x) = ((mOPB and mDDB) or not mDDB);
+        when others =>                              -- 19: 1111R
+          Read(CPURec, RS_OPB_REG, r);
+          x  := (mOPB and mDDB) or not mDDB;
+          ok := to_x01(r) = x;
+          mOPB := x;                                -- input bits loaded into OPB
+      end case;
+      AffirmIf(id, ok, "TC-LH5810-1500 operation bin " & integer'image(b) &
+               ", data " & to_hxstring(v) & ", step " & integer'image(n));
+      if ok then
+        ICover(Cov, b);
+      end if;
+    end loop;
+    AffirmIf(id, IsCovered(Cov),
+             "TC-LH5810-1500 operation-table coverage " & to_string(GetCov(Cov), 1) &
+             "% after " & integer'image(n) & " operations");
+
+    Write(CPURec, RS_G_REG, x"00");   Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_IF_REG, x"00");  Write(CPURec, RS_DDA_REG, x"00");
+    Write(CPURec, RS_DDB_REG, x"00"); Write(CPURec, RS_OPA_REG, x"00");
+    Write(CPURec, RS_OPB_REG, x"00"); Write(CPURec, RS_OPC_REG, x"00");
+    Write(CPURec, RS_F_REG, x"00");
+    WaitForClock(CPURec, 2);
+  end procedure test_1500;
+  begin
+    RV.InitSeed(seed_name("S14", SEED));
+    Log("Random seed: " & seed_name("S14", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
     PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
     WaitForClock(CPURec, 2);
@@ -375,6 +512,7 @@ begin
     id := NewID("TC-LH5810-1403"); test_1403(id);
     id := NewID("TC-LH5810-1404"); test_1404(id);
     id := NewID("TC-LH5810-1405"); test_1405(id);
+    id := NewID("TC-LH5810-1500"); test_1500(id);
 
     WaitForBarrier(TestDone);
     wait;

@@ -165,7 +165,8 @@ begin
   end procedure test_205;
 
   begin
-    RV.InitSeed("S02");
+    RV.InitSeed(seed_name("S02", SEED));
+    Log("Random seed: " & seed_name("S02", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_PA_PULL, "ZZZZZZZZ");
     WaitForClock(CPURec, 2);
     wait until nReset = '1';

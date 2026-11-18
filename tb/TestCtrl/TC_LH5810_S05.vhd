@@ -7,7 +7,8 @@
 -- Implemented: 500 (IRQ), 501 (PB7), 502 (RD, added in phase 7),
 --              503 (TD, from a transmitted frame),
 --              504 (mask: IRQ+PB7 parts), 505 (IF clear),
---              506 (multiple: IRQ+PB7 parts), 302, 303.
+--              506 (multiple: IRQ+PB7 parts), 302, 303, and the
+--              coverage case 1502 (source x mask).
 --
 -- INT is active-low: '0' = asserted (interrupt requested), '1' = inactive.
 -- After reset release with nothing pending, INT idles '1' (REQ-LH5810-1009,
@@ -590,8 +591,100 @@ begin
     PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
   end procedure test_303;
 
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-1502 (COV-003) : interrupt source x mask coverage.
+  -- Sources 0 IRQ, 1 PB7, 2 RD, 3 TD, each with its MSK bit 0 and 1; the
+  -- order is chosen by OSVVM intelligent coverage, 2 hits per bin.
+  -- Each event must set its flag whatever the mask (REQ-LH5810-0402,
+  -- 0403; lh5810.pdf p.71: "Set at the rising edge of IRQ input" etc.;
+  -- RD and TD are set by the serial hardware), and INT must be asserted
+  -- exactly when the mask bit is 1 (REQ-LH5810-0404 to 0408).
+  -------------------------------------------------------------------------
+  procedure test_1502(id : AlertLogIDType) is
+    variable Cov   : CoverageIDType;
+    variable pt    : integer_vector(0 to 1);
+    variable src, m, n : integer;
+    variable r     : std_logic_vector(7 downto 0);
+    variable got   : std_logic_vector(7 downto 0);
+    variable flag  : std_logic;
+    variable mskv  : std_logic_vector(7 downto 0);
+    variable ok, idle_ok : boolean;
+    constant NAMES : string(1 to 4) := "IPRT";
   begin
-    RV.InitSeed("S05");
+    Cov := NewID("TC-LH5810-1502 source x mask");
+    AddCross(Cov, 2, GenBin(0, 3), GenBin(0, 1));
+    Write(CPURec, RS_G_REG, x"00");          -- Φ/1 transmit clock for TD
+    Write(CPURec, RS_DDB_REG, x"00");        -- PB7 input
+    n := 0;
+    while not IsCovered(Cov) and n < 100 loop
+      n   := n + 1;
+      pt  := RandCovPoint(Cov);
+      src := pt(0);
+      m   := pt(1);
+      mskv := (others => '0');
+      if m = 1 then
+        mskv(src) := '1';
+      end if;
+
+      -- Clear every flag with all masks off, then set the mask under test
+      Write(CPURec, RS_MSK_REG, x"00");
+      PinDrive(PinsRec, DRV_IRQ, x"00");
+      PinDrive(PinsRec, DRV_PB_PULL, x"00");
+      WaitForClock(CPURec, 2);
+      Write(CPURec, RS_IF_REG, x"00");
+      Read(CPURec, RS_U_READ, r);             -- clears RD
+      Write(CPURec, RS_MSK_REG, mskv);
+      if src = 3 then
+        Write(CPURec, RS_L_REG, RV.RandSlv(0, 255, 8));   -- clears TD, starts a frame
+      end if;
+      WaitForClock(CPURec, 1);
+      PinGet(PinsRec, PIN_INT, got);
+      idle_ok := to_x01(got) = x"01";
+
+      -- The event
+      case src is
+        when 0 =>
+          PinDrive(PinsRec, DRV_IRQ, x"01");
+          WaitForClock(CPURec, 2);
+        when 1 =>
+          PinDrive(PinsRec, DRV_PB_PULL, x"FF");
+          WaitForClock(CPURec, 2);
+        when 2 =>
+          Send(StreamTxRec, RV.RandSlv(0, 255, 8));
+          WaitForClock(CPURec, 2);
+        when others =>
+          WaitForClock(CPURec, 40);          -- Φ/1 frame: 12 cycles
+      end case;
+
+      Read(CPURec, RS_IF_REG, r);
+      flag := r(src);
+      PinGet(PinsRec, PIN_INT, got);
+      if m = 1 then
+        ok := idle_ok and flag = '1' and to_x01(got) = x"00";
+      else
+        ok := idle_ok and flag = '1' and to_x01(got) = x"01";
+      end if;
+      AffirmIf(id, ok, "TC-LH5810-1502 source " & NAMES(src + 1) & " (IRQ/PB7/RD/TD) mask " &
+               integer'image(m) & ": INT inactive before = " & to_string(idle_ok) &
+               ", flag = " & to_string(flag) & ", INT pin = " & to_string(to_x01(got(0))));
+      if ok then
+        ICover(Cov, pt);
+      end if;
+    end loop;
+    AffirmIf(id, IsCovered(Cov), "TC-LH5810-1502 source x mask coverage " &
+             to_string(GetCov(Cov), 1) & "%");
+
+    Write(CPURec, RS_MSK_REG, x"00");
+    Write(CPURec, RS_IF_REG, x"00");
+    Read(CPURec, RS_U_READ, r);
+    PinDrive(PinsRec, DRV_IRQ, x"00");
+    PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
+    WaitForClock(CPURec, 2);
+  end procedure test_1502;
+  begin
+    RV.InitSeed(seed_name("S05", SEED));
+    Log("Random seed: " & seed_name("S05", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_IRQ, x"00");
     PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
     PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
@@ -609,6 +702,7 @@ begin
     id := NewID("TC-LH5810-506"); test_506(id);
     id := NewID("TC-LH5810-302"); test_302(id);
     id := NewID("TC-LH5810-303"); test_303(id);
+    id := NewID("TC-LH5810-1502"); test_1502(id);
 
     WaitForBarrier(TestDone);
     wait;

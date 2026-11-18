@@ -80,6 +80,10 @@ begin
     -- edge after the first rising edge, and each high sample adds one cycle.
     -- Off by default, so register accesses keep their fixed length.
     variable HonourWait : boolean := false;
+    -- OPT_SELECT (LH5810_TbPkg): levels driven during an access, as bits
+    -- 0 CS0, 1 CS1, 2 /CS2, 3 ME0 enable (ME0 = ME0 enable and not A16).
+    -- Default 11: CS0 = CS1 = 1, /CS2 = 0, ME0 enabled (chip selected).
+    variable SelBits    : std_logic_vector(3 downto 0) := "1011";
 
     procedure hold_while_wait is
     begin
@@ -127,12 +131,12 @@ begin
 
           if SafeResize(TransRec.Address, RS'length) /= x"0" then
             -- Write to memory location
-            ME0   <= not(Address(16)) after tpd_Clk_Address;
+            ME0   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
             ME1   <= Address(16) after tpd_Clk_Address;
             RS    <= SafeResize(Address, RS'length) after tpd_Clk_Address;
-            CS0   <= '1' after tpd_Clk_Address;
-            CS1   <= '1' after tpd_Clk_Address;
-            nCS2  <= '0' after tpd_Clk_Address;
+            CS0   <= SelBits(0) after tpd_Clk_Address;
+            CS1   <= SelBits(1) after tpd_Clk_Address;
+            nCS2  <= SelBits(2) after tpd_Clk_Address;
 
             WaitForClock(Clk); -- Rising edge
 
@@ -185,12 +189,12 @@ begin
 
           WaitForClock(Clk, 1, '0'); -- Falling edge
 
-          ME0   <= not(Address(16)) after tpd_Clk_Address;
+          ME0   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
           ME1   <= Address(16) after tpd_Clk_Address;
           RS    <= SafeResize(Address, RS'length) after tpd_Clk_Address;
-          CS0   <= '1' after tpd_Clk_Address;
-          CS1   <= '1' after tpd_Clk_Address;
-          nCS2  <= '0' after tpd_Clk_Address;
+          CS0   <= SelBits(0) after tpd_Clk_Address;
+          CS1   <= SelBits(1) after tpd_Clk_Address;
+          nCS2  <= SelBits(2) after tpd_Clk_Address;
 
           --WWAIT <= '0' after tpd_Clk_Write;
           WaitForClock(Clk); -- Rising edge
@@ -218,6 +222,8 @@ begin
         when SET_MODEL_OPTIONS =>
           if TransRec.Options = work.LH5810_TbPkg.OPT_HONOUR_WAIT then
             HonourWait := TransRec.BoolToModel;
+          elsif TransRec.Options = work.LH5810_TbPkg.OPT_SELECT then
+            SelBits := std_logic_vector(to_unsigned(TransRec.IntToModel, 4));
           else
             Alert(ModelID, "Unsupported model option: " & to_string(TransRec.Options), FAILURE);
           end if;

@@ -17,6 +17,9 @@ context osvvm_common.OsvvmCommonContext; -- StreamRecType and MIT
 library LH5810;
 
 entity tbLH5810 is
+  generic (
+    SEED : integer := 0   -- random seed variant, set by run_tests.sh -s
+  );
 end entity;
 
 architecture TestHarness of tbLH5810 is
@@ -158,6 +161,9 @@ architecture TestHarness of tbLH5810 is
   end component;
 
   component TestCtrl_LH5810
+    generic (
+      SEED : integer := 0
+    );
     port (
       nReset      : in    std_logic;
       StreamRxRec : inout StreamRecType;
@@ -335,6 +341,9 @@ begin
 
   -- Test Controller
   TestCtrl_1 : TestCtrl_LH5810
+    generic map (
+      SEED => SEED
+    )
     port map (
       nReset      => nReset,
       StreamRxRec => StreamRxRec,

@@ -166,7 +166,8 @@ begin
     Write(CPURec, RS_OPC_REG, x"00");
   end procedure test_1203;
   begin
-    RV.InitSeed("S12");
+    RV.InitSeed(seed_name("S12", SEED));
+    Log("Random seed: " & seed_name("S12", SEED), ALWAYS);
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
     WaitForClock(CPURec, 2);

@@ -26,7 +26,8 @@ begin
 
   -------------------------------------------------------------------------
   -- TC-LH5810-300 : each PB bit follows its own DDB bit. Direction patterns
-  -- include 00, FF, AA, 55 and every one-hot value.
+  -- include 00, FF, AA, 55 and every one-hot value. OPB also stores the
+  -- input data of a PB read (REQ-LH5810-0203).
   -------------------------------------------------------------------------
   procedure test_300(id : AlertLogIDType) is
     variable dir, latch, ext : std_logic_vector(7 downto 0);
@@ -46,6 +47,27 @@ begin
     end loop;
     PinDrive(PinsRec, DRV_PB_PULL, "ZZZZZZZZ");
     Write(CPURec, RS_DDB_REG, x"00");
+
+    -- OPB stores input data (REQ-LH5810-0203): with DDB=00 a PB read
+    -- returns the pins and loads them into OPB, as for OPA (lh5810.pdf
+    -- p.72: OPB "has the same function as the OPA register"). Setting
+    -- DDB=FF afterwards drives the captured value onto PB.
+    Write(CPURec, RS_OPB_REG, x"00");
+    for n in 0 to 3 loop
+      ext := RV.RandSlv(1, 255, 8);
+      Write(CPURec, RS_DDB_REG, x"00");
+      PinDrive(PinsRec, DRV_PB_PULL, ext);
+      WaitForClock(CPURec, 1);
+      Read(CPURec, RS_OPB_REG, latch);
+      AffirmIfEqual(id, to_x01(latch), ext, "TC-LH5810-300 PB read returns the PB pins");
+      PinDrive(PinsRec, DRV_PB_PULL, "ZZZZZZZZ");
+      Write(CPURec, RS_DDB_REG, x"FF");
+      WaitForClock(CPURec, 1);
+      PinGet(PinsRec, PIN_PB, latch);
+      AffirmIfEqual(id, latch, ext, "TC-LH5810-300 OPB captured the PB input value");
+      Write(CPURec, RS_DDB_REG, x"00");
+      Write(CPURec, RS_OPB_REG, x"00");
+    end loop;
   end procedure test_300;
 
   -------------------------------------------------------------------------
@@ -98,7 +120,8 @@ begin
   end procedure test_304;
 
   begin
-    RV.InitSeed("S03");
+    RV.InitSeed(seed_name("S03", SEED));
+    Log("Random seed: " & seed_name("S03", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_PB_PULL, "ZZZZZZZZ");
     WaitForClock(CPURec, 2);
     wait until nReset = '1';

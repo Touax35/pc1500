@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S08 : suite section 8, serial data reception (phase 7).
 --
--- Test cases TC-LH5810-800 to TC-LH5810-807, as in the test specification.
+-- Test cases TC-LH5810-800 to TC-LH5810-807, as in the test specification,
+-- and the coverage case TC-LH5810-1503 (receive data patterns).
 -- Reference: lh5810.pdf p.76-77 (section 3-4-3) and the SD1/CL1 setup and
 -- hold timing on p.83.
 --
@@ -382,8 +383,63 @@ begin
       end loop;
     end procedure test_807;
 
+
+    -- Coverage pattern p: 0 00, 1 FF, 2 AA, 3 55, 4-11 walking one,
+    -- 12-19 walking zero, 20-27 random
+    impure function cov_pattern(p : integer) return std_logic_vector is
+      variable v : std_logic_vector(7 downto 0);
+    begin
+      case p is
+        when 0        => v := x"00";
+        when 1        => v := x"FF";
+        when 2        => v := x"AA";
+        when 3        => v := x"55";
+        when 4 to 11  => v := (others => '0'); v(p - 4)  := '1';
+        when 12 to 19 => v := (others => '1'); v(p - 12) := '0';
+        when others   => v := RV.RandSlv(0, 255, 8);
+      end case;
+      return v;
+    end function cov_pattern;
+
+    -----------------------------------------------------------------------
+    -- TC-LH5810-1503 (COV-004) : receive data pattern coverage. Each byte
+    -- is received as a normal frame; RD must be set and U must hold the
+    -- byte. Models (sampled only when the check passed): the 20
+    -- representative patterns, and data bit x value (16 bins). 8 random
+    -- bytes follow the representative ones.
+    -----------------------------------------------------------------------
+    procedure test_1503(id : AlertLogIDType) is
+      variable CovPat, CovBit : CoverageIDType;
+      variable b, r : std_logic_vector(7 downto 0);
+      variable rd   : std_logic;
+    begin
+      CovPat := NewID("TC-LH5810-1503 RX pattern");
+      AddBins(CovPat, GenBin(0, 19));
+      CovBit := NewID("TC-LH5810-1503 RX bit x value");
+      AddCross(CovBit, GenBin(0, 7), GenBin(0, 1));
+      clear_rd;
+      for p in 0 to 27 loop
+        b := cov_pattern(p);
+        send_frame(b, MODE_NORMAL);
+        read_rd(rd);
+        Read(CPURec, RS_U_READ, r);
+        AffirmIf(id, rd = '1' and r = b, "TC-LH5810-1503 pattern " & integer'image(p) &
+                 ": sent " & to_hxstring(b) & ", U = " & to_hxstring(r) & ", RD = " & to_string(rd));
+        if rd = '1' and r = b then
+          if p <= 19 then
+            ICover(CovPat, p);
+          end if;
+          for i in 0 to 7 loop
+            if b(i) = '1' then ICover(CovBit, (i, 1)); else ICover(CovBit, (i, 0)); end if;
+          end loop;
+        end if;
+      end loop;
+      AffirmIf(id, IsCovered(CovPat), "TC-LH5810-1503 representative patterns " & to_string(GetCov(CovPat), 1) & "%");
+      AffirmIf(id, IsCovered(CovBit), "TC-LH5810-1503 every data bit 0 and 1 " & to_string(GetCov(CovBit), 1) & "%");
+    end procedure test_1503;
   begin
-    RV.InitSeed("S08");
+    RV.InitSeed(seed_name("S08", SEED));
+    Log("Random seed: " & seed_name("S08", SEED), ALWAYS);
 
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
@@ -397,6 +453,7 @@ begin
     id := NewID("TC-LH5810-805"); test_805(id);
     id := NewID("TC-LH5810-806"); test_806(id);
     id := NewID("TC-LH5810-807"); test_807(id);
+    id := NewID("TC-LH5810-1503"); test_1503(id);
 
     WaitForBarrier(TestDone);
     wait;

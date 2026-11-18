@@ -171,6 +171,26 @@ begin
       Read(CPURec, RS_OPB_REG, r);
       AffirmIfEqual(id, to_x01(r), PortPins(lB, dB), "TC-LH5810-101 iteration OPB");
     end loop;
+
+    -- Chip select: only CS2:CS1:CS0 = 011 with ME0 = 1 selects the chip
+    -- (REQ-LH5810-0002; ME0 is part of the select, owner decision D9). For
+    -- each of the 15 other combinations of CS0, CS1, /CS2 and ME0, a write
+    -- to G must not change G, and a read must leave D0-D7 undriven.
+    Write(CPURec, RS_G_REG, x"3C");
+    for sel in 0 to 15 loop
+      if sel /= OPT_SELECT_ON then
+        SetModelOptions(CPURec, OPT_SELECT, sel);
+        Write(CPURec, RS_G_REG, x"C3");
+        Read(CPURec, RS_G_REG, r);
+        SetModelOptions(CPURec, OPT_SELECT, OPT_SELECT_ON);
+        AffirmIfEqual(id, r, "ZZZZZZZZ", "TC-LH5810-101 D undriven when not selected, ME0 /CS2 CS1 CS0 = " &
+                      to_string(std_logic_vector(to_unsigned(sel, 4))));
+        Read(CPURec, RS_G_REG, r);
+        AffirmIfEqual(id, r, x"3C", "TC-LH5810-101 G unchanged by a write when not selected, ME0 /CS2 CS1 CS0 = " &
+                      to_string(std_logic_vector(to_unsigned(sel, 4))));
+      end if;
+    end loop;
+    Write(CPURec, RS_G_REG, x"00");
   end procedure test_101;
 
   -------------------------------------------------------------------------
@@ -673,7 +693,8 @@ begin
     Write(CPURec, RS_G_REG, x"00");
   end procedure test_117;
   begin
-    RV.InitSeed("S01");
+    RV.InitSeed(seed_name("S01", SEED));
+    Log("Random seed: " & seed_name("S01", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_IRQ, x"00");
     PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
     PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");

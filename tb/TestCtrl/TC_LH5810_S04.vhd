@@ -87,7 +87,8 @@ begin
   end procedure test_402;
 
   begin
-    RV.InitSeed("S04");
+    RV.InitSeed(seed_name("S04", SEED));
+    Log("Random seed: " & seed_name("S04", SEED), ALWAYS);
     WaitForClock(CPURec, 2);
     wait until nReset = '1';
     WaitForClock(CPURec, 2);

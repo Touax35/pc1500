@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S06 : suite section 6, Clock source & divider (phase 5).
 --
--- Test cases TC-LH5810-600 to TC-LH5810-610.
+-- Test cases TC-LH5810-600 to TC-LH5810-610, and the coverage case
+-- TC-LH5810-1505 (G3 x G2:G0, checked through transmitted frames).
 --
 -- Observable: the CL0 pin, counted by the pin VC (Q_CL0_TOGGLES). The
 -- divider output is serial_clk, which toggles every 2^k PHI_OS cycles for
@@ -189,8 +190,85 @@ begin
     WaitForClock(CPURec, 2);
   end procedure test_610;
 
+
+  -------------------------------------------------------------------------
+  -- TC-LH5810-1505 (COV-006) : clock source x divider coverage, G3 x G2:G0
+  -- (16 bins). For each combination a frame is transmitted and decoded
+  -- from SD0 alone: the start bit is the first SD0 fall after the L write,
+  -- and cell k is sampled at its middle, (k + 0.5) cells later. The cell is
+  -- d source periods (lh5810.pdf p.70: "Clock derived from ΦOS" for G3 = 0,
+  -- "Clock derived from CL0" for G3 = 1; every rate set by G2:G0):
+  --   G3 = 0: d x 10 ns (ΦOS); G3 = 1: d x 40 ns, from the external CL0
+  --   source of the pin VC (half period 20 ns).
+  -- The frame must be start, data LSB first, two stop bits, and TD must be
+  -- set at the end. A bin is covered only when its frame passed.
+  -------------------------------------------------------------------------
+  procedure test_1505(id : AlertLogIDType) is
+    type int_arr is array (0 to 7) of integer;
+    constant DIV : int_arr := (1, 2, 128, 256, 512, 1024, 2048, 4096);
+    variable Cov   : CoverageIDType;
+    variable cell, t_s : time;
+    variable b, r  : std_logic_vector(7 downto 0);
+    variable cells : std_logic_vector(0 to 10);
+    variable expf  : std_logic_vector(0 to 10);
+    variable ok    : boolean;
+    variable gv    : std_logic_vector(7 downto 0);
   begin
-    RV.InitSeed("S06");
+    Cov := NewID("TC-LH5810-1505 G3 x G2:G0");
+    AddCross(Cov, GenBin(0, 1), GenBin(0, 7));
+    PinControl(PinsRec, CTRL_CL0_HALF, 20);
+    for g3 in 0 to 1 loop
+      if g3 = 1 then
+        PinControl(PinsRec, CTRL_CL0_EN, 1);
+      else
+        PinControl(PinsRec, CTRL_CL0_EN, 0);
+      end if;
+      for code in 0 to 7 loop
+        if g3 = 1 then
+          cell := DIV(code) * 40 ns;
+        else
+          cell := DIV(code) * 10 ns;
+        end if;
+        gv := "0000" & std_logic'val(std_logic'pos('0') + g3) & std_logic_vector(to_unsigned(code, 3));
+        Write(CPURec, RS_G_REG, gv);
+        WaitForClock(CPURec, 4);
+        b := RV.RandSlv(1, 254, 8);
+        expf(0) := '0';
+        for i in 0 to 7 loop expf(i + 1) := b(i); end loop;
+        expf(9) := '1'; expf(10) := '1';
+
+        Write(CPURec, RS_L_REG, b);
+        if SD0Obs /= '0' then
+          wait until SD0Obs = '0' for 3 * cell + 1 us;
+        end if;
+        ok := SD0Obs = '0';
+        t_s := now;
+        cells := (others => 'X');
+        if ok then
+          for k in 0 to 10 loop
+            wait for (t_s + k * cell + cell / 2) - now;
+            cells(k) := SD0Obs;
+          end loop;
+          wait for (t_s + 11 * cell + cell / 2 + 100 ns) - now;
+        end if;
+        Read(CPURec, RS_IF_REG, r);
+        ok := ok and cells = expf and r(3) = '1';
+        AffirmIf(id, ok, "TC-LH5810-1505 G3=" & integer'image(g3) & " G2:G0=" & integer'image(code) &
+                 " (cell " & to_string(cell) & "), data " & to_hxstring(b) & ": cells " &
+                 to_string(cells) & ", expected " & to_string(expf) & ", TD = " & to_string(r(3)));
+        if ok then
+          ICover(Cov, (g3, code));
+        end if;
+      end loop;
+    end loop;
+    PinControl(PinsRec, CTRL_CL0_EN, 0);
+    Write(CPURec, RS_G_REG, x"00");
+    WaitForClock(CPURec, 2);
+    AffirmIf(id, IsCovered(Cov), "TC-LH5810-1505 G3 x G2:G0 coverage " & to_string(GetCov(Cov), 1) & "%");
+  end procedure test_1505;
+  begin
+    RV.InitSeed(seed_name("S06", SEED));
+    Log("Random seed: " & seed_name("S06", SEED), ALWAYS);
     PinDrive(PinsRec, DRV_IRQ, x"00");
     PinDrive(PinsRec, DRV_PA_PULL, "HHHHHHHH");
     PinDrive(PinsRec, DRV_PB_PULL, "HHHHHHHH");
@@ -210,6 +288,7 @@ begin
     id := NewID("TC-LH5810-608"); test_ratio(id, "111", 4096, "TC-LH5810-608 Phi/4096:");
     id := NewID("TC-LH5810-609"); test_609(id);
     id := NewID("TC-LH5810-610"); test_610(id);
+    id := NewID("TC-LH5810-1505"); test_1505(id);
 
     WaitForBarrier(TestDone);
     wait;

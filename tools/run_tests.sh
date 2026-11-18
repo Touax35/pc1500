@@ -8,12 +8,16 @@
 #
 # usage: tools/run_tests.sh [-r] [RUN ...]
 #   -r     rebuild the OSVVM libraries (cached in build/lib otherwise)
+#   -s N   random seed variant N (default 0 = the fixed seeds); passed as
+#          generic SEED, so each section seeds its RandomPType with "Snn_N"
 #   RUN    run only the named runs (default: all)
 #
 # environment:
 #   GHDL   ghdl executable (default: ghdl on PATH, else /Users/lionel/ghdl/bin/ghdl)
 #   STOP   simulation stop time (default: 500ms)
 #   BUILD  build directory (default: T5810/build, ignored by git)
+#   SRC_DIR  directory of LH5810_pkg.vhd and LH5810.vhd (default: T5810/src);
+#          used by tools/mutation_sweep.py to run a mutated copy
 #
 # exit status: 0 when every suite test case that ran passes and no run fails;
 # 1 when a test case or run fails or gives no verdict; 2 when a source file
@@ -24,7 +28,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OSVVM=$ROOT/vendor/OsvvmLibraries
 TB=$ROOT/tb
-SRC=$ROOT/src
+SRC=${SRC_DIR:-$ROOT/src}
 DOC=$ROOT/doc/LH5810_Test_Specification_Suite.md
 BUILD=${BUILD:-$ROOT/build}
 LIB=$BUILD/lib
@@ -43,6 +47,8 @@ ALL_RUNS=("${SECTION_RUNS[@]}" "${LEGACY_RUNS[@]}")
 
 REBUILD=0
 if [ "${1:-}" = "-r" ]; then REBUILD=1; shift; fi
+SEED=0
+if [ "${1:-}" = "-s" ]; then SEED=$2; shift 2; fi
 if [ $# -gt 0 ]; then RUNS=("$@"); else RUNS=("${ALL_RUNS[@]}"); fi
 
 # compile <library> <output directory> <file>
@@ -162,7 +168,7 @@ run_run() {
     return
   fi
 
-  "$GHDL" -r "${GFLAGS[@]}" --work=work --workdir=. "$cfg" --stop-time="$STOP" >"$slog" 2>&1
+  "$GHDL" -r "${GFLAGS[@]}" --work=work --workdir=. "$cfg" --stop-time="$STOP" -gSEED="$SEED" >"$slog" 2>&1
   local rc=$?
 
   local is_section=0

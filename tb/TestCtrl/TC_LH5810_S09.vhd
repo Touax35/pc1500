@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------
 -- TC_LH5810_S09 : suite section 9, serial transmission (phase 6).
 --
--- Test cases TC-LH5810-900 to TC-LH5810-911, as in the test specification.
+-- Test cases TC-LH5810-900 to TC-LH5810-911, as in the test specification,
+-- and the coverage case TC-LH5810-1504 (transmit data patterns).
 --
 -- Observable: SD0 and CL0 come in on the SD0Obs and CL0Obs ports of
 -- TestCtrl_LH5810. The pin VC only answers polled queries, which cannot follow
@@ -174,9 +175,16 @@ begin
 
       set_divider(code);
 
-      -- 900: start bit precedes the data
+      -- 900: start bit precedes the data. The decoder takes the first 0 as
+      -- the start bit, so with data FF the start bit is the only 0 in the
+      -- frame: a missing or misplaced start bit gives no frame or wrong data.
       send_frame(x"55", d, cells, timing, found);
-      AffirmIf(id900, found and cells(0) = '0', "start bit is 0 before the data bits");
+      AffirmIf(id900, found and cells(0) = '0' and decode_byte(cells) = x"55",
+               "start bit is 0 before the data bits (data 55)");
+      send_frame(x"FF", d, cells, timing, found);
+      AffirmIf(id900, found and cells(0) = '0' and decode_byte(cells) = x"FF"
+                      and cells(9) = '1' and cells(10) = '1',
+               "start bit is the only 0 before data FF and the stop bits");
 
       for p in 0 to 7 loop
         pat := pick_pattern(p);
@@ -251,8 +259,63 @@ begin
       end loop;
     end procedure check_integrity;
 
+
+    -- Coverage pattern p: 0 00, 1 FF, 2 AA, 3 55, 4-11 walking one,
+    -- 12-19 walking zero, 20-27 random
+    impure function cov_pattern(p : integer) return std_logic_vector is
+      variable v : std_logic_vector(7 downto 0);
+    begin
+      case p is
+        when 0        => v := x"00";
+        when 1        => v := x"FF";
+        when 2        => v := x"AA";
+        when 3        => v := x"55";
+        when 4 to 11  => v := (others => '0'); v(p - 4)  := '1';
+        when 12 to 19 => v := (others => '1'); v(p - 12) := '0';
+        when others   => v := RV.RandSlv(0, 255, 8);
+      end case;
+      return v;
+    end function cov_pattern;
+
+    -- TC-LH5810-1504 (COV-005) : transmit data pattern coverage at Φ/1.
+    -- Each frame must have the start bit, the byte LSB first, two stop bits
+    -- and the bit timing, and TD must be set. Same models as TC-1503.
+    procedure test_1504 is
+      variable id : AlertLogIDType;
+      variable CovPat, CovBit : CoverageIDType;
+      variable cells  : std_logic_vector(10 downto 0);
+      variable timing, found, ok : boolean;
+      variable b, r : std_logic_vector(7 downto 0);
+    begin
+      id := NewID("TC-LH5810-1504");
+      CovPat := NewID("TC-LH5810-1504 TX pattern");
+      AddBins(CovPat, GenBin(0, 19));
+      CovBit := NewID("TC-LH5810-1504 TX bit x value");
+      AddCross(CovBit, GenBin(0, 7), GenBin(0, 1));
+      set_divider(CODE_1);
+      for p in 0 to 27 loop
+        b := cov_pattern(p);
+        send_frame(b, 1, cells, timing, found);
+        Read(CPURec, RS_IF_REG, r);
+        ok := found and decode_byte(cells) = b and cells(0) = '0' and cells(9) = '1'
+              and cells(10) = '1' and timing and r(3) = '1';
+        AffirmIf(id, ok, "TC-LH5810-1504 pattern " & integer'image(p) & ": byte " & to_hxstring(b) &
+                 ", decoded " & to_hxstring(decode_byte(cells)) & ", TD = " & to_string(r(3)));
+        if ok then
+          if p <= 19 then
+            ICover(CovPat, p);
+          end if;
+          for i in 0 to 7 loop
+            if b(i) = '1' then ICover(CovBit, (i, 1)); else ICover(CovBit, (i, 0)); end if;
+          end loop;
+        end if;
+      end loop;
+      AffirmIf(id, IsCovered(CovPat), "TC-LH5810-1504 representative patterns " & to_string(GetCov(CovPat), 1) & "%");
+      AffirmIf(id, IsCovered(CovBit), "TC-LH5810-1504 every data bit 0 and 1 " & to_string(GetCov(CovBit), 1) & "%");
+    end procedure test_1504;
   begin
-    RV.InitSeed("S09");
+    RV.InitSeed(seed_name("S09", SEED));
+    Log("Random seed: " & seed_name("S09", SEED), ALWAYS);
 
     -- Wait for reset to be released and some stabilization time
     WaitForClock(CPURec, 2);
@@ -272,6 +335,9 @@ begin
 
     -- Spec case 911: complete frame integrity at Φ/1
     check_integrity;
+
+    -- Coverage case 1504: transmit data patterns
+    test_1504;
 
     -- Extension: 900 to 904 at Φ/2 (not counted by the runner)
     run_basic("EXT-LH5810-", " Φ/2", CODE_2, 2);
