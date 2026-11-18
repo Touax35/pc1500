@@ -68,8 +68,6 @@ end entity LH5810;
 architecture RTL of LH5810 is
 
     signal chip_select : std_logic;
-    signal ME0_r       : std_logic;
-    signal ME1_r       : std_logic;
 
     -- registers
     signal G_REG   : std_logic_vector(7 downto 0);  -- RS=1001 clock/wait ctrl
@@ -124,10 +122,16 @@ architecture RTL of LH5810 is
     signal FX  : std_logic;
     signal FY  : std_logic;
 
-    -- Wait control
-    signal wait_cnt  : unsigned(3 downto 0) := (others => '0');
-    signal wait_tgt  : unsigned(3 downto 0);
-    signal in_wait   : std_logic := '0';
+    -- Wait controller (lh5810.pdf p.70, p.75, p.76, p.84). Not affected by
+    -- RESET (p.77 note: WAIT, DME0 and DME1 depend only on W0, ME0, W1, ME1).
+    type wait_state_t is (W_IDLE, W_COUNT, W_DONE);
+    signal wait_state : wait_state_t := W_IDLE;
+    signal wait_k     : integer range 0 to 15 := 0;   -- ΦOS rising edges since R1
+    signal wait_trig  : std_logic;    -- W0·ME0 + W1·ME1 + access to this chip
+    signal wait_n     : integer range 1 to 14;        -- tP + tA, in t
+    signal tp_whole   : integer range 1 to 2;         -- tP = tp_whole + 0.5 t
+    signal tp_done    : std_logic := '0';             -- end of tP reached
+    signal precharge  : std_logic;                    -- DME held low (tP)
 
     -- Edge detection
     signal irq_r  : std_logic := '0';
@@ -141,8 +145,6 @@ architecture RTL of LH5810 is
     signal d_drive   : std_logic;
 
     -- DME outputs
-    signal dme0_i    : std_logic := '0';
-    signal dme1_i    : std_logic := '0';
 
     -- Modulation clock for an F code: a divider tap, or 0 for an undefined code
     function mod_clock(code : std_logic_vector(2 downto 0); cnt : unsigned(11 downto 0))
@@ -187,50 +189,97 @@ begin
     PC <= OPC_REG;
 
     -- ============================================================
-    -- DME signals mirror ME with propagation delay (modelled combinatorially)
-    -- tD(DME0) ≤ 120 ns, tF(DME1) ≤ 120 ns  (AC table)
+    -- Wait controller (lh5810.pdf p.70, p.75, p.76, p.84)
+    --
+    -- t is one ΦOS period (p.76). The wait condition is W0·ME0 + W1·ME1
+    -- (p.75). An access to this chip (chip select, which includes ME0) also
+    -- gives a wait, of one CPU machine cycle, and this takes precedence over
+    -- W0/W1 (p.76 item 3).
+    --
+    --  * WAIT is active high. It rises as soon as the condition is 1.
+    --  * The counter starts at the first ΦOS rising edge with the condition
+    --    (R1). tP ends on the ΦOS falling edge tp_whole + 0.5 t after R1;
+    --    DME0/DME1 rise there. WAIT is released on the rising edge
+    --    R1 + (tP + tA). The CPU samples WAIT on ΦOS falling edges, so it
+    --    sees tP + tA wait cycles, or one for an access to this chip.
+    --  * After the release, WAIT stays low until the condition goes to 0.
+    --  * DMEi = MEi, except that it is held low during tP of a W0/W1 wait
+    --    on channel i (precharge). With no wait condition, or during an
+    --    access to this chip, DMEi follows MEi.
+    --
+    --  G7 G6 G5 | tP   | tA    | tP + tA
+    --   0  0  0 | 2.5t | 11.5t | 14t
+    --   0  0  1 | 2.5t |  6.5t |  9t
+    --   0  1  0 | 2.5t |  3.5t |  6t
+    --   0  1  1 | 2.5t |  2.5t |  5t
+    --   1  0  0 | 1.5t | 12.5t | 14t
+    --   1  0  1 | 1.5t |  7.5t |  9t
+    --   1  1  0 | 1.5t |  4.5t |  6t
+    --   1  1  1 | 1.5t |  3.5t |  5t
     -- ============================================================
-    DME_proc: process(PHI_OS, RESET)
+    wait_trig <= (W0 and ME0) or (W1 and ME1) or chip_select;
+
+    tp_whole <= 2 when G_REG(7) = '0' else 1;
+
+    with G_REG(7 downto 5) select
+        wait_n <= 14 when "000" | "100",
+                   9 when "001" | "101",
+                   6 when "010" | "110",
+                   5 when others;
+
+    wait_rise_proc: process(PHI_OS)
+        variable target : integer range 1 to 14;
     begin
         if rising_edge(PHI_OS) then
-            ME0_r <= ME0;
-            ME1_r <= ME1;
-            DME0 <= ME0_r;
-            DME1 <= ME1_r;
+            if chip_select = '1' then
+                target := 1;            -- one machine cycle for this chip
+            else
+                target := wait_n;
+            end if;
+            case wait_state is
+                when W_IDLE =>
+                    if wait_trig = '1' then
+                        wait_state <= W_COUNT;  -- R1
+                        wait_k     <= 0;
+                    end if;
+                when W_COUNT =>
+                    if wait_trig = '0' then
+                        wait_state <= W_IDLE;
+                    elsif wait_k + 1 >= target then
+                        wait_state <= W_DONE;   -- WAIT released
+                    else
+                        wait_k <= wait_k + 1;
+                    end if;
+                when W_DONE =>
+                    if wait_trig = '0' then
+                        wait_state <= W_IDLE;
+                    end if;
+            end case;
         end if;
-    end process;
+    end process wait_rise_proc;
 
-    -- ============================================================
-    -- Wait control logic
-    -- WAIT asserted when (W0·ME0 + W1·ME1) = '1'
-    -- Wait duration programmed by G[7:5] (tA and tP)
-    -- ============================================================
-
-    -- Decode wait target cycles from G[7:5]
-    --  G7 G6 G5 | tP    | tA
-    --   0  0  0 | 2.5t  | 11.5t
-    --   0  0  1 | 2.5t  |  6.5t
-    --   0  1  0 | 2.5t  |  3.5t
-    --   0  1  1 | 2.5t  |  2.5t
-    --   1  0  0 | 1.5t  | 12.5t
-    --   1  0  1 | 1.5t  |  7.5t
-    --   1  1  0 | 1.5t  |  4.5t
-    --   1  1  1 | 1.5t  |  3.5t
-    -- (t = CPU operating frequency period)
-    process(G_REG)
+    -- End of tP: the ΦOS falling edge tp_whole + 0.5 t after R1
+    wait_fall_proc: process(PHI_OS)
     begin
-        case G_REG(7 downto 5) is
-            when "000" => wait_tgt <= to_unsigned(11, 4);
-            when "001" => wait_tgt <= to_unsigned(6,  4);
-            when "010" => wait_tgt <= to_unsigned(3,  4);
-            when "011" => wait_tgt <= to_unsigned(2,  4);
-            when "100" => wait_tgt <= to_unsigned(12, 4);
-            when "101" => wait_tgt <= to_unsigned(7,  4);
-            when "110" => wait_tgt <= to_unsigned(4,  4);
-            when "111" => wait_tgt <= to_unsigned(3,  4);
-            when others => wait_tgt <= (others => '0');
-        end case;
-    end process;
+        if falling_edge(PHI_OS) then
+            if wait_state = W_IDLE then
+                tp_done <= '0';
+            elsif wait_state = W_COUNT and wait_k = tp_whole then
+                tp_done <= '1';
+            end if;
+        end if;
+    end process wait_fall_proc;
+
+    WAIT_OUT <= '1' when wait_trig = '1' and wait_state /= W_DONE else '0';
+
+    -- Precharge: a W0/W1 wait is running and tP has not ended. During an
+    -- access to this chip its own one-cycle wait replaces the W0/W1 wait,
+    -- so there is no precharge and DME0/DME1 follow ME0/ME1 (owner
+    -- decision, specification open point 15).
+    precharge <= '1' when wait_state /= W_DONE and tp_done = '0' and chip_select = '0' else '0';
+
+    DME0 <= ME0 and not (W0 and precharge);
+    DME1 <= ME1 and not (W1 and precharge);
 
     -- ============================================================
     -- Main clocked process (rising edge of ΦOS)
@@ -261,8 +310,6 @@ begin
             SX0         <= '1';          -- SD0 high during reset
             serial_clk  <= '0';
             serial_clk_r <= '0';
-            wait_cnt    <= (others => '0');
-            in_wait     <= '0';
             irq_r       <= '0';
             pb7_r       <= '0';
             cl1_r       <= '0';
@@ -318,20 +365,6 @@ begin
                 when others => null;
             end case;
 
-            -- Wait control
-            if in_wait = '1' then
-                if wait_cnt >= wait_tgt then
-                    in_wait  <= '0';
-                    wait_cnt <= (others => '0');
-                else
-                    wait_cnt <= wait_cnt + 1;
-                end if;
-            else
-                if ((W0 and ME0) or (W1 and ME1)) = '1' then
-                    in_wait  <= '1';
-                    wait_cnt <= (others => '0');
-                end if;
-            end if;
 
             -- ============================================================
             -- OPC register is latched from the data bus on the falling edge of PΦ
@@ -526,12 +559,6 @@ begin
     SD0 <= SX0 when F_REG(6) = '0'
            else (SX0 and FX) or ((not SX0) and FY);
 
-    -- ============================================================
-    -- Wait output
-    -- Active (low) when internal wait counter running
-    -- When CPU accesses I/O controller: single-cycle wait automatically
-    -- ============================================================
-    WAIT_OUT <= '0' when in_wait = '1' else '1';
 
     -- ============================================================
     -- Interrupt output (INT_OUT)
