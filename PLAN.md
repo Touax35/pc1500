@@ -60,13 +60,13 @@ These come from reading `src/LH5810.vhd`. None is proven yet. Each becomes real 
 | F register | Has a read path the specification does not define. | — | 1 |
 | Reset: divider | Clears the divider on RESET. | REQ-1012 | 3 |
 | Reset: SD0, CL0 | SD0 is not driven until the first clock after reset. CL0 is high-Z when G4 = 0. | REQ-1010, 1011 | 3 |
-| Reset: duration | Asynchronous, takes effect at once. No three-cycle condition. | REQ-1001 | 3 |
+| Reset: duration | Asynchronous, takes effect at once. No three-cycle condition. REQ-1001 is obsolete (2026-11-18), so this is not a gap. | REQ-1001 (obsolete) | — |
 | IF0/IF1 set | Set only when the matching MSK bit is 1. | REQ-0402 | 4 |
 | PB7 interrupt | Not limited to PB7 in input mode. | REQ-0405 | 4 |
 | INT level | Idles high. Decided: INT is low after reset (D7). | REQ-1009 | 3 |
 | Clock source | G3 = 1 only releases CL0. No external clock path. | REQ-0504 | 5 |
 | Serial receive | Sampled SD1 on the CL1 **falling** edge, seen through ΦOS. U loaded one CL1 edge after the eighth bit. Both fixed in phase 7. | REQ-0704, 0707 | 7 |
-| Modulation | F6, FX and FY are stored but unused. | REQ-0901–0906 | 8 |
+| Modulation | F6, FX and FY were stored but unused. Fixed in phase 8. | REQ-0901–0906 | 8 |
 | Wait control | One counter for tP and tA. WAIT is registered, not `W0·ME0 + W1·ME1`. No self-access wait. | REQ-0601–0614 | 9 |
 | DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. | REQ-0611–0613 | 9 |
 
@@ -139,15 +139,15 @@ Deferred, because the exit criterion does not need them:
 
 ### Phase 1 — CPU interface, data bus, register map and decode
 
-**Status: done (2026-11-12). 34 of 36 test cases implemented and passing; TC-106 and TC-1300 deferred. All 51 test cases in the current regression pass (phase 1 and phase 2 together).**
+**Status: done (2026-11-12). 34 of 36 test cases implemented and passing at first; TC-106 and TC-1300 were added on 2026-11-18, so all 36 now pass.**
 
 Implemented and passing (section runs `S01`, `S12`, `S13`, `S14`):
-- 100–105, 107–117 (17 of 18; 106 deferred)
+- 100–117 (18 of 18)
 - 1200–1203 (4 of 4)
-- 1301–1307 (7 of 8; 1300 deferred)
+- 1300–1307 (8 of 8)
 - 1400–1405 (6 of 6)
 
-Deferred to phase 8: TC-LH5810-106 and TC-LH5810-1300, both F-register tests. F has no observable effect until the modulation functions are tested.
+TC-LH5810-106 and TC-LH5810-1300 (F register) were first deferred to phase 8, on the grounds that F had no observable effect before modulation. They were added on 2026-11-18 using F readback: lh5810.pdf p.72 says F "can read/write data when the register is selected (0111)", although the operation table on p.74 lists only the write. Bit 7 is "X" in the PDF and is not checked. Mutation-checked: dropping F3 on write fails 106 and 1300; a G write that also loads F fails 106.
 
 Decisions applied:
 - **D8 (PΦ latch):** OPC is latched on the PΦ falling edge. The RTL samples PΦ on each ΦOS rising edge and latches D when PΦ has just fallen. The VC holds D for one more clock after PΦ falls.
@@ -192,7 +192,7 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 3 — Reset and initial states
 
-**Status: done (2026-11-12). 12 test cases pass; TC-1112 is informational (logs only, no verdict).** RTL changes in `src/LH5810.vhd`: the divider is not reset (REQ-1012); SD0, INT and CL0 take their reset levels (high, low, low) while RESET is held (lh5810.pdf p.77). Mutation-checked: restoring the divider reset fails TC-1111, and removing the INT rule fails TC-1108. Not done: the three-cycle reset condition (REQ-1001). Reset is asynchronous, which the tests accept, and TC-1112 has no normative check.
+**Status: done (2026-11-12). 12 test cases pass; TC-1112 is informational (logs only, no verdict).** RTL changes in `src/LH5810.vhd`: the divider is not reset (REQ-1012); SD0, INT and CL0 take their reset levels (high, low, low) while RESET is held (lh5810.pdf p.77). Mutation-checked: restoring the divider reset fails TC-1111, and removing the INT rule fails TC-1108. REQ-1001 (three-cycle reset condition) was made obsolete by the owner on 2026-11-18: the minimum is a condition on the RESET input, not a behaviour to implement. Reset stays asynchronous. TC-1100 now references REQ-1002 to 1004, and TC-1112 has no normative check.
 
 | Suite section | Test cases |
 |---|---|
@@ -204,7 +204,7 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 4 — Interrupt controller
 
-**Status: done (2026-11-13). 7 of 9 test cases pass; TC-LH5810-502 (RD) was added in phase 7 (2026-11-15) and passes. TC-LH5810-503 (TD) is still not implemented. Both were deferred to phases 7 and 6 respectively, as they need a verified serial RX/TX path to set RD/TD (hardware-set only, REQ-0409).** TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
+**Status: done. All 9 test cases pass. 500, 501 and 504–506 were done on 2026-11-13. TC-LH5810-502 (RD) was added in phase 7 (2026-11-15). TC-LH5810-503 (TD) was added on 2026-11-18. RD and TD are set only by hardware (REQ-0409), so 502 and 503 waited for a verified serial RX/TX path.** TC-503 sends a frame at Φ/128 with MSK3=1. It checks four things: INT asserts exactly 11 bit cells after the start bit appears on SD0, the mask gates INT but not TD, and a write to L clears TD and releases INT. Mutation-checked against three faults, which all fail 503: INT gated by MSK2 instead of MSK3, TD never set, and TD set one cell early (at the start of the second stop bit). TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
 
 Files: `TC_LH5810_S05.vhd` (new), `cfg_S05` in `tb/LH5810/tb_configs.vhd`, `S05` added to `SECTION_RUNS` in `tools/run_tests.sh`.
 
@@ -302,7 +302,7 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 | 502 | With MSK2 = 1, a completed reception asserts INT. MSK2 = 0 releases it while RD stays 1. Reading U releases it. |
 
 - **Receive stop bits (specification open point 1): still open.** The PDF gives no count and the RTL does not check the stop bit. TC-805 shows that one stop bit is enough (two frames back to back) and that a longer idle time is accepted. It does not show that a missing stop bit is rejected, because no requirement or PDF text defines that.
-- **Not done:** TC-LH5810-503 (TD interrupt source) remains from phase 6.
+- TC-LH5810-503 (TD interrupt source), left over from phase 6, was added on 2026-11-18 (see phase 4).
 - **Exit:** 9 test cases pass.
 
 ### Phase 8 — Serial modulation
@@ -311,8 +311,25 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 |---|---|
 | 10. Serial Modulation / Cassette Interface | 1000–1005 (6) |
 
-- **Testbench:** reference model of `SD0 = SX0·FX + /SX0·FY`; clock monitor reused for FX and FY.
-- **RTL (expected):** new FX and FY dividers and the output selector. This is new logic, not a correction.
+**Status: done (2026-11-18). All 6 test cases pass.** Full regression: 106 suite test cases and the five legacy runs pass.
+
+- **Testbench:** `TC_LH5810_S10.vhd`, run `S10`.
+  - The transmit clock is Φ/4096, so each bit cell holds at least three periods of the slowest carrier.
+  - A cell monitor splits SD0 at the CL0 rising edges. It ignores 4 ΦOS cycles at each cell boundary and measures the SD0 rising-edge period inside each cell. An FX period decodes as 1, FY as 0, anything else as X.
+  - The decoded frame must be start, 8 data bits LSB first, then 2 stop bits.
+  - With FX = FY the equation reduces to SD0 = FX, so SD0 must be one unbroken carrier across the frame, cell boundaries included.
+  - TC-1004 has a 5×5 `CoveragePkg` cross; a bin is covered only when its pair passed.
+  - TC-1001 uses the frame drawn on lh5810.pdf p.69, data 0x16.
+- **RTL changes** (`src/LH5810.vhd`):
+  - The internal transmit data is now `SX0` (the PDF's SXO). The pin is `SD0 = SX0` when F6 = 0, and `SX0·FX + /SX0·FY` when F6 = 1.
+  - FX and FY are taps of the internal divider: bits 5 to 9 for Φ/64 to Φ/1024.
+  - The divider now counts on every ΦOS cycle. Before, it stopped when G selected Φ/1 or Φ/2.
+- **Choices the PDF does not settle.** These are recorded in the specification's open points, items 10 to 13, and were approved by the owner on 2026-11-18:
+  - F codes 101–111 give a steady 0.
+  - FX and FY are 50 % duty square waves; the tests check only the period.
+  - FX, FY and the transmit clock share one divider, so the RS=0100 operation also restarts FX and FY.
+  - In modulated mode the idle line carries FX, as the equation gives for SX0 = 1.
+- **Mutation-checked:** seven faults, each failing at least one case. See `BUILD.md`, fault injection (phase 8).
 - **Exit:** 6 test cases pass.
 
 ### Phase 9 — WAIT controller and slow memory interface
@@ -367,6 +384,8 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 - **D8 (PΦ latch):** OPC latches on every PΦ falling edge.
 - **D9 (chip select):** ME0 stays in the chip select with CS and the other select signals. ME1 is not used for chip select. The RTL already matches this.
 - **D11 (packages):** use the packages in the vendored OSVVM, and update the verification plan to match.
+- **Modulation choices (2026-11-18):** specification open points 10 to 13 are approved as implemented. Undefined F codes 101–111 give 0. FX and FY are 50 % square waves. FX, FY and the transmit clock share one divider, so RS=0100 also restarts FX and FY. In modulated mode the idle line carries FX.
+- **REQ-1001 (2026-11-18):** obsolete. The three-cycle minimum on RESET is an input condition, not a behaviour to implement.
 - **D1–D6, D10, D12:** not yet confirmed by the owner. The recommendations in section 4 apply.
 
 ## 9. Open questions

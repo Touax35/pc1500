@@ -1,6 +1,6 @@
 # T5810 Build and Simulation
 
-Status (2026-11-15): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 97 suite test cases in 12 sections, and the five legacy runs. The other 33 suite test cases are not implemented or are informational; see `PLAN.md`.
+Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 106 suite test cases in 13 sections, and the five legacy runs. The other 24 suite test cases are not implemented or are informational; see `PLAN.md`.
 
 ## Tools
 
@@ -17,11 +17,12 @@ Status (2026-11-15): the build works with GHDL 6.0.0 and `--std=08`. The full re
 | `tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S09`, … `cfg_TC_004`). |
 | `tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
 | `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` (the ports every section uses). Its legacy architecture is `UartTest1`. |
-| `tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506 (503 not implemented), 600–610. |
+| `tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506, 600–610. |
 | `tb/TestCtrl/TC_LH5810_S08.vhd` | Section 8 (serial reception), test cases 800–807. |
 | `tb/TestCtrl/TC_LH5810_S09.vhd` | Section 9 (serial transmission), test cases 900–911. |
+| `tb/TestCtrl/TC_LH5810_S10.vhd` | Section 10 (serial modulation), test cases 1000–1005. |
 | `tb/TestCtrl/TC_LH5810_S11.vhd` | Section 11 (CPU bus and register access), test cases 1100–1112. |
-| `tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1301–1307, 1400–1405. |
+| `tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1300–1307, 1400–1405. |
 | `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
 | `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
 | `tools/run_tests.sh` | The regression runner. |
@@ -38,7 +39,7 @@ tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
 
 The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by git). It then elaborates and runs one configuration per run.
 
-- **Section runs** (`S01` … `S06`, `S08`, `S09`, `S11` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
+- **Section runs** (`S01` … `S06`, `S08` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
 - **Legacy runs** (`UartTest1`, `TC_001` … `TC_004`) report one verdict per run.
 - The summary lists the suite test cases from `doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
 
@@ -58,28 +59,28 @@ All options: `--std=08 -frelaxed`. OSVVM prints many `-Whide` warnings; they are
 
 ## Results
 
-Full regression run on 2026-11-15, GHDL 6.0.0, `--std=08`. Exit status 0. 102 passed, 0 failed.
+Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 111 passed, 0 failed.
 
 | Run | Test cases | Result |
 |---|---|---|
-| `S01` | 100–105, 107–117 (17) | all pass |
+| `S01` | 100–117 (18) | all pass |
 | `S02` | 200–205 (6) | all pass |
 | `S03` | 300, 301, 304 (3) | all pass |
 | `S04` | 400–402 (3) | all pass |
-| `S05` | 500, 501, 502, 504, 505, 506, and 302, 303 (8) | all pass |
+| `S05` | 500–506, and 302, 303 (9) | all pass |
 | `S06` | 600–610 (11) | all pass |
 | `S08` | 800–807 (8) | all pass |
 | `S09` | 900–911 (12) | all pass |
+| `S10` | 1000–1005 (6) | all pass |
 | `S11` | 1100–1111 (12) | all pass |
 | `S12` | 1200–1203 (4) | all pass |
-| `S13` | 1301–1307 (7) | all pass |
+| `S13` | 1300–1307 (8) | all pass |
 | `S14` | 1400–1405 (6) | all pass |
 | `UartTest1`, `TC_001` … `TC_004` | legacy | pass |
 
-Not run, as the runner lists them (33 cases):
+Not run, as the runner lists them (24 cases):
 
-- **Not implemented:** TC-LH5810-503 (TD interrupt source), 700–713 (wait controller, phase 9), 1000–1005 (serial modulation, phase 8), 1500–1508 (coverage models, section 15).
-- **Deferred to phase 8:** TC-LH5810-106 (F write) and TC-LH5810-1300 (F writable). F has no observable effect before the modulation functions are implemented.
+- **Not implemented:** 700–713 (wait controller, phase 9), 1500–1508 (coverage models, section 15).
 - **Informational:** TC-LH5810-1112 (reset duration) logs only and has no verdict.
 
 ### Fault injection (phase 1)
@@ -118,6 +119,36 @@ Each fault was injected into a copy of the RTL receive block, then S08 was run. 
 | RD not set | 800, 802, 804–807 |
 | Seven data bits instead of eight | 800–807 |
 | MSB first | 800–803, 805–807 |
+
+### Fault injection (2026-11-18: TC-503, 106, 1300)
+
+Each fault was injected into a copy of `src/LH5810.vhd`, then S01, S05 and S13 were run.
+
+| Injected fault | Failing test cases |
+|---|---|
+| INT gated by MSK2 instead of MSK3 for TD | 503 |
+| TD never set | 105, 110, 503 |
+| TD set one bit cell early (start of the second stop bit) | 503 |
+| F3 not stored on an F write | 106, 1300 |
+| A G write also loads F | 106 |
+
+TC-106 and TC-1300 check F by readback (lh5810.pdf p.72). Bit 7 is "X" in the PDF and is not checked.
+
+### Fault injection (phase 8)
+
+Each fault was injected into a copy of `src/LH5810.vhd`, then S10 was run.
+
+| Injected fault | Failing test cases |
+|---|---|
+| FX and FY swapped in the SD0 equation | 1001–1005 |
+| F6 ignored, always modulated | 1000, 1001 |
+| F6 ignored, never modulated | 1001–1005 |
+| FX/FY code 000 gives Φ/32 instead of Φ/64 | 1001–1005 |
+| FX/FY code 100 gives Φ/2048 instead of Φ/1024 | 1002–1005 |
+| FY decoded from F4:F2 instead of F5:F3 | 1001–1005 |
+| FY in antiphase to FX (same rate) | 1004, 1005 |
+
+The antiphase fault is caught only by the FX = FY checks, which require SD0 to stay one clean carrier across the cell boundaries.
 | Start-bit clock shifted in as data | 800–807 |
 | Read of U does not clear RD | 804, 806 |
 | RD removed from the INT equation | 502 |
@@ -166,3 +197,4 @@ The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) faile
 | Sequence library and `new_test_runner` | Each section's test process runs its procedures in order. No sequence library, no test runner. | Same as above. The runner is `tools/run_tests.sh`, outside the simulation. |
 | Test-only signals observed via TLM | Pins through the pin VC, except SD0 and CL0 for S09 (ports). | See Pin access above. |
 | Serial frame check by a monitor or independent decoder (TX-EDGE-001) | The S09 decoder runs in the test process and reads SD0 and CL0. There is no separate decoder component. | Keeps the frame check next to the test that needs it. |
+| Cycle-accurate modulation reference model (TC-1005) | S10 checks the equation without modelling the divider phase: each bit cell must carry the FX period for a 1 and the FY period for a 0, and with FX = FY SD0 must be one unbroken carrier across the frame. | The phase of FX and FY against CL0 is internal to the divider and not defined by the PDF. |

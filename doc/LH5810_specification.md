@@ -530,6 +530,7 @@ Terminal states after the reset are as shown in the table below.
 **NOTE:** WAIT, DME0, and DME1 are outputs dependent on W0, ME0, W1, and ME1, and do not have any connection with reset.
 
 - The clock divider is not reset by RESET. It can be reset only by the divider-reset operation (CS2:CS0=011, RS3:RS0=0100, R/W=0; §3-4-1) (REQ-LH5810-1012, REQ-LH5810-1313; TC-LH5810-1111).
+- REQ-LH5810-1001 (internal reset after at least three ΦOS cycles) is obsolete (owner decision, 2026-11-18). The three-cycle minimum is a condition on the RESET input, not a behaviour the controller implements: the RTL resets asynchronously. The reset effects are required by REQ-LH5810-1002 to 1004 and 1012.
 - RESET held high for fewer than three ΦOS cycles: behaviour is undefined (REQ-LH5810-1013). The PDF does not state this; the test suite treats it as informational only (TC-LH5810-1112).
 
 ### 3-4-5. Interrupt operation
@@ -787,6 +788,10 @@ These are points the PDF does not settle, or where the other documents disagree 
 7. **Requirement numbering.** REQ-LH5810-1207 and REQ-LH5810-1209 do not exist in the requirements file.
 8. **Audit coverage.** The audit workbook analyses 142 requirements. The requirements file has 147. The workbook omits REQ-LH5810-1313 and REQ-LH5810-1318 to 1321.
 9. **Verification plan counts.** The per-block counts in Appendix A of the verification plan do not match the requirements file. Port A/B/C is listed as 29 but has 21 IDs; Serial RX is listed as 20 but has 10; Serial TX is listed as 20 but has 11; Register Map/Decode is listed as 20 but has 32. The total is given as "~142" but the file has 147.
+10. **Undefined F codes.** lh5810.pdf p.72 defines FX and FY codes 000 to 100 only. The RTL gives a steady 0 for codes 101 to 111. No test uses them. **Decided (owner, 2026-11-18): keep this behaviour.**
+11. **FX and FY waveform.** The PDF gives the rates of FX and FY, not their duty cycle or their phase relative to CL0. The RTL uses 50 % square waves from the internal divider. The tests check only the rising-edge to rising-edge period, and that SD0 is one unbroken carrier when FX = FY. **Decided (owner, 2026-11-18): keep this behaviour.**
+12. **Shared divider.** FX, FY and the transmit clock come from one divider in the RTL, so the RS=0100 operation ("resets the divider") also restarts FX and FY. The PDF does not say whether the modulation clocks use the same divider. **Decided (owner, 2026-11-18): keep this behaviour.**
+13. **Modulated idle line.** With F6 = 1 and no transmission, SX0 = 1, so the equation gives SD0 = FX. The RTL follows the equation. The PDF waveform on p.69 does not show the idle line clearly, and no test checks it. **Decided (owner, 2026-11-18): keep this behaviour.**
 
 ## Requirement traceability
 
@@ -802,6 +807,6 @@ Requirement and test-case IDs are from `LH5810_requirements.md` and `LH5810_Test
 | §3-3-2 ⑨ F; §3-2 item 5D cassette | REQ-LH5810-0007, 0901–0906, 1201, 1303 | TC-LH5810-106, 1000–1005, 1300 |
 | L and U registers; §3-4-3 serial receive | REQ-LH5810-0003–0006, 0701–0710, 1302 | TC-LH5810-102–104, 800–807, 1401 |
 | §3-4-1 transmit; TD | REQ-LH5810-0801–0811 | TC-LH5810-105, 900–911, 904 |
-| §3-4-4 reset | REQ-LH5810-0107–0108, 0208–0209, 0304, 1001–1013 | TC-LH5810-204, 304, 402, 1100–1112, 1508 |
+| §3-4-4 reset | REQ-LH5810-0107–0108, 0208–0209, 0304, 1002–1013 (1001 obsolete) | TC-LH5810-204, 304, 402, 1100–1112, 1508 |
 | §3-3-3 pins and §3-4-1 CPU bus | REQ-LH5810-0001–0002, 1101–1102, 1301 | TC-LH5810-100–101, 1200–1203, 1400 |
 | §3-4-1 operation decode | REQ-LH5810-1301–1321 | TC-LH5810-1400–1405 |
