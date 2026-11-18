@@ -52,23 +52,25 @@ Each item blocks the listed test cases. D7, D8, D9 and D11 are decided by the pr
 
 ## 5. Suspected RTL gaps
 
-These come from reading `src/LH5810.vhd`. None is proven yet. Each becomes real only when its test fails.
+These came from reading `src/LH5810.vhd`. Each became real only when its test failed. Status at sign-off (2026-11-18) is in the table; the last four rows were found by the phase 10 coverage tests and the mutation sweep.
 
 | Area | What the RTL does today | Requirement | Phase |
 |---|---|---|---|
 | PΦ latch | Samples `P_PHI` level on each ΦOS edge (line 317), not on the falling edge. Decided: latch on the PΦ falling edge (D8). | REQ-0303, 1312 | 1 |
-| F register | Has a read path the specification does not define. | — | 1 |
+| F register | Has a read path. lh5810.pdf p.72 says F is read/write at RS=0111, so the read is kept and TC-106/1300 use it. | REQ-0007, 1201 | 1 |
 | Reset: divider | Clears the divider on RESET. | REQ-1012 | 3 |
 | Reset: SD0, CL0 | SD0 is not driven until the first clock after reset. CL0 is high-Z when G4 = 0. | REQ-1010, 1011 | 3 |
 | Reset: duration | Asynchronous, takes effect at once. No three-cycle condition. REQ-1001 is obsolete (2026-11-18), so this is not a gap. | REQ-1001 (obsolete) | — |
-| IF0/IF1 set | Set only when the matching MSK bit is 1. | REQ-0402 | 4 |
+| IF0/IF1 set | Was set only when the matching MSK bit is 1. lh5810.pdf p.71 sets the flag on the edge; the mask gates only INT. Fixed in phase 10 (TC-1502 failed). | REQ-0402, 0403 | 10 |
 | PB7 interrupt | Not limited to PB7 in input mode. | REQ-0405 | 4 |
 | INT level | Idles high. Decided: INT is low after reset (D7). | REQ-1009 | 3 |
-| Clock source | G3 = 1 only releases CL0. No external clock path. | REQ-0504 | 5 |
+| Clock source | G3 = 1 only released CL0; the transmitter still ran from ΦOS. Fixed in phase 10: a second divider counts CL0 rising edges (TC-1505 failed). | REQ-0504 | 10 |
 | Serial receive | Sampled SD1 on the CL1 **falling** edge, seen through ΦOS. U loaded one CL1 edge after the eighth bit. Both fixed in phase 7. | REQ-0704, 0707 | 7 |
 | Modulation | F6, FX and FY were stored but unused. Fixed in phase 8. | REQ-0901–0906 | 8 |
 | Wait control | One counter for tP and tA. WAIT was registered and active low, not `W0·ME0 + W1·ME1`. No self-access wait. Fixed in phase 9. | REQ-0601–0614 | 9 |
 | DME0/DME1 | A two-cycle delayed copy of ME, with no precharge shaping. Fixed in phase 9. | REQ-0611–0613 | 9 |
+| OPB input capture | A PB read did not load the input pins into OPB (OPA did). lh5810.pdf p.72: OPB "has the same function as the OPA register". Fixed in phase 10 (TC-300 failed). | REQ-0203 | 10 |
+| IRQ/PB7 edge after reset | The edge samples were reset to 0, so IRQ held high across a reset set IF0 after it. The samples now follow the pins during reset. Fixed in phase 10 (TC-1508 failed). | REQ-0402, 1002 | 10 |
 
 ## 6. Testbench infrastructure (phase 0)
 
@@ -370,10 +372,33 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 |---|---|
 | 15. Cross-Functional OSVVM Coverage | 1500–1508 (9) |
 
-- **Testbench:** one `CoveragePkg` model per test case, sampled by the monitors added in earlier phases. Bins as the suite defines them: operation table entries, port directions, interrupt source × mask, RX and TX data patterns, G3 × G2:G0, G7:G5 × ME channel, FX × FY, reset states.
-- Run the full regression with random seeds varied.
-- Produce the traceability table: 147 requirement IDs against test cases and verdicts.
-- Update `BUILD.md`, the specification's open points, and the verification plan (D11).
+**Status: done (2026-11-18). All 9 test cases pass; all done criteria in section 1 hold.** Full regression: 129 suite test cases and the five legacy runs pass; TC-1112 is informational.
+
+- **Coverage cases.** Each one runs in the section that already has its stimulus, so no machinery is duplicated:
+  - 1500 in S14: the 20 operation-table entries, 4 hits each, drawn by OSVVM intelligent coverage and checked against a register reference model.
+  - 1501 in S13: port × bit × direction, and port × representative pattern.
+  - 1502 in S05: interrupt source × mask.
+  - 1503 in S08 and 1504 in S09: receive and transmit patterns, plus data bit × value.
+  - 1505 in S06: G3 × G2:G0, checked through transmitted frames.
+  - 1506 in S07: G7:G5 × ME channel.
+  - 1507 in S10: FX × FY.
+  - 1508 in S11: seven reset configurations × seven pins, plus divider retention.
+
+  A bin is sampled only when its check passed, and every model must reach 100 % (D12).
+- **RTL gaps found and fixed (test first).** See section 5 for the details of each:
+  - OPB input capture (TC-300);
+  - IF0/IF1 set regardless of the mask (TC-1502);
+  - the external CL0 transmit clock for G3 = 1 (TC-1505);
+  - the IRQ/PB7 edge seen after a reset (TC-1508).
+- **Random seeds.** `tools/run_tests.sh -s N` passes the generic `SEED` to every section, which seeds with `"Snn_N"`; each section logs its seed name. The full regression passes with seed variants 1, 2 and 3 as well as the default.
+- **Mutation sweep** (done criterion 4). `tools/mutation_sweep.py` runs 84 single-fault mutants of `src/LH5810.vhd` through the full regression in private build directories. The first sweep left three mutants alive and one test case (TC-900) killed by none. Each finding was a weak test, not an RTL bug:
+  - **TC-101** never deselected the chip. The CPU bus VC gains `OPT_SELECT`, and TC-101 now checks all 15 non-selecting CS0/CS1/CS2/ME0 combinations.
+  - **TC-1111 and TC-1508** timed the divider through a pin-VC counter that counted the CL0 output being enabled, so dt was always 0 and the check could not fail. They now time real 0↔1 transitions on `CL0Obs`.
+  - **TC-900** defined the start bit as the first 0, which made its check true by construction. It now also sends FF, where the start bit is the only 0.
+
+  The final sweep kills all 84 mutants, and every normative test case fails on at least one of them (`doc/LH5810_mutation_report.md`).
+- **Traceability** (done criterion 6). `tools/gen_traceability.py` writes `doc/LH5810_traceability.md` from the requirements, the suite and a regression log. All 145 normative requirements are linked to passing test cases. Seventeen suite cases have no Reference line; their links are derived from the objective and marked (d).
+- **Verification plan** (D11). `doc/LH5810_Verification Plan.md` version 2.0 names the vendored OSVVM packages, describes the testbench as built, uses the 100 % goal (D12) and gives the per-block counts from the requirements file, which closes specification open point 9.
 - **Exit:** all done criteria in section 1 hold.
 
 ## 8. Test case count by phase

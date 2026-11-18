@@ -2,216 +2,161 @@
 
 | **Document ID** | VP-LH5810-OSVVM-001 |
 |-----------------|---------------------|
-| **Version**     | 1.0                 |
-| **Date**        | 2024-05-23          |
-| **Framework**   | OSVVM (Open Source VHDL Verification Methodology) |
-| **Scope**       | RTL Functional & Timing Verification of LH5810/LH5811 I/O Port Controller using VHDL/OSVVM |
+| **Version**     | 2.0                 |
+| **Date**        | 2026-11-18          |
+| **Framework**   | OSVVM (Open Source VHDL Verification Methodology), vendored in `vendor/OsvvmLibraries` |
+| **Scope**       | RTL functional and timing verification of the LH5810/LH5811 I/O port controller (`src/LH5810.vhd`) |
+
+**Change from version 1.0 (decision D11, `PLAN.md`).** Version 1.0 named OSVVM packages and classes that do not exist in OSVVM (`osvvm_pkg`, `CovModelPkg`, `CovFsmPkg`, `CovExprPkg`, `CovStatePkg`, `agent_tlm_generic`, `TestRunner`, `SequenceLibrary`, `Mailbox`, `Semaphore`). This version names the packages of the vendored OSVVM and describes the testbench as built. The coverage goal is 100 % of the defined bins (decision D12; version 1.0 said both 98 % and 100 %).
 
 ---
 
-## 1. Overview & Objectives
-This verification plan defines the OSVVM-based testbench architecture, coverage model, sequence composition, and execution strategy to ensure the LH5810/LH5811 RTL design fully satisfies all functional requirements (`LH5810_requirements.md`) and adheres to timing/behavioral specifications (`LH5810_specification.md`).
+## 1. Overview and objectives
 
-**Primary Objectives:**
-- Verify CPU register access, decode logic, bus arbitration, and flag lifecycle using OSVVM TLM architecture.
-- Validate bidirectional port control (DDA/DDB direction, High-Z, latching on PΦ) with generic driver/monitor agents.
-- Confirm interrupt generation, masking matrix (`MSK`), edge detection, and IF0/IF1 clear via CPU write sequences.
-- Verify clock division ratios, source switching (`G3`), output enable (`G4`), and WAIT controller timing (`tP`, `tA`).
-- Ensure serial RX/TX framing, CL1/CL0 sampling alignment, RD/TD flag behavior, and cassette modulation equation validation.
-- Confirm post-reset pin states, register initialization, and divider retention using OSVVM `TestRunner` reset sequences.
+This plan defines how the LH5810 RTL is shown to meet the functional requirements (`LH5810_requirements.md`) and the behaviour in the specification (`LH5810_specification.md`). Where documents disagree, `lh5810.pdf` is authoritative.
+
+Objectives:
+- CPU register access, operation decode, data bus and flag lifecycle.
+- Ports PA and PB (direction, high impedance, input capture into OPA/OPB) and port PC with the PΦ latch.
+- Interrupt sources IRQ, PB7, RD and TD, the MSK mask and IF0/IF1 clear by CPU write.
+- Clock source (G3), divider ratios (G2:G0), clock output (G4).
+- WAIT controller timing (tP, tA), DME0/DME1 and the controller's own wait.
+- Serial reception and transmission framing, RD/TD, and the cassette modulation equation.
+- Reset pin states, register clearing and divider retention.
+
+The test cases are those of `LH5810_Test_Specification_Suite.md` (130 cases, IDs TC-LH5810-nnn).
 
 ---
 
-## 2. OSVVM Testbench Architecture
-The testbench follows the standard OSVVM hierarchy leveraging generic TLM, reusable agents, and built-in coverage/randomization packages.
+## 2. Testbench architecture
 
-```vhdl
-entity tb_lh5810 is
-end tb_lh5810;
-
-architecture sim of tb_lh5810 is
-  -- DUT Instantiation
-  component lh5810_dut is
-    generic (
-      T_WAIT : time := 1 ns;
-      T_DATA : time := 1 ns
-    );
-    port ( ... );
-  end component;
-
-  -- OSVVM Core Packages
-  library osvvm; use osvvm.osvvm_pkg.all;
-  library osvvm; use osvvm.RandomPkg.all;
-  library osvvm; use osvvm.ScoreboardPkg.all;
-  library osvvm; use osvvm.CovModelPkg.all;
-  library osvvm; use osvvm.CovFsmPkg.all;
-  library osvvm; use osvvm.CovExprPkg.all;
-
-  -- TLM Generic Agent Types (Driver/Monitor)
-  type agent_type is class agent_tlm_generic #(
-    width => 8, direction => OSVVM_INOUT_TLM
-  );
-  
-  -- Synchronization & Mailboxes
-  shared variable g_sem_clk : Semaphore;
-  shared variable g_mb_rx   : Mailbox;
-  shared variable g_mb_tx   : Mailbox;
-
-  -- Coverage & Scoreboard Instances
-  shared variable g_cov_reg_decode : CovFsmCovModel;
-  shared variable g_cov_interrupt    : CovExprCovModel;
-  shared variable g_scoreboard       : Scoreboard #(width => 8);
-
-begin
-
-dut_inst : lh5810_dut generic map (...) port map (...);
-
-tb_top : process
-  sequence_library_t   seq_lib;
-  test_runner_c        runner;
-begin
-  -- OSVVM TestRunner Initialization
-  runner := new_test_runner("lh5810_reg");
-  
-  -- Coverage Model Initialization
-  g_cov_reg_decode.init_fsm(...);
-  g_cov_interrupt.expr_init(...);
-  
-  -- Scoreboard & TLM Ports Binding
-  g_scoreboard.init(width => 8);
-  -- Bind Driver/Monitor to DUT generic ports
-  
-  -- Execute Test Sequences
-  seq_lib.add(deterministic_decode_seq, "decode");
-  seq_lib.add(random_port_toggle_seq,   "port_rand");
-  seq_lib.add(interrupt_mask_matrix_seq,"intr_mask");
-  seq_lib.add(serial_rx_tx_frame_seq,   "serial");
-  seq_lib.add(wait_timing_boundary_seq, "wait_timing");
-  seq_lib.add(reset_poweron_seq,        "reset");
-  
-  runner.execute(seq_lib);
-  wait;
-end process tb_top;
-
-end architecture sim;
+```
+tbLH5810 (architecture TestHarness; generic SEED)
+ ├─ DUT        : entity work.LH5810(RTL)
+ ├─ vcCPUbus   : CPU bus (CS, RS, R/W, D, ME0/ME1, PΦ) — OSVVM AddressBusRecType
+ ├─ vcLH5810Pins : pin observation and drive (IRQ, pull-ups, RESET, external CL0,
+ │                 PΦ and CL0 monitors) — OSVVM StreamRecType
+ ├─ vcUartTX   : serial frames on SD1/CL1 — StreamRecType
+ ├─ vcUartRx, vcPort : legacy VCs
+ └─ TestCtrl_LH5810 : one architecture per suite section (TC_LH5810_S01 … S14),
+                      selected by a VHDL configuration cfg_Snn
 ```
 
-### Key OSVVM Components
-| **Component**          | **OSVVM Package / Mechanism**              | **Purpose**                                                                 |
-|------------------------|--------------------------------------------|-----------------------------------------------------------------------------|
-| **Test Orchestration** | `TestRunner`, `SequenceLibrary`            | Hierarchical test execution, coverage-driven selection, deterministic/random switching |
-| **Randomization**      | `RandomPkg`, `SeededRand`, `UniformDistC`  | Constrained random stimulus for RS codes, timing delays, interrupt edges    |
-| **Coverage Model**     | `CovModelPkg`, `CovFsmPkg`, `CovExprPkg`   | FSM decode coverage, expression ratios (divider/timing), state masking cov  |
-| **Scoreboard**         | `ScoreboardPkg`                            | D0–D7 bus alignment, flag lifecycle verification, TLM mismatch reporting    |
-| **Synchronization**    | `Semaphore`, `Mailbox`, `Wait on Signal`   | PΦ clocking, serial sampling alignment, interrupt acknowledgment handshakes |
-| **Assertions**         | `assertion_pkg`, VHDL native `assert`      | Protocol checks, illegal decode detection, timing window enforcement        |
+- **Transactions.** Register access uses OSVVM `Read`, `Write` and `SetModelOptions` on `AddressBusRecType`. Pins use `Send`/`Get` on `StreamRecType` through helpers in `LH5810_TbPkg` (`PinGet`, `PinCheck`, `PinDrive`, `PinControl`, `QueryCount`).
+- **Direct ports.** Checks that need sub-cycle timing read DUT pins through ports of `TestCtrl_LH5810`: `SD0Obs`, `CL0Obs` (serial transmission and modulation), and `PhiObs`, `WaitObs`, `DME0Obs`, `DME1Obs` with the drive port `MemDrv` (wait controller).
+- **CPU WAIT.** `vcCPUbus` ignores WAIT by default. The model option `OPT_HONOUR_WAIT` makes it hold an access while WAIT is high, as the LH5801 does.
+- **Verdicts.** Each test case reports under its own alert ID (`NewID("TC-LH5810-nnn")`) and checks with `AffirmIf` / `AffirmIfEqual`. The verdict of a test case is the error count of its alert ID in the OSVVM alerts report.
+- **Regression.** `tools/run_tests.sh` builds OSVVM, the DUT and the testbench with GHDL (`--std=08`), runs each configuration and prints one verdict per test case. `-s N` selects a random seed variant.
+
+### OSVVM packages used
+
+| Purpose | Package (vendored OSVVM) |
+|---|---|
+| Alerts, logs, per-test-case verdicts | `AlertLogPkg`, `TranscriptPkg`, `ReportPkg` |
+| Randomisation | `RandomPkg` (`RandomPType`, `InitSeed`, `RandSlv`) |
+| Functional coverage | `CoveragePkg` (`CoverageIDType`, `NewID`, `AddBins`, `AddCross`, `GenBin`, `ICover`, `RandCovPoint`, `IsCovered`, `GetCov`) |
+| Scoreboards (legacy runs) | `ScoreboardPkg_slv` |
+| Clock and synchronisation | `ClockResetPkg` (`CreateClock`), `TbUtilPkg` (`BarrierType`, `WaitForBarrier`) |
+| Transaction interfaces | `osvvm_common`: `AddressBusTransactionPkg`, `StreamTransactionPkg` (deprecated VHDL-2008 branch) |
 
 ---
 
-## 3. Verification Methodology & Strategy
+## 3. Verification method by block
 
-| **Requirement Block** | **OSVVM Verification Approach**                                                                 | **Coverage Mechanism**                           |
-|-----------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------------|
-| **CPU Interface & Decode** | Deterministic sweep of `RS3:RS0` + `CS2:CS0=011` via `SequenceLibrary`. Constrained random for invalid decode rejection. | `CovFsmPkg` (decode state machine), `assert` on illegal combos |
-| **Port A / B Control**  | Generic Driver/Monitor with configurable direction toggles. High-Z/input capture latching verified via TLM port comparison. | `CovStatePkg` (direction bit matrix), expression coverage for mixed configs |
-| **Interrupt Controller**| Random edge injection on IRQ/PB7 with seeded delays. Mask matrix `(MSK0:3)` enumerated. IF clear sequences bound to CPU write agent. | `CovExprPkg` (16 mask combos), FSM flag lifecycle, assertion on INT timing |
-| **Clock & Divider**     | Frequency measurement via clock domain crossing mailboxes. G2:G0/G4 code sweep. Source switch glitch checks. | Expression coverage for all 8 ratios, toggle coverage on G bits |
-| **WAIT Controller**     | Combinatorial stimulus on W0/W1 + ME0/ME1. Timing boundary generation via `UniformDistC` delay constraints. DME propagation checked against spec tables. | FSM wait-state coverage, expression `tP`/`tA` mapping, assertion on precharge alignment |
-| **Serial RX / TX**      | UART frame generator sequence. Sampling edge alignment constrained to CL1/CL0 rising edges. RD/TD flag lifecycle tied to register loads. | Frame structure coverage, sampling edge FSM, flag clear-on-read expression cov |
-| **Cassette Modulation** | Truth-table driven sequence for F6 toggle. FX/FY divider codes enumerated. SD0 waveform verified against `SX0·FX + ~SX0·FY` equation via assertion. | Expression coverage for modulation equation, F0-F5 code mapping coverage |
-| **Reset & Init States** | Power-on reset sequence with bounded `RESET` width (<3 vs ≥3 ΦOS). Post-reset pin monitoring via generic monitor agent. Divider retention captured pre/post reset. | State coverage for all pin states, assertion on divider state persistence |
-
----
-
-## 4. OSVVM Coverage Model Strategy
-Coverage is driven by OSVVM's built-in models. All coverage groups are queried via `CovModel.get_coverage()` and scored in the regression report.
-
-| **Coverage Group**          | **OSVVM Package**       | **Points to Cover**                                                                 |
-|-----------------------------|-------------------------|-------------------------------------------------------------------------------------|
-| `CPU_Decode_FSM`            | `CovFsmPkg`             | All valid RS codes (0–15), R/W=0/1, illegal decode rejection transitions           |
-| `Port_Direction_State`      | `CovStatePkg`           | DDA/DDB 0/1 per bit, mixed configs, reset defaults, OPA/OPB latching states        |
-| `Interrupt_Mask_Matrix`     | `CovExprPkg`            | All 16 `(MSK3:0)` combinations, edge detection timing, IF clear via CPU write      |
-| `Clock_Divider_Expression`  | `CovExprPkg`            | G2:G0 ratio mapping (Φ/1 to Φ/4096), G3 source switch, G4 enable glitch checks    |
-| `Wait_Timing_FSM`           | `CovFsmPkg` / `CovExprPkg` | All 8 G7:G5 `tP`/`tA` combos, `W0·ME0 + W1·ME1` detection, DME propagation delay  |
-| `Serial_Frame_Lifecycle`    | `CovFsmPkg`             | Start→Data→Stop states, CL1/CL0 sampling edges, RD/TD set/clear transitions        |
-| `Modulation_Equation`       | `CovExprPkg`            | F6 toggle, FX/FY codes 000–100, `SD0 = SX0·FX + ~SX0·FY` truth table validation    |
-| `Reset_PowerOn_State`       | `CovStatePkg`           | Pin states post-reset, divider retention, high-Z/low/high logic matrix             |
-
-**Coverage Closure Process:**
-1. `runner.getCoverage()` queries all bound `CovModel` instances
-2. Constraint feedback loop (`RandomPkg`) targets uncovered expression/state points
-3. Deterministic fallback sequences injected when CR fails to hit boundary conditions
+| Block | Method | Run |
+|---|---|---|
+| CPU interface and decode | Directed access to every operation-table entry; reference-model random sequence for coverage | S01, S12, S13, S14 |
+| Ports A, B, C and PΦ | Direction, latch and external pin patterns; input capture into OPA/OPB; PΦ falling-edge latch with a PC monitor | S02, S03, S04, S13 |
+| Interrupt controller | IRQ and PB7 edges, RD from received frames, TD from transmitted frames; every source with its mask 0 and 1 | S05 |
+| Clock source and divider | CL0 transition counts per ratio; frames timed from ΦOS (G3 = 0) and from an external CL0 source (G3 = 1) | S06 |
+| WAIT controller | W/ME driven directly; tP and tA measured to half a ΦOS period; WAIT sampled on ΦOS falling edges as the LH5801 does | S07 |
+| Serial reception | Frames from vcUartTX at controlled offsets; RD read during and after the frame | S08 |
+| Serial transmission | Frames decoded from SD0 at CL0 falling edges; bit timing checked | S09 |
+| Cassette modulation | Carrier period measured in each bit cell; FX = FY checked as one unbroken carrier | S10 |
+| Reset and initial states | RESET applied from the pin VC; pins checked while RESET is held and registers after it | S11 |
 
 ---
 
-## 5. Execution Plan & Milestones (OSVVM Workflow)
+## 4. Coverage models (suite section 15)
 
-| **Phase** | **Duration** | **OSVVM Activities** | **Entry/Exit Criteria** |
-|-----------|--------------|----------------------|--------------------------|
-| **1. TB Skeleton & TLM** | Week 1-2 | DUT binding, generic Driver/Monitor setup, Scoreboard/CovModel instantiation, mailbox/semaphore wiring | TB compiles on target simulator, basic clock/reset processes run |
-| **2. Sequence Development** | Week 3-4 | `SequenceLibrary` population: deterministic decode sweeps, port toggle sequences, interrupt edge injectors | All directed sequences execute, scoreboard matches golden values |
-| **3. Constrained Random & CovModel** | Week 5-7 | `RandomPkg` constraint tuning, coverage gap analysis (`CovModel.get_coverage()`), boundary injection | Functional cov ≥95%, no DRCs on generic port mismatches |
-| **4. Timing & Formal Validation** | Week 8-9 | VHDL assertion placement, `wait` timing checks, serial sampling alignment, mod equation assertions | STA zero violations, all assertions clean, formal/corner cases pass |
-| **5. Regression & Sign-off** | Week 10 | `TestRunner` sweep, coverage closure at 100%, regression log analysis, REQ satisfaction matrix | 100% COV, zero assertion fires (except intentional catches), release candidate approved |
+Each coverage test case owns one or more `CoveragePkg` models. A bin is sampled only when the check of that stimulus passed, so a covered bin means a verified behaviour. Each test case ends with an `AffirmIf(IsCovered(...))`. Where the order matters little, OSVVM intelligent coverage (`RandCovPoint`) chooses the next point.
 
----
+| Test case | Run | Model | Bins |
+|---|---|---|---|
+| TC-LH5810-1500 | S14 | Operation table of lh5810.pdf p.74 | 20 entries × 4 hits, random order, checked against a register reference model |
+| TC-LH5810-1501 | S13 | Port × bit × direction; port × pattern | 32; 40 (00, FF, AA, 55, walking one, walking zero) |
+| TC-LH5810-1502 | S05 | Interrupt source × mask bit | 8 × 2 hits |
+| TC-LH5810-1503 | S08 | Receive pattern; data bit × value | 20; 16 |
+| TC-LH5810-1504 | S09 | Transmit pattern; data bit × value | 20; 16 |
+| TC-LH5810-1505 | S06 | G3 × G2:G0 | 16 |
+| TC-LH5810-1506 | S07 | G7:G5 × ME channel | 16 |
+| TC-LH5810-1507 | S10 | FX × FY | 25 |
+| TC-LH5810-1508 | S11 | Reset configuration × pin; divider retained | 49; 1 |
 
-## 6. Pass/Fail Criteria & Coverage Closure
-✅ **PASS** when all of the following are met:
-- `CovModel.get_coverage()` returns ≥98% across all groups in Section 4
-- All VHDL assertions fire 0 times (except documented illegal state catches)
-- Scoreboard reports 0 TLM mismatches for D0–D7, flag states, and interrupt assertions
-- Generic Driver/Monitor ports are bound correctly with no unconstrained width/direction errors
-- `TestRunner` completes all sequences without assertion failures or mailbox timeouts
-- All REQ IDs mapped in Section 3 show `Verified` status in regression logs
+TC-LH5810-700 (W/ME inputs, 16 bins) and TC-LH5810-1004 (FX × FY) also carry coverage models.
 
-❌ **FAIL** if:
-- Coverage remains <98% after constraint refinement & deterministic fallbacks
-- VHDL `wait` timing assertions fail on asynchronous paths (CL1/CL0/PΦ/WAIT)
-- Modulation equation assertion fails across any input combination
-- Scoreboard reports bus contention or flag lifecycle violations
-- Generic port binding errors prevent TB compilation/simulation
+**Closure:** 100 % of the bins of every model (D12). Random choices use `RandomPkg` seeded per section (`seed_name` in `LH5810_TbPkg`); the regression is repeated with several seed variants (`tools/run_tests.sh -s N`).
 
 ---
 
-## 7. Tools & Environment
-| **Category**          | **Tools / Framework Support**                          |
-|-----------------------|--------------------------------------------------------|
-| **Simulators**        | QuestaSim, GHDL, Xcelium, Vivado Simulator, Riviera-PRO (all OSVVM compatible) |
-| **OSVVM Packages**    | `osvvm_pkg`, `RandomPkg`, `ScoreboardPkg`, `CovModelPkg`, `CovFsmPkg`, `CovExprPkg` |
-| **Lint/Assertion**    | VHDL assertion package, generic TLM port width/direction checks |
-| **STA/CDC**           | PrimeTime, VC-Verif, or simulator-based timing checks for critical paths |
-| **Regression**        | Make/Jenkins + `test_runner` CLI sweep + coverage aggregation scripts |
+## 5. Sign-off criteria
+
+Sign-off holds when all of these are met (they are the done criteria of `PLAN.md`):
+
+1. Every test case of the suite exists and reports under its own ID. TC-LH5810-1112 is informational and has no verdict.
+2. `tools/run_tests.sh` builds and runs the full regression from one command.
+3. All test cases pass, with the default seeds and with the seed variants.
+4. Each test case fails against at least one deliberately broken copy of the RTL (`tools/mutation_sweep.py`).
+5. Every coverage model of section 15 reaches 100 %.
+6. The traceability table (`LH5810_traceability.md`, from `tools/gen_traceability.py`) shows every normative requirement linked to passing test cases.
+
+A run fails when any test case reports an error or gives no verdict, or when a coverage model is below 100 %.
 
 ---
 
-## 8. Risks & Mitigation (OSVVM-Specific)
-| **Risk**                                      | **Impact** | **Mitigation Strategy**                          |
-|-----------------------------------------------|------------|--------------------------------------------------|
-| Generic TLM port binding mismatches           | High       | Compile-time generic width/direction checks, `assert` on port misalignment during TB init |
-| VHDL randomization precision limits           | Medium     | Use `RandomPkg` with explicit seed control, fallback to deterministic sequences for critical timing boundaries |
-| Coverage model initialization delays          | Low/Med    | Explicit `CovModel.init_*()` calls in testbench setup phase, coverage reset hooks in `TestRunner` |
-| Serial sampling alignment across clock domains| High       | Dedicated synchronization mailboxes, edge-triggered `wait` processes, SVA/VHDL assertion for setup/hold margins |
-| Modulation equation verification complexity   | Medium     | Truth-table driven sequence generator, expression coverage on all 8 input combos, assertion on waveform equality |
+## 6. Tools and environment
+
+| Category | Tool |
+|---|---|
+| Simulator | GHDL 6.0.0 (LLVM back end), `--std=08 -frelaxed` |
+| OSVVM | vendored in `vendor/OsvvmLibraries`, VHDL-2008 (`deprecated/`) variants |
+| Regression | `tools/run_tests.sh` |
+| Fault injection | `tools/mutation_sweep.py` |
+| Traceability | `tools/gen_traceability.py` |
 
 ---
 
-## Appendix A: Requirement Traceability Summary (OSVVM Verification Mapping)
+## 7. Risks and mitigation
 
-| **REQ Block** | **# of REQS** | **Traceability Status** | **OSVVM Verification Focus** |
-|---------------|---------------|-------------------------|------------------------------|
-| CPU Interface & Regs | 15 | ✅ Fully Traceable | Decode FSM coverage, Scoreboard D0–D7 alignment, generic R/W sequences |
-| Port A / B / C | 29 | ✅ Fully Traceable | State coverage for direction/H-Z/latching, PΦ clocked sequences |
-| Interrupt Controller | 9  | ✅ Fully Traceable | Expression coverage on MSK matrix, edge injection mailboxes, INT assertion timing |
-| Clock & Divider | 14 | ✅ Fully Traceable | Ratio expression cov, source switch FSM, G4 enable glitch checks |
-| WAIT Controller | 14 | ✅ Fully Traceable | Combinatorial wait detection assertions, tP/tA FSM coverage, DME propagation checks |
-| Serial RX / TX | 20 | ✅ Fully Traceable | Frame structure FSM, CL1/CL0 sampling alignment, RD/TD flag lifecycle cov |
-| Cassette Modulation | 6  | ✅ Fully Traceable | Equation assertion, F6 toggle FSM, FX/FY code expression coverage |
-| Reset & Interface | 15 | ✅ Fully Traceable | Power-on reset sequences, pin state coverage, divider retention checks |
-| Register Map / Decode | 20 | ✅ Fully Traceable | R/W permission assertions, full decode table sweep, illegal access rejection cov |
-
-**Total Requirements:** `~142` | **Methodology:** OSVVM (TLM + CovModel + TestRunner + RandomPkg) | **Plan Status:** Ready for VHDL/OSVVM Implementation
+| Risk | Mitigation |
+|---|---|
+| Timing defined only by PDF diagrams (wait control, reception) | The readings are written out in the specification (§3-4-2) and the open points; tests check only what the PDF or a recorded decision defines |
+| A check that cannot fail | Mutation sweep over the RTL; every test case must be killed by at least one mutant |
+| Random sequences that miss a rare case | Directed checks for each requirement; coverage bins counted only on passing checks; seed variants |
+| Long serial and modulation simulations | Bit cells sized to the slowest checked rate; full regression under two minutes |
 
 ---
-*End of Verification Plan*  
-🔹 *Next Steps: OSVVM package setup → Generic Driver/Monitor binding → CovModel instantiation → SequenceLibrary population → TestRunner regression sweep.*
+
+## Appendix A: requirement blocks
+
+Counts are from `LH5810_requirements.md` (147 IDs; REQ-LH5810-1207 and 1209 do not exist). Per-requirement links and verdicts are in `LH5810_traceability.md`.
+
+| Block | IDs | Count |
+|---|---|---|
+| CPU interface and register access | 0001–0015 | 15 |
+| Port A | 0101–0108 | 8 |
+| Port B | 0201–0209 | 9 |
+| Port C / PΦ | 0301–0304 | 4 |
+| Interrupt controller | 0401–0409 | 9 |
+| Clock source / divider | 0501–0514 | 14 |
+| WAIT controller | 0601–0614 | 14 |
+| Serial reception | 0701–0710 | 10 |
+| Serial transmission | 0801–0811 | 11 |
+| Serial modulation / cassette | 0901–0906 | 6 |
+| Reset and initial states | 1001–1013 | 13 (1001 obsolete, 1013 informational) |
+| Data bus | 1101–1102 | 2 |
+| Functional register map | 1201–1213 | 11 |
+| I/O operation decode | 1301–1321 | 21 |
+| **Total** | | **147** |
+
+*End of Verification Plan*

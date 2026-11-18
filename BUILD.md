@@ -1,6 +1,6 @@
 # T5810 Build and Simulation
 
-Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: 120 suite test cases in 14 sections, and the five legacy runs. The other 10 suite test cases are not implemented (section 15, coverage) or are informational (TC-1112); see `PLAN.md`.
+Status (2026-11-18, sign-off): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: all 129 normative suite test cases in 14 sections, and the five legacy runs, with the default seeds and with seed variants 1 to 3. TC-1112 is informational. Every test case fails on at least one RTL mutant, and every normative requirement is linked to passing test cases; see `PLAN.md` phase 10.
 
 ## Tools
 
@@ -27,6 +27,9 @@ Status (2026-11-18): the build works with GHDL 6.0.0 and `--std=08`. The full re
 | `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
 | `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
 | `tools/run_tests.sh` | The regression runner. |
+| `tools/mutation_sweep.py` | Fault injection: runs each RTL mutant through the full regression in a private build directory and writes a kill matrix. |
+| `tools/gen_traceability.py` | Writes `doc/LH5810_traceability.md` from the requirements, the suite and a regression log. |
+| `doc/LH5810_traceability.md`, `doc/LH5810_mutation_report.md` | Sign-off outputs of the two tools. |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
 ## Running the tests
@@ -36,6 +39,9 @@ tools/run_tests.sh                    # all section runs and legacy runs
 tools/run_tests.sh S09                # one section run: its test case IDs
 tools/run_tests.sh TC_002             # one legacy run
 tools/run_tests.sh -r                 # also rebuild the OSVVM libraries
+tools/run_tests.sh -s 3                # random seed variant 3 (default 0: fixed seeds)
+tools/mutation_sweep.py -j 5          # mutation sweep, 5 workers (about 35 minutes)
+tools/gen_traceability.py build/regression.log   # traceability table from a saved run
 ```
 
 The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by git). It then elaborates and runs one configuration per run.
@@ -60,7 +66,7 @@ All options: `--std=08 -frelaxed`. OSVVM prints many `-Whide` warnings; they are
 
 ## Results
 
-Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 125 passed, 0 failed.
+Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 134 passed, 0 failed (129 suite test cases and 5 legacy runs). The same with `-s 1`, `-s 2` and `-s 3`.
 
 | Run | Test cases | Result |
 |---|---|---|
@@ -68,21 +74,20 @@ Full regression run on 2026-11-18, GHDL 6.0.0, `--std=08`. Exit status 0. 125 pa
 | `S02` | 200–205 (6) | all pass |
 | `S03` | 300, 301, 304 (3) | all pass |
 | `S04` | 400–402 (3) | all pass |
-| `S05` | 500–506, and 302, 303 (9) | all pass |
-| `S06` | 600–610 (11) | all pass |
-| `S07` | 700–713 (14) | all pass |
-| `S08` | 800–807 (8) | all pass |
-| `S09` | 900–911 (12) | all pass |
-| `S10` | 1000–1005 (6) | all pass |
-| `S11` | 1100–1111 (12) | all pass |
+| `S05` | 500–506, 302, 303, 1502 (10) | all pass |
+| `S06` | 600–610, 1505 (12) | all pass |
+| `S07` | 700–713, 1506 (15) | all pass |
+| `S08` | 800–807, 1503 (9) | all pass |
+| `S09` | 900–911, 1504 (13) | all pass |
+| `S10` | 1000–1005, 1507 (7) | all pass |
+| `S11` | 1100–1111, 1508 (13) | all pass |
 | `S12` | 1200–1203 (4) | all pass |
-| `S13` | 1300–1307 (8) | all pass |
-| `S14` | 1400–1405 (6) | all pass |
+| `S13` | 1300–1307, 1501 (9) | all pass |
+| `S14` | 1400–1405, 1500 (7) | all pass |
 | `UartTest1`, `TC_001` … `TC_004` | legacy | pass |
 
-Not run, as the runner lists them (10 cases):
+Not run, as the runner lists it (1 case):
 
-- **Not implemented:** 1500–1508 (coverage models, section 15).
 - **Informational:** TC-LH5810-1112 (reset duration) logs only and has no verdict.
 
 ### Fault injection (phase 1)
@@ -121,6 +126,11 @@ Each fault was injected into a copy of the RTL receive block, then S08 was run. 
 | RD not set | 800, 802, 804–807 |
 | Seven data bits instead of eight | 800–807 |
 | MSB first | 800–803, 805–807 |
+| Start-bit clock shifted in as data | 800–807 |
+| Read of U does not clear RD | 804, 806 |
+| RD removed from the INT equation | 502 |
+
+The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) failed 801, 803, 804 and 807.
 
 ### Fault injection (2026-11-18: TC-503, 106, 1300)
 
@@ -171,11 +181,18 @@ Each fault was injected into a copy of `src/LH5810.vhd`, then S07 was run.
 | DME0 precharge applied during an access to the controller with W0 = 1 (the behaviour before open point 15 was decided) | 713 |
 
 The two self-access faults were missed until the CPU bus VC held its access while WAIT is high (`OPT_HONOUR_WAIT`). Before that, the end of the access cut the wait short.
-| Start-bit clock shifted in as data | 800–807 |
-| Read of U does not clear RD | 804, 806 |
-| RD removed from the INT equation | 502 |
 
-The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) failed 801, 803, 804 and 807.
+### Mutation sweep (phase 10, sign-off)
+
+`tools/mutation_sweep.py` applies 84 single faults to `src/LH5810.vhd`, one at a time, covering every block. It runs the full regression on each, and writes the kill matrix to `doc/LH5810_mutation_report.md`. Result: **84 of 84 mutants killed; each of the 129 normative test cases fails on at least one mutant.**
+
+The first sweep found four weak tests. All were fixed before the final sweep:
+
+| Finding | Fix |
+|---|---|
+| `cs_no_me0`, `cs_no_cs2` survived: no test ever deselected the chip | `vcCPUbus` option `OPT_SELECT`; TC-101 checks the 15 non-selecting CS0/CS1/CS2/ME0 combinations (no write, D undriven) |
+| `div_reset_by_reset` survived: TC-1111 and TC-1508 measured dt = 0, because the pin-VC counter counted the CL0 output being enabled | S11 times real 0↔1 transitions on `CL0Obs`; TC-1508 measures straight after a short reset |
+| TC-900 was killed by no mutant: the decoder takes the first 0 as the start bit | TC-900 also sends FF, where the start bit is the only 0 |
 
 ## Known limits
 
@@ -210,14 +227,14 @@ The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) faile
 
 ## Deviations from the verification plan architecture
 
-`doc/LH5810_Verification Plan.md` section 2 describes the target testbench: entity `tb_lh5810`, OSVVM TLM agents for driver and monitor, a `Scoreboard`, `CovFsmCovModel` and `CovExprCovModel` coverage, a sequence library, and a `new_test_runner`. The implemented testbench differs as follows.
+`doc/LH5810_Verification Plan.md` section 2 describes the target testbench: entity `tb_lh5810`, OSVVM TLM agents for driver and monitor, a `Scoreboard`, `CovFsmCovModel` and `CovExprCovModel` coverage, a sequence library, and a `new_test_runner`. Those names are not OSVVM packages; version 2.0 of the plan (2026-11-18, D11) describes the testbench as built. This table records how the as-built testbench differs from version 1.0.
 
 | Plan | Implemented | Why |
 |---|---|---|
 | Top entity `tb_lh5810`, `dut_inst`, `tb_top` process | Top entity `tbLH5810`, architecture `TestHarness`. Each run is a configuration `cfg_<run>`. | The suite is split by section, one test architecture per file, so the top is shared and the architecture is chosen by configuration. |
 | OSVVM TLM agents (`agent_tlm_generic`) for the bus and pins | OSVVM stream and address-bus records with the project VCs `vcCPUbus`, `vcLH5810Pins`, `vcUartTX`, `vcUartRX`, `vcPort`. | The existing VCs were already in place, and they give per-transaction logging. |
 | `Scoreboard` for register and serial checks | Each check is an `AffirmIf` on a per-ID alert (`NewID("TC-LH5810-nnn")`). The S09 frame decoder compares the sampled frame against the expected byte, stop bits and timing in the test process. | The suite asks for a verdict per test case ID. A scoreboard would give one verdict for the whole run. |
-| `CovFsmCovModel`, `CovExprCovModel` coverage (section 15) | Not implemented. TC-LH5810-1500 to 1508 are not run. | Phase 10 work. |
+| `CovFsmCovModel`, `CovExprCovModel` coverage (section 15) | `CoveragePkg` models in the sections that own the stimulus (TC-1500 to 1508); a bin is sampled only when its check passed. | `CoveragePkg` is the OSVVM coverage package; one model per test case keeps the verdict per ID. |
 | Sequence library and `new_test_runner` | Each section's test process runs its procedures in order. No sequence library, no test runner. | Same as above. The runner is `tools/run_tests.sh`, outside the simulation. |
 | Test-only signals observed via TLM | Pins through the pin VC, except SD0 and CL0 for S09 and S10, and ΦOS, WAIT, DME0, DME1 and the W/ME drive (`MemDrv`) for S07, which are ports. | The checks need sub-cycle timing that polled VC transactions cannot give. |
 | Serial frame check by a monitor or independent decoder (TX-EDGE-001) | The S09 decoder runs in the test process and reads SD0 and CL0. There is no separate decoder component. | Keeps the frame check next to the test that needs it. |
