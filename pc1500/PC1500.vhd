@@ -179,7 +179,7 @@ begin
     -- =====================================================================
 
     -- TC40H139 section 1: AD15:AD14 (1B=AD15, 1A=AD14), enabled by BFO (1G).
-    -- TODO: confirm BFO polarity on the schematic (drawn as the 1G enable).
+    -- Confirmed on the schematic (Schematics.pdf p.2): 1G = BFO, 1A = AD14, 1B = AD15.
     u_dec139a : entity work.TC40H139
         port map (
             nG1 => bfo,
@@ -206,8 +206,8 @@ begin
 
     -- TC40H139 section 2: AD8 selects the two display pairs, enabled by
     -- the 7000-77FF select (TC40H138 Y6).
-    -- TODO: the schematic also routes DME0 to this section; it is tied low
-    -- here until that net is confirmed.
+    -- Confirmed on the schematic: 2A = AD8, 2B = DME0, 2G = TC40H138 Y6. V2 = not 2Y2 and
+    -- V3 = not 2Y3 (NAND with VGG), so the active-low outputs 2Y2/2Y3 are used as CE.
     u_dec139b : entity work.TC40H139
         port map (
             nG1 => '1',
@@ -216,7 +216,7 @@ begin
             Y1  => dec139b_1y,
             nG2 => y138(6),
             A2  => ad(8),
-            B2  => '0',
+            B2  => dme0,                     -- schematic: 2B = DME0
             Y2  => y139b
         );
 
@@ -225,13 +225,12 @@ begin
     -- =====================================================================
 
     -- System ROM SC613128 at C000-FFFF.
-    -- TODO: the schematic drives /OS (pin 6) from Y3 and OE0 from INHIBIT,
-    -- with OE1 from DME0. Here nOE0 takes the C000 select and nOE1 takes
-    -- DME0. Confirm the polarity against the datasheet.
+    -- Schematic: the ROM's OE1 pin is driven by DME0 (with a 560 ohm pull-down), so it is
+    -- active high: nOE1 = not DME0. The chip select (Y3) goes to the other enable.
     u_rom : entity work.SC618128F
         port map (
             nOE0 => y139a(3),
-            nOE1 => dme0,
+            nOE1 => not dme0,                -- schematic: OE1 is active high, driven by DME0 (560 ohm to ground)
             A    => ad(13 downto 0),
             D    => dbus
         );
@@ -270,7 +269,9 @@ begin
     -- =====================================================================
     -- LCD: four SC882G drivers feeding the LF8082GE panel
     -- Pair select: chips 1-2 on AD8=0, chips 3-4 on AD8=1 (y139b).
-    -- TODO: confirm pairing of display chips to V2/V3 on the schematic.
+    -- Pairing from the service manual (4-1): chips 1 and 3 on V2, chips 2 and 4 on V3.
+    -- Which chip of a pair takes D0-D3 and which D4-D7 is not read from the schematic:
+    -- chips 1 and 2 take D0-D3, chips 3 and 4 take D4-D7 (open point).
     -- =====================================================================
     u_lcd1 : entity work.SC882G
         port map (
@@ -281,7 +282,7 @@ begin
             HA  => ha,
             DIO => dbus(3 downto 0),
             RW  => rwn,
-            CE  => y139b(0),
+            CE  => y139b(2),
             B   => ad(7 downto 0)
         );
 
@@ -294,7 +295,7 @@ begin
             HA  => ha,
             DIO => dbus(3 downto 0),
             RW  => rwn,
-            CE  => y139b(0),
+            CE  => y139b(3),
             B   => ad(7 downto 0)
         );
 
@@ -305,9 +306,9 @@ begin
             VB  => vb_in,
             DIS => disp,
             HA  => ha,
-            DIO => dbus(3 downto 0),
+            DIO => dbus(7 downto 4),
             RW  => rwn,
-            CE  => y139b(1),
+            CE  => y139b(2),
             B   => ad(7 downto 0)
         );
 
@@ -318,9 +319,9 @@ begin
             VB  => vb_in,
             DIS => disp,
             HA  => ha,
-            DIO => dbus(3 downto 0),
+            DIO => dbus(7 downto 4),
             RW  => rwn,
-            CE  => y139b(1),
+            CE  => y139b(3),
             B   => ad(7 downto 0)
         );
 
