@@ -10,7 +10,7 @@ The netlist of `PC1500.vhd` and `rtl/PC1500.vhd`, as read from page 154 of the s
 | TC40H138 | A = AD11, B = AD12, C = AD13, G1 = ME0, G2A = Y1, G2B = low; Y0 = S0 (HM6116 CS), Y1 to Y3 = S1 to S3 (module), Y6 = S6, Y7 = S7 (TC5514 pair) | read (G2B inferred, "normally low") |
 | TC40H139 section 2 | 2G = S6, 2A = AD8, 2B = DME0; 2Y2 and 2Y3 each into a NAND with VGG: V2 = not 2Y2, V3 = not 2Y3 | read |
 | LH5810 chip select | CS0 = AD12, CS1 = AD13, nCS2 = Y3 (a diode and a 100 ohm pull-down, so nCS2 follows Y3) | read |
-| LH5810 register select | RS1 = AD1, RS0 = AD2 as labelled; RS3 and RS2 not traced | **open** (the model keeps RS = AD3:AD0) |
+| LH5810 register select | RS3:RS0 = AD3:AD0 (RS0 = AD0 ... RS3 = AD3). Tech Ref p.97: "AD0~3, AD12~13, DME1 ... address of I/O port is set within F000H to F00FH of the ME1 area"; p.114 pin table lists RS0 to RS3 as AD0 to AD3. Register codes of the LH5810 data sheet therefore give the address directly: OPC 1000 = F008, G = F009, MSK = F00A, IF = F00B, DDA = F00C, DDB = F00D, OPA = F00E, OPB = F00F, F = F007. This matches the ROM use of F00B (IF) in `lhconf/src/boot.asm`. The labels "AD1" and "AD2" read on the RS1/RS0 wires of the drawing are therefore a drawing artefact (crossing wires) | **read** (Tech Ref text) |
 | LH5810 memory enables | ME0 and ME1 pins both connected to the CPU outputs; the chip select uses ME1 (decision D9, changed 2026-12-13) | inferred |
 
 ## Memory
@@ -41,7 +41,7 @@ The netlist of `PC1500.vhd` and `rtl/PC1500.vhd`, as read from page 154 of the s
 
 ## Added from IMG_4641 to IMG_4648
 
-- LH5810 pin ring confirmed: IRQ, RESET, INT, WAIT, DME1, DME0, W1, W0, ME1, ME0, R/W, RS3, RS2 on top; RS1 = AD1, RS0 = AD2, CS2 (through diode from Y3), CS1 = AD13, CS0 = AD12 on the right. RS3 and RS2 still not traced.
+- LH5810 pin ring confirmed: IRQ, RESET, INT, WAIT, DME1, DME0, W1, W0, ME1, ME0, R/W, RS3, RS2 on top; RS1 = AD1, RS0 = AD2, CS2 (through diode from Y3), CS1 = AD13, CS0 = AD12 on the right. RS3:RS0 settled by the Tech Ref text (see above).
 - Power-on reset: Vcc through a TC50H001F buffer, 10 ohm and 33 kohm into 1 uF with a diode across it; the tap between the 10 ohm and the 33 kohm is "I/O CPU RESET", shared by the LH5801 RESET and the LH5810 RESET pins.
 - External RESET (connector): LH5810 PB7 through a TC50H001F buffer, a diode to Vcc, 560 ohm / 26 pF / 56 ohm / 0.1 uF filter, then a 2SC2412 transistor and 5.6 ohm. Modelled as not connected.
 - Connector: INT(IRQ) and W1 each have a 100 ohm pull-down; R/W, OD, ME1 and DME0 go out through TC50H001F buffers, DME1 directly, pOS through a buffer and 10 ohm.

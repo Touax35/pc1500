@@ -338,8 +338,11 @@ begin
 
     -- =====================================================================
     -- I/O: LH5810 (also marked LH5811) with the key matrix and cassette
-    -- TODO: CS0/CS1/nCS2 and RS mapping are read from the schematic labels
-    -- at low resolution. RS is taken as AD3:AD0 pending confirmation.
+    -- Tech Ref p.97: the port uses AD0-3, AD12-13 and DME1 and its registers are at F000-F00F
+    -- of the ME1 area; the pin table (p.114) gives RS0 = AD0 ... RS3 = AD3 (so the register
+    -- code RS3:RS0 equals the address low nibble: IF = F00B, OPC = F008, PA = F00E, ...).
+    -- On the PC-1500 CS0 = AD12 and CS1 = AD13 (p.114 lists them the other way round for the
+    -- CE-150); the decode is symmetrical, so it does not matter.
     -- =====================================================================
     u_io : entity work.LH5810
         port map (
@@ -351,8 +354,8 @@ begin
             P_PHI    => pos,                 -- TODO: confirm P_PHI source
             CS0      => ad(12),
             CS1      => ad(13),
-            nCS2     => y139a(3),            -- TODO: confirm nCS2 source
-            RS       => ad(3 downto 0),      -- TODO: confirm RS mapping
+            nCS2     => y139a(3),            -- schematic: Y3 through a diode
+            RS       => ad(3 downto 0),      -- Tech Ref p.97/114: RS3:RS0 = AD3:AD0
             D        => dbus,
             RW       => rwn,
             ME0      => me0,
