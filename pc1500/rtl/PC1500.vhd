@@ -79,6 +79,7 @@ architecture PC1500_arch of PC1500 is
     signal wait_s    : std_logic;
     signal nmi_s     : std_logic;
     signal int_out_s : std_logic;
+    signal int_pin   : std_logic;   -- LH5810 INT pin level (high = interrupt request)
     signal pu, pv    : std_logic;
     signal xl_s      : std_logic_vector(1 downto 0);
     signal opf_s, bak_s, pphi_s : std_logic;
@@ -170,9 +171,13 @@ begin
     xl_s <= "00";                            -- crystal pins: not used by the shell
 
     -- Schematic inputs routed straight through from the top level
-    -- INT (active low, D7) is the MI input of the CPU, whose MI is active high: the schematic does
-    -- not show the inversion, so it is an assumption here (open point).
-    mi_in    <= MI or (not int_out_s);
+    -- Schematic (IMG_4641/4649): the LH5810 INT pin goes straight to the CPU MI input, with a
+    -- 100 ohm pull-down to GND on the INT(IRQ) line; NMI is tied to GND. So the pin is active
+    -- high: a P-channel open drain pulls it up, the resistor holds it low when idle. The RTL
+    -- output INT_OUT is the inverse of that pin level (decision D7 wrote it as active low), so
+    -- the pin level is "not INT_OUT". MI is the connector's option interrupt, ORed in.
+    int_pin  <= not int_out_s;
+    mi_in    <= MI or int_pin;
     hin_n    <= ha;                          -- the manual (2-3-7) connects HA to HIN; the HINn port is not used
     brq_in   <= BRQ;
     bfi_in   <= BFI;
