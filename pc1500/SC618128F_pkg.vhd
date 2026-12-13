@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- FILE GENERATED USING bin2vhdl.sh, DO NOT EDIT BY HAND
 
 library ieee;

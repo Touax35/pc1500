@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- =============================================================================
 -- PC1500.vhd : PC-1500 main board, structural top level
 --

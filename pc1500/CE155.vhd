@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- =============================================================================
 -- Entity Name:  CE155
 -- Description:  Memory decoder and interface controller for HM6116 SRAM banks.

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 ----------------------------------------------------------------------------------
 -- Entity/architecture : TC40H000F / rtl
 -- File                : T5810/pc1500/TC40H000F.vhd

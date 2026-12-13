@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mutation sweep for the LH5810 RTL (PLAN.md, done criterion 4).
 
 Each mutant is one small fault: a text replacement in src/LH5810.vhd. For

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 ----------------------------------------------------------------------------------
 -- Entity/architecture : uPD4990AC / rtl
 -- File                : T5810/pc1500/uPD4990AC.vhd

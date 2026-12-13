@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- TC_LH5810_S07 : suite section 7, WAIT controller and slow memory
 -- interface (phase 9).

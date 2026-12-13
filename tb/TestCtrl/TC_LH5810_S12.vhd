@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- TC_LH5810_S12 : suite section 12, data bus and external interface.
 --

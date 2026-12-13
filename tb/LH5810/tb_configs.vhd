@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- Test configurations for tbLH5810.
 --

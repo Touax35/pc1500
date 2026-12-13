@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # LH5810 regression runner.
 #
 # Compiles OSVVM, the DUT and the testbench once with GHDL, then elaborates and

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- TC_LH5810_S01 : suite section 1, CPU interface and register access.
 --

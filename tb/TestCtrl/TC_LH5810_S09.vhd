@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- TC_LH5810_S09 : suite section 9, serial transmission (phase 6).
 --

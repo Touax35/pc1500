@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- File       : vcLH5810Pins.vhd
 -- Description: Virtual pin model for the LH5810 testbench. Observes the DUT

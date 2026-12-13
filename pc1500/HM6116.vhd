@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 ----------------------------------------------------------------------------------
 -- Entity/architecture : HM6116 / rtl
 -- File                : T5810/pc1500/HM6116.vhd

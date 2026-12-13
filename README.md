@@ -49,3 +49,7 @@ Other tools:
 - [BUILD.md](BUILD.md): build details, fault-injection results, known limits
 - [VC.md](VC.md): notes on the verification components
 - [doc/LH5810_Test_Specification_Suite.md](doc/LH5810_Test_Specification_Suite.md): the 130 test cases
+
+## Licence
+
+GPL-3.0-or-later ([LICENSE](LICENSE)). The third-party parts and their licences are listed in [NOTICE.md](NOTICE.md).

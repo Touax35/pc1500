@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- TC_LH5810_S06 : suite section 6, Clock source & divider (phase 5).
 --

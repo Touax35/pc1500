@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -------------------------------------------------------------------------------
 -- File       : vcCPUBus.vhd
 -- Description: Virtual Port model for OSVVM testbench

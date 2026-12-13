@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- ============================================================
 -- LH5810 / LH5811 I/O Port Controller
 -- Based on Sharp LH5810/LH5811 Datasheet (Chapter 3)

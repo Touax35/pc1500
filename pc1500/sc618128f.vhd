@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 --------------------------------------------------------------------------------
 -- Entity: SC618128F
 -- Description: 16KB Read-Only Memory (ROM) simulation model for the SC-618128F.
