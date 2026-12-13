@@ -443,12 +443,13 @@ begin
         );
 
     -- =====================================================================
-    -- Buzzer gate: TC40H000F gate 1, driven from LH5810 PC7.
-    -- TODO: confirm the second gate input (tied high here).
+    -- Buzzer gate: TC40H000F gate, one input tied to VGG, the other pulled up to Vcc through
+    -- 100 ohm and pulled low through DAP202 diodes: one from LH5810 PC6 (read on the
+    -- photographs IMG_4641/4648; PC7 goes to the connector). The second diode source is open.
     -- =====================================================================
     u_buzzer_gate : entity work.TC40H000F
         port map (
-            a => "111" & pc_s(7),
+            a => "111" & pc_s(6),  -- schematic: diode from PC6
             b => "1111",
             o => buz_o
         );
