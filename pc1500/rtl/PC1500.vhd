@@ -9,7 +9,8 @@
 --     with 'Z' when it is not enabled. The LH5810 RTL has a bidirectional D,
 --     so a resolved bus is the simplest fit. Check that the synthesis tool
 --     turns it into multiplexers (Yosys: tribuf -logic).
---   * The CPU is the placeholder LH5801 shell, so the board does not run yet.
+--   * The CPU is the T5801 core inside rtl/LH5801.vhd. HA is wired to HIN
+--     (manual 2-3-7), so the HINn port is not used.
 --   * INT_OUT is used as a plain signal: the LH5810 RTL drives '0' or '1'.
 library ieee;
 use ieee.std_logic_1164.all;
@@ -132,6 +133,7 @@ begin
     -- =====================================================================
     u_cpu : entity work.LH5801
         port map (
+            clk    => SYSCLK,
             RESETn => cpu_resetn,
             XL     => xl_s,
             pOS    => pos,
@@ -169,7 +171,7 @@ begin
 
     -- Schematic inputs routed straight through from the top level
     mi_in    <= MI;
-    hin_n    <= HINn;
+    hin_n    <= ha;                          -- the manual (2-3-7) connects HA to HIN; the HINn port is not used
     brq_in   <= BRQ;
     bfi_in   <= BFI;
     va_in    <= VA;

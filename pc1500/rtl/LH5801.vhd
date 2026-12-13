@@ -1,19 +1,20 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- LH5801: CPU pin shell. Synthesisable version of ../LH5801.vhd.
---
--- PLACEHOLDER. Like the simulation stub it has no CPU in it: every output is
--- held at its inactive level, so the board built around it does nothing. It
--- exists so that rtl/PC1500.vhd synthesises. Replace the architecture with a
--- wrapper around the T5801 core (T5801/src/T5801.vhd): that needs a clock
--- scheme for pOS, HA and the display flip-flops, which is not done here.
---
--- Port changes against the simulation stub: the bidirectional D is split into
--- D_in, D_out and D_oe, and INN and XL are plain inputs.
+-- LH5801: CPU chip pins. Synthesisable version of ../LH5801.vhd: the T5801 core
+-- with the LH5801 clock, WAIT, timer and LCD-timing logic (LH5801_core.vhd).
+-- Port changes against the simulation stub: clk is new, the bidirectional D is
+-- split into D_in, D_out and D_oe, and INN and XL are plain inputs. XL, VA, VB,
+-- VM, VDIS and HINn: XL (the crystal) is not used, since pOS comes from clk; the
+-- supplies are not modelled. HINn is the LCD counter input (connect HA to it).
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 
 entity LH5801 is
+    generic (
+        CLK_PER_POS : positive := 8;
+        HA_DIV      : positive := 2560
+    );
     port (
+        clk    : in  std_logic;
         RESETn : in  std_logic;
         XL     : in  std_logic_vector(1 downto 0);
 
@@ -57,21 +58,12 @@ end entity LH5801;
 
 architecture rtl of LH5801 is
 begin
-    pOS   <= '0';
-    HA    <= '0';
-    AD    <= (others => '0');
-    ME0   <= '0';
-    ME1   <= '0';
-    D_out <= (others => '0');
-    D_oe  <= '0';
-    RWn   <= '1';
-    H     <= (others => '0');
-    PU    <= '0';
-    PV    <= '0';
-    DISP  <= '0';
-    OPF   <= '1';
-    BAK   <= '0';
-    OD    <= '1';
-    Pphi  <= '0';
-    BFO   <= '1';
+    core : entity work.LH5801_core
+        generic map (CLK_PER_POS => CLK_PER_POS, HA_DIV => HA_DIV)
+        port map (
+            clk => clk, RESETn => RESETn, wWAIT => wWAIT, BRQ => BRQ, NMI => NMI, MI => MI,
+            BFI => BFI, HIN => HINn, INN => INN, D_in => D_in,
+            pOS => pOS, HA => HA, AD => AD, ME0 => ME0, ME1 => ME1, RWn => RWn,
+            D_out => D_out, D_oe => D_oe, OD => OD, H => H, PU => PU, PV => PV,
+            DISP => DISP, OPF => OPF, BAK => BAK, BFO => BFO, Pphi => Pphi);
 end architecture rtl;

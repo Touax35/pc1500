@@ -128,6 +128,7 @@ begin
     -- =====================================================================
     u_cpu : entity work.LH5801
         port map (
+            clk    => MODEL_CLK,
             RESETn => cpu_resetn,
             XL     => xl_s,
             pOS    => pos,

@@ -22,12 +22,17 @@ Verify with `tools/pc1500_rtl.sh`: it simulates `tb/tb_rtl.vhd` and `tb/tb_upd49
 | `CE155.vhd` | same name | `clk`; split bus. Simultaneous banks are OR-ed, not 'X'. |
 | `uPD4990AC.vhd` | same name | Same ports. All inputs go through two-stage synchronisers. `DOUT` and `TP` stay open drain (`'0'` or `'Z'`): use them at a pin. |
 | `LF8082GE.vhd` | same name | None. It has inputs only and synthesises to nothing. |
-| `LH5801.vhd` | same name | **Placeholder, like the stub.** Outputs sit at their inactive levels. Replace it with a wrapper around the T5801 core. |
-| `PC1500.vhd` | same name | Built from these entities and `../../src/LH5810.vhd`. `MODEL_CLK` is now `SYSCLK`. The data bus is a resolved tri-state signal. The board does nothing until the CPU is real. |
+| `LH5801.vhd`, `LH5801_core.vhd` | `LH5801.vhd` | The T5801 core with the LH5801 pin logic: `pOS` from `clk` (`CLK_PER_POS` cycles per period), WA flip-flop for WAIT, timer tick (phiF = pOS / 64), BF flip-flop, BRQ/BAK, OD and `D_oe`, HA and an 8-phase H counter. `clk` is a new port; D is split. **Needs the T5801 sources** (`T5801_DIR`, default `../T5801`). `tb/tb_lh5801.vhd` runs a program on it. |
+| `PC1500.vhd` | same name | Built from these entities and `../../src/LH5810.vhd`. `MODEL_CLK` is now `SYSCLK`. HA is wired to HIN. The data bus is a resolved tri-state signal. **Does not boot yet**, see the open points. |
 
 ## Open points
 
-- **CE155 decoder.** `nG2B` is tied to `'1'`, so the TC40H138 is never enabled and bank 3 never answers. The simulation model does the same; `tb_rtl.vhd` records it. Check it against the module schematic.
-- **SC882G scan.** How the 40 x 4 RAM maps onto the segment outputs `S`.
-- **LH5801 shell.** No CPU, no `pOS` clock.
-- **Board bus.** The tri-state `dbus` in `PC1500.vhd` passes Yosys (`tribuf`), but with the placeholder CPU the logic folds away, so it has not been synthesised with real traffic.
+- **The board does not boot.** With the real CPU, a boot trace (reset, then BFI high, as the ON key does) shows the CPU reading `FFFE`, but:
+  - the ROM only answers if its `nOE1` input is wired to the right polarity of `DME0` (the model has both ROM enables active low and `DME0` is active high; `PC1500.vhd` is unchanged here);
+  - the LH5810 chip select (`CS0 = AD12`, `CS1 = AD13`, `nCS2 = 1Y3`) also matches `C000-FFFF`, so a ROM read of the vectors selects the I/O chip and it adds wait cycles. The real decode needs more address bits.
+  Both come from the TODOs in the netlist, which was read from a low-resolution schematic (`Schematics.pdf` page 2). They need a high-resolution read of the schematic.
+- **BF.** On the PC-1500 `BFO` enables the address decoder (TC40H139 1G, active low), so nothing is decoded until `BFI` has been high once. The OFF instruction (which resets BF) is not given out by the T5801 core.
+- **LCD timing.** The manual gives no HA frequency (`HA_DIV` is a generic) and the H lines are multi-level in the chip; the core gives one-hot digital phases.
+- **LCD chain not written.** `SC882G` still holds `S` at 0 and `LF8082GE` is empty. Neither the datasheet of the SC882G nor the segment map of the LCD (service manual p. 25, a drawing) is in text form in the repository. The service manual says chips 1 and 3 share select V2 and chips 2 and 4 share V3 (low and high nibble of one byte); `PC1500.vhd` pairs chips 1 and 2 on `y139b(0)` instead.
+- **CE155 decoder.** `nG2B` is tied to `'1'`, so the TC40H138 is never enabled and bank 3 never answers. The simulation model does the same; `tb_rtl.vhd` records it.
+- **Board bus.** The tri-state `dbus` in `PC1500.vhd` makes Yosys report conflicting drivers on the `$tribuf` cells (the LH5810 RTL has an inout D). `tools/pc1500_rtl.sh` accepts those and fails on anything else.
