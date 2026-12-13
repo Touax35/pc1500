@@ -161,7 +161,9 @@ begin
         );
 
     -- Schematic inputs routed straight through from the top level
-    mi_in    <= MI;
+    -- INT (active low, D7) is the MI input of the CPU, whose MI is active high: the schematic does
+    -- not show the inversion, so it is an assumption here (open point).
+    mi_in    <= MI or (not int_out_s);
     hin_n    <= HINn;
     brq_in   <= BRQ;
     bfi_in   <= BFI;
@@ -172,7 +174,7 @@ begin
 
     -- CPU NMI is driven by the open-drain LH5810 INT_OUT (active low).
     -- Its pull-up is modelled here.
-    nmi_s <= '1' when int_out_s = 'Z' else int_out_s;
+    nmi_s <= '0';                            -- NMI is not driven by the LH5810 (owner decision D7: INT is the MI input)
 
     -- =====================================================================
     -- Address decode
@@ -283,7 +285,7 @@ begin
             DIO => dbus(3 downto 0),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd2 : entity work.SC882G
@@ -296,7 +298,7 @@ begin
             DIO => dbus(3 downto 0),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd3 : entity work.SC882G
@@ -309,7 +311,7 @@ begin
             DIO => dbus(7 downto 4),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd4 : entity work.SC882G
@@ -322,7 +324,7 @@ begin
             DIO => dbus(7 downto 4),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_panel : entity work.LF8082GE

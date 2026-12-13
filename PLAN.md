@@ -45,7 +45,7 @@ Each item blocks the listed test cases. D7, D8, D9 and D11 are decided by the pr
 | D6 | RESET shorter than three ΦOS cycles. | 1112 | Informational run only. |
 | D7 | **Decided:** INT is low after reset (REQ-1009, TC-1108). The RTL drives INT high when no interrupt is pending, so it must change. | 1108, 500–506 | Fix the RTL in phase 3. See the open question in section 9. |
 | D8 | **Decided:** OPC latches on every PΦ falling edge. REQ-1312's "when the corresponding latch operation is selected" is not implemented. | 107, 401, 1404 | Fix the RTL in phase 1. Test 1404 then checks that OPC does not change on a PΦ edge with no latch operation selected, which is no longer a valid test. Mark 1404 as not applicable, or redefine it in phase 1. |
-| D9 | **Decided:** ME0 is part of the chip select, together with CS and the other select signals. ME1 is not used for chip select. | all CPU access | No change needed. The RTL already decodes `CS0 and CS1 and (not nCS2) and ME0` (line 144). |
+| D9 | **Changed 2026-12-13 (owner): ME1 is part of the chip select**, together with CS and the other select signals. ME0 is not used for chip select. Reason: on the PC-1500 board ROM reads in ME0 at F000-FFFF also match CS0 = AD12, CS1 = AD13, nCS2 = Y3, so with ME0 in the select the LH5810 and the ROM drove the data bus together. Was: ME0 in the select. | all CPU access | RTL changed to `CS0 and CS1 and (not nCS2) and ME1`; `vcCPUbus` now drives ME1 for the CPU register accesses (A16 = 0) and ME0 for A16 = 1; TC-712 and TC-713 watch DME1 and use W1. Before: the RTL decoded `CS0 and CS1 and (not nCS2) and ME0` (line 144). |
 | D10 | Wait timing unit "t" (CPU clock period) against ΦOS in the testbench. | 701–713 | **Settled by the PDF (2026-11-18):** the diagram on p.76 marks t as one ΦOS period. |
 | D11 | **Decided:** the verification plan's OSVVM package names are replaced by the packages in the vendored OSVVM (`CoveragePkg`, `ScoreboardPkg_slv`, `AlertLogPkg`, `RandomPkg`, `TbUtilPkg`, plus the regression script). Update the verification plan to match. | section 15 | Update `doc/LH5810_Verification Plan.md` in phase 10. |
 | D12 | Coverage threshold. The verification plan says both "≥98%" and "100%". | 1500–1508 | 100% of the bins defined for section 15. |
@@ -428,7 +428,7 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 
 - **D7 (INT):** INT is low after reset. The RTL must change.
 - **D8 (PΦ latch):** OPC latches on every PΦ falling edge.
-- **D9 (chip select):** ME0 stays in the chip select with CS and the other select signals. ME1 is not used for chip select. The RTL already matches this.
+- **D9 (chip select):** changed on 2026-12-13: ME1 is in the chip select, ME0 is not (see section 4). The earlier decision (ME0) is superseded. The mutation sweep, `doc/LH5810_mutation_report.md` and `BUILD.md` were not rerun and still refer to `cs_no_me0`.
 - **D11 (packages):** use the packages in the vendored OSVVM, and update the verification plan to match.
 - **Wait choices (2026-11-18):** specification open point 14: the controller's own wait is one t. Open point 15: during an access to the controller, W0/W1 have no effect and DME0/DME1 follow ME0/ME1.
 - **Modulation choices (2026-11-18):** specification open points 10 to 13 are approved as implemented. Undefined F codes 101–111 give 0. FX and FY are 50 % square waves. FX, FY and the transmit clock share one divider, so RS=0100 also restarts FX and FY. In modulated mode the idle line carries FX.

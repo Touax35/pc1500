@@ -170,7 +170,9 @@ begin
     xl_s <= "00";                            -- crystal pins: not used by the shell
 
     -- Schematic inputs routed straight through from the top level
-    mi_in    <= MI;
+    -- INT (active low, D7) is the MI input of the CPU, whose MI is active high: the schematic does
+    -- not show the inversion, so it is an assumption here (open point).
+    mi_in    <= MI or (not int_out_s);
     hin_n    <= ha;                          -- the manual (2-3-7) connects HA to HIN; the HINn port is not used
     brq_in   <= BRQ;
     bfi_in   <= BFI;
@@ -181,7 +183,7 @@ begin
 
     -- CPU NMI is driven by the open-drain LH5810 INT_OUT (active low).
     -- The LH5810 RTL drives '0' or '1', so no pull-up is needed here.
-    nmi_s <= int_out_s;
+    nmi_s <= '0';                            -- NMI is not driven by the LH5810 (owner decision D7: INT is the MI input)
 
     -- =====================================================================
     -- Address decode
@@ -306,7 +308,7 @@ begin
             DOE => lcd_oe(1),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd2 : entity work.SC882G
@@ -322,7 +324,7 @@ begin
             DOE => lcd_oe(2),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd3 : entity work.SC882G
@@ -338,7 +340,7 @@ begin
             DOE => lcd_oe(3),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_lcd4 : entity work.SC882G
@@ -354,7 +356,7 @@ begin
             DOE => lcd_oe(4),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7 downto 0)
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
         );
 
     u_panel : entity work.LF8082GE

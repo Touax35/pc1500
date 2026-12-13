@@ -172,7 +172,7 @@ begin
     -- ============================================================
     -- Chip select decode
     -- ============================================================
-    chip_select <= CS0 and CS1 and (not nCS2) and ME0;
+    chip_select <= CS0 and CS1 and (not nCS2) and ME1;
 
     -- ============================================================
     -- PA port – tri-state bidirectional, bit-level direction
@@ -212,7 +212,7 @@ begin
     -- Wait controller (lh5810.pdf p.70, p.75, p.76, p.84)
     --
     -- t is one ΦOS period (p.76). The wait condition is W0·ME0 + W1·ME1
-    -- (p.75). An access to this chip (chip select, which includes ME0) also
+    -- (p.75). An access to this chip (chip select, which includes ME1) also
     -- gives a wait, of one CPU machine cycle, and this takes precedence over
     -- W0/W1 (p.76 item 3).
     --

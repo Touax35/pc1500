@@ -69,11 +69,12 @@ begin
     end if;
   end process WaitMonitor;
 
-  -- DME0 sampled on both ΦOS edges, to compare its waveform between accesses
+  -- DME1 sampled on both ΦOS edges, to compare its waveform between accesses
+  -- (a register access of the controller is in ME1: the chip select includes ME1)
   Dme0Monitor : process
   begin
     wait on PhiObs;
-    if DME0Obs = '1' then
+    if DME1Obs = '1' then
       Dme0Edges <= Dme0Edges + 1;
     end if;
   end process Dme0Monitor;
@@ -257,8 +258,8 @@ begin
     -- TC-LH5810-713 : the same with W0 or W1 active, and G7:G5 = 000 (which
     -- would give 14 samples for an external wait): still one sample. The
     -- controller's own wait replaces the W0/W1 wait completely (owner
-    -- decision, specification open point 15), so DME0 must have the same
-    -- waveform as in TC-712: it follows ME0, with no precharge hold.
+    -- decision, specification open point 15), so DME1 (the access is in ME1)
+    -- must have the same waveform as in TC-712: it follows ME1, with no precharge hold.
     -------------------------------------------------------------------------
     procedure self_access(
       constant id    : in  AlertLogIDType;
@@ -295,7 +296,7 @@ begin
       WaitForClock(CPURec, 2);
       self_access(id, "TC-LH5810-712 W0=W1=0", RefDmeRead, RefDmeWrite);
       AffirmIf(id, RefDmeRead > 0 and RefDmeWrite > 0,
-               "TC-LH5810-712 DME0 follows ME0 during the access: " &
+               "TC-LH5810-712 DME1 follows ME1 during the access: " &
                integer'image(RefDmeRead) & " and " & integer'image(RefDmeWrite) & " high edges");
     end procedure test_712;
 
@@ -304,16 +305,16 @@ begin
     begin
       Write(CPURec, RS_G_REG, x"00");      -- G7:G5 = 000: 14 for an external wait
       WaitForClock(CPURec, 2);
-      drive_mem("0100");                   -- W0 = 1, ME0 from the CPU access
-      self_access(id, "TC-LH5810-713 W0=1", dr, dw);
+      drive_mem("1000");                   -- W1 = 1, ME1 from the CPU access
+      self_access(id, "TC-LH5810-713 W1=1", dr, dw);
       AffirmIf(id, dr = RefDmeRead and dw = RefDmeWrite,
-               "TC-LH5810-713 W0=1: DME0 as without W0 (read " & integer'image(dr) & "/" &
+               "TC-LH5810-713 W1=1: DME1 as without W1 (read " & integer'image(dr) & "/" &
                integer'image(RefDmeRead) & ", write " & integer'image(dw) & "/" &
                integer'image(RefDmeWrite) & " high edges)");
       drive_mem("1100");                   -- W0 = W1 = 1
       self_access(id, "TC-LH5810-713 W0=W1=1", dr, dw);
       AffirmIf(id, dr = RefDmeRead and dw = RefDmeWrite,
-               "TC-LH5810-713 W0=W1=1: DME0 as without W0 (read " & integer'image(dr) & "/" &
+               "TC-LH5810-713 W0=W1=1: DME1 as without W1 (read " & integer'image(dr) & "/" &
                integer'image(RefDmeRead) & ", write " & integer'image(dw) & "/" &
                integer'image(RefDmeWrite) & " high edges)");
       drive_mem("0000");

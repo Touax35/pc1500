@@ -457,7 +457,7 @@ The PDF gives the timing only as waveforms. The RTL and TC-LH5810-700 to 713 use
 - **tA** runs from the end of tP to a ΦOS rising edge, where WAIT is released: at R1 + tP + tA, which is a whole number of t (5t, 6t, 9t or 14t).
 - **After the release,** WAIT stays low and DME stays high until ME falls. DME falls with ME.
 - **CPU sampling.** The CPU samples WAIT on ΦOS falling edges: p.84 gives the WAIT setup time tWS against the falling edge. A wait of tP + tA therefore holds the CPU for tP + tA cycles.
-- **Access to the controller itself** (chip select, which includes ME0) gives a wait of one machine cycle, taken as one t: the CPU sees one WAIT sample. This applies even when W0 or W1 is active, and then W0/W1 have no effect: there is no precharge and DME0/DME1 follow ME0/ME1.
+- **Access to the controller itself** (chip select, which includes ME1; decision D9 changed on 2026-12-13, see PLAN.md) gives a wait of one machine cycle, taken as one t: the CPU sees one WAIT sample. This applies even when W0 or W1 is active, and then W0/W1 have no effect: there is no precharge and DME0/DME1 follow ME0/ME1.
 - **Reset.** WAIT, DME0 and DME1 are not affected by RESET (p.77 note).
 
 tP' and tA' for actual ROM are as follows:

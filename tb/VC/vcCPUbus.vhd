@@ -82,8 +82,8 @@ begin
     -- Off by default, so register accesses keep their fixed length.
     variable HonourWait : boolean := false;
     -- OPT_SELECT (LH5810_TbPkg): levels driven during an access, as bits
-    -- 0 CS0, 1 CS1, 2 /CS2, 3 ME0 enable (ME0 = ME0 enable and not A16).
-    -- Default 11: CS0 = CS1 = 1, /CS2 = 0, ME0 enabled (chip selected).
+    -- 0 CS0, 1 CS1, 2 /CS2, 3 ME1 enable (ME1 = enable and not A16; ME0 = A16).
+    -- Default 11: CS0 = CS1 = 1, /CS2 = 0, ME1 enabled (chip selected).
     variable SelBits    : std_logic_vector(3 downto 0) := "1011";
 
     procedure hold_while_wait is
@@ -132,8 +132,8 @@ begin
 
           if SafeResize(TransRec.Address, RS'length) /= x"0" then
             -- Write to memory location
-            ME0   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
-            ME1   <= Address(16) after tpd_Clk_Address;
+            ME1   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
+            ME0   <= Address(16) after tpd_Clk_Address;
             RS    <= SafeResize(Address, RS'length) after tpd_Clk_Address;
             CS0   <= SelBits(0) after tpd_Clk_Address;
             CS1   <= SelBits(1) after tpd_Clk_Address;
@@ -190,8 +190,8 @@ begin
 
           WaitForClock(Clk, 1, '0'); -- Falling edge
 
-          ME0   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
-          ME1   <= Address(16) after tpd_Clk_Address;
+          ME1   <= SelBits(3) and not(Address(16)) after tpd_Clk_Address;
+          ME0   <= Address(16) after tpd_Clk_Address;
           RS    <= SafeResize(Address, RS'length) after tpd_Clk_Address;
           CS0   <= SelBits(0) after tpd_Clk_Address;
           CS1   <= SelBits(1) after tpd_Clk_Address;
