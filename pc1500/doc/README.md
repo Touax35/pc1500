@@ -42,3 +42,7 @@ Expected output: no `FAIL:` lines. The uPD4990AC run ends with `ALL CHECKS PASSE
 - Undefined inputs (`U`, `X`, `Z`, `W`, `-`) are reported with an assertion, and the outputs go to `X`. The datasheets do not define these cases, so this is a model choice.
 - Write processes read the address port directly, not a derived signal, to avoid a delta-cycle race (see HM6116.md).
 - Every deviation from a datasheet is listed in the model's document under "Deviations".
+
+## Synthesisable versions
+
+`pc1500/rtl/` holds a synthesisable version of every model (see [rtl/README.md](../rtl/README.md)). Check them with `tools/pc1500_rtl.sh`.

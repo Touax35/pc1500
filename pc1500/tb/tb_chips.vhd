@@ -74,6 +74,7 @@ begin
     A <= "0000000011"; cs5 <= '0'; wait for 5 ns;
     chk(io = "1001", "5514 undefined-address write must not change addr 3");
     cs5 <= '1'; wait for 5 ns;
+    wait for 1 ns;  -- let the last fails update land
     if fails = 0 then
       report "ALL CHECKS PASSED";
     else

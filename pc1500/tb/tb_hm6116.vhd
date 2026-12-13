@@ -37,6 +37,7 @@ begin
     A <= "00000000010"; wait for 10 ns;
     WEn <= '1'; CSn <= '1'; wait for 10 ns;
     -- the model warns here; where the data lands is not specified, so it is not checked
+    wait for 1 ns;  -- let the last fails update land
     if fails = 0 then
       report "ALL CHECKS PASSED";
     else
