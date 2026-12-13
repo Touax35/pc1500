@@ -32,7 +32,7 @@ The netlist of `PC1500.vhd` and `rtl/PC1500.vhd`, as read from page 154 of the s
 | WAIT | LH5810 WAIT output to the CPU WAIT | inferred |
 | DME0, DME1, W1, INT | LH5810 outputs and W1 to the connector; INT is the MI input of the CPU (decision D7), with the polarity left open | open |
 | Buzzer | TC40H000F gate: one input tied to VGG, the other pulled up by 100 ohm to Vcc and pulled low by two DAP202 diodes, one from LH5810 PC6 (read, IMG_4641/4648); the second diode source is not traced (service manual: CMT OUT). PC7 goes to the connector only. Output drives the piezo against VGG | PC6 read; second input open |
-| RTC uPD1990AC | pins as drawn: C2, C1, C0, STB, CS, DATA IN, GND on one side; CLK, DATA OUT, TP, OUT ENBL, XTAL, XTAL, Vdd on the other; 32.768 kHz crystal DT-38 with 15 pF and 30 pF, two 56 ohm pull-ups. Six lines run from the LH5810 PC port, but PC6 also feeds the buzzer diode and PC7 goes to the connector, so the model's CLK = PC6 is probably wrong. CLK and DATA OUT loop towards the PB port | open (which PC or PB pin drives which RTC pin) |
+| RTC uPD1990AC | DATA IN = PC0, STB = PC1, CLK = PC2, C0 = PC3 (OUT ENBL is on the same net), C1 = PC4, C2 = PC5; CS pulled up by 100 ohm and pulled down by the reset transistor 2SC2412 (so CS is 1 in normal operation); DATA OUT and TP each have a 56 ohm pull-up and go to PB5 and PB6 (the two outer loops; which is which is the less certain part); 32.768 kHz crystal DT-38 with 30 pF and 15 pF | read (IMG_4649); DATA OUT/TP to PB5/PB6 inferred |
 | Key matrix | PA0-PA7 strobes, IN0-IN7 returns; BREAK to BFI and, through the Schmitt circuit, to PB7 | service manual |
 
 ## Changes made to the models from this

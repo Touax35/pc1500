@@ -426,21 +426,26 @@ begin
 
     -- =====================================================================
     -- Real-time clock uPD4990AC, driven from LH5810 PC
-    -- TODO: confirm C/STB/CS/DIN/CLK bit assignments from PC0-PC6.
+    -- Read on IMG_4649: DATA IN = PC0, STB = PC1, CLK = PC2, C0 = PC3 (also OUT ENBL), C1 = PC4,
+    -- C2 = PC5; CS is pulled up by 100 ohm and pulled down by the reset transistor (always 1
+    -- here); DATA OUT and TP have pull-ups and go to PB5 and PB6 (less certain).
     -- =====================================================================
     u_rtc : entity work.uPD4990AC
         port map (
             sysclk => SYSCLK,
-            C      => pc_s(2 downto 0),
-            STB    => pc_s(3),
-            CS     => pc_s(4),
-            DIN    => pc_s(5),
-            CLK    => pc_s(6),
-            DOUT   => rtc_dout,              -- TODO: route back to LH5810 PB
+            C      => pc_s(5 downto 3),
+            STB    => pc_s(1),
+            CS     => '1',
+            DIN    => pc_s(0),
+            CLK    => pc_s(2),
+            DOUT   => rtc_dout,              -- to PB5 through a pull-up
             TP     => rtc_tp,
-            OE     => '1',
+            OE     => pc_s(3),                -- OUT ENBL is tied to C0
             XTAL   => XTAL32K
         );
+
+    PB(5) <= '0' when rtc_dout = '0' else 'H';   -- pull-up (schematic 56 ohm to Vcc)
+    PB(6) <= '0' when rtc_tp = '0' else 'H';
 
     -- =====================================================================
     -- Buzzer gate: TC40H000F gate, one input tied to VGG, the other pulled up to Vcc through
