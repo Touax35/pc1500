@@ -35,6 +35,8 @@ begin
     -- TC50H001F buffer
     ia <= "101101"; wait for 1 ns;
     chk(io6 = "101101", "buffer should copy input");
+    ia <= "010010"; wait for 1 ns;
+    chk(io6 = "010010", "buffer should follow input change");
     -- TC40H138: enabled, A=5 (101) -> Y5 low only
     g1 <= '1'; s138a <= "101"; wait for 1 ns;
     chk(y138 = "11011111", "138 select 5 wrong: " & to_string(y138));
@@ -42,6 +44,9 @@ begin
     ng2a <= '1'; wait for 1 ns;
     chk(y138 = "11111111", "138 should be all high when G2A high");
     ng2a <= '0';
+    g1 <= '0'; wait for 1 ns;
+    chk(y138 = "11111111", "138 should be all high when G1 low");
+    g1 <= '1';
     -- undefined select: outputs X
     s138a <= "00X"; wait for 1 ns;
     chk(y138 = "XXXXXXXX", "138 undefined select should give X");
@@ -69,7 +74,11 @@ begin
     A <= "0000000011"; cs5 <= '0'; wait for 5 ns;
     chk(io = "1001", "5514 undefined-address write must not change addr 3");
     cs5 <= '1'; wait for 5 ns;
-    report "chip test finished";
+    if fails = 0 then
+      report "ALL CHECKS PASSED";
+    else
+      report integer'image(fails) & " CHECK(S) FAILED" severity failure;
+    end if;
     wait;
   end process;
 end architecture;
