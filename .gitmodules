@@ -1,0 +1,3 @@
+[submodule "vendor/OsvvmLibraries"]
+	path = vendor/OsvvmLibraries
+	url = https://github.com/osvvm/OsvvmLibraries.git
