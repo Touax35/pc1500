@@ -40,6 +40,7 @@ Other tools:
 | `tb/VC/` | Verification components: CPU bus, pins, ports, UART transmitter and receiver |
 | `doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report, datasheet |
 | `pc1500/` | Simulation models of other PC-1500 chips (SRAM, decoders, calendar clock, board) |
+| `CE158/` | Simulation model of the CE-158 RS-232C and parallel interface, with analog parts (`tools/ce158_sim.sh`) |
 | `tools/` | Regression runner, mutation sweep, traceability generator |
 | `vendor/OsvvmLibraries` | OSVVM, as a submodule |
 
