@@ -32,7 +32,7 @@ The netlist of `PC1500.vhd` and `rtl/PC1500.vhd`, as read from page 154 of the s
 | WAIT | LH5810 WAIT output to the CPU WAIT | inferred |
 | DME0, DME1, W1, INT | LH5810 outputs and W1 to the connector. The CPU MI input is pulled down to GND (100 ohm) and is also driven by the LH5810 INT output, which is the same net as the connector INT(IRQ). The pin therefore idles low and goes high on an interrupt (P-channel open drain pulling up). NMI is tied to GND. The simulation board models the net as a weak pull-down plus INT driving '1' or 'Z'; the synthesisable board uses the equivalent logic | read (owner and IMG_4641/4649); the LH5810 RTL `INT_OUT` is the inverse of the pin (see PLAN D7) |
 | Buzzer | TC40H000F gate: one input tied to VGG, the other pulled up by 100 ohm to Vcc and pulled low by two DAP202 diodes, one from LH5810 PC6 (read, IMG_4641/4648); the second diode source is not traced (service manual: CMT OUT). PC7 goes to the connector only. Output drives the piezo against VGG | PC6 read; second input open |
-| RTC uPD1990AC | DATA IN = PC0, STB = PC1, CLK = PC2, C0 = PC3 (OUT ENBL is on the same net), C1 = PC4, C2 = PC5; CS pulled up by 100 ohm and pulled down by the reset transistor 2SC2412 (so CS is 1 in normal operation); DATA OUT and TP each have a 56 ohm pull-up and go to PB5 and PB6 (the two outer loops; which is which is the less certain part); 32.768 kHz crystal DT-38 with 30 pF and 15 pF | read (IMG_4649); DATA OUT/TP to PB5/PB6 inferred |
+| RTC uPD1990AC | DATA IN = PC0, STB = PC1, CLK = PC2, C0 = PC3 (OUT ENBL is on the same net), C1 = PC4, C2 = PC5; CS pulled up by 100 ohm and pulled down by the reset transistor 2SC2412 (so CS is 1 in normal operation); TP goes to PB5 and DATA OUT to PB6, each with a 56 ohm pull-up (PockEmul `pc1500.cpp` uses the same assignment); 32.768 kHz crystal DT-38 with 30 pF and 15 pF | read (IMG_4649), confirmed by PockEmul |
 | Key matrix | PA0-PA7 strobes, IN0-IN7 returns; BREAK to BFI and, through the Schmitt circuit, to PB7 | service manual |
 
 ## Changes made to the models from this
@@ -43,7 +43,8 @@ The netlist of `PC1500.vhd` and `rtl/PC1500.vhd`, as read from page 154 of the s
 
 - LH5810 pin ring confirmed: IRQ, RESET, INT, WAIT, DME1, DME0, W1, W0, ME1, ME0, R/W, RS3, RS2 on top; RS1 = AD1, RS0 = AD2, CS2 (through diode from Y3), CS1 = AD13, CS0 = AD12 on the right. RS3:RS0 settled by the Tech Ref text (see above).
 - Power-on reset: Vcc through a TC50H001F buffer, 10 ohm and 33 kohm into 1 uF with a diode across it; the tap between the 10 ohm and the 33 kohm is "I/O CPU RESET", shared by the LH5801 RESET and the LH5810 RESET pins.
-- External RESET (connector): LH5810 PB7 through a TC50H001F buffer, a diode to Vcc, 560 ohm / 26 pF / 56 ohm / 0.1 uF filter, then a 2SC2412 transistor and 5.6 ohm. Modelled as not connected.
+- PB7: the ON key reaches PB7 through a Schmitt circuit (a TC50H001F buffer with 560 ohm positive feedback, 26 pF, 56 ohm, 0.1 uF and a diode to Vcc), as the service manual describes. The external RESET of the connector drives a 2SC2412 transistor through 5.6 ohm, which pulls the RTC CS low.
+- LH5810 PΦ is tied to GND (IMG_4649). SD1 is pulled up to Vcc through 100 ohm, CL1 is looped back to CL0, LC is not connected (IMG_4641). PB2 is CMT IN, PB3 is the Japan/export jumper, PB4 is tied to GND (PockEmul agrees).
 - Connector: INT(IRQ) and W1 each have a 100 ohm pull-down; R/W, OD, ME1 and DME0 go out through TC50H001F buffers, DME1 directly, pOS through a buffer and 10 ohm.
 - HM6116 address pins are scrambled (A10 = AD0, A0 = AD10, ...), which does not change behaviour, only the stored order.
 - TC5514 R/W through two DAN202 diodes (R/W, AD10) and 560 ohm to ground: confirmed.

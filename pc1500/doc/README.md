@@ -46,3 +46,7 @@ Expected output: no `FAIL:` lines. The uPD4990AC run ends with `ALL CHECKS PASSE
 ## Synthesisable versions
 
 `pc1500/rtl/` holds a synthesisable version of every model (see [rtl/README.md](../rtl/README.md)). Check them with `tools/pc1500_rtl.sh`.
+
+## Coherence report
+
+`PC1500_coherence_report.md` compares the board models with the manuals, the schematic, the data sheets, the Sail LH5801 model and PockEmul. It runs the PC-1500 ROM on the VHDL board and on a Sail reference board and compares the bus logs. `PC1500_connections.md` lists the board nets.

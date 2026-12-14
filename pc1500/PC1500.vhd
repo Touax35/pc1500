@@ -396,7 +396,7 @@ begin
     -- Real-time clock uPD4990AC, driven from LH5810 PC
     -- Read on IMG_4649: DATA IN = PC0, STB = PC1, CLK = PC2, C0 = PC3 (also OUT ENBL), C1 = PC4,
     -- C2 = PC5; CS is pulled up by 100 ohm and pulled down by the reset transistor (always 1
-    -- here); DATA OUT and TP have pull-ups and go to PB5 and PB6 (less certain).
+    -- here); TP goes to PB5 and DATA OUT to PB6, each with a pull-up (PockEmul agrees).
     -- =====================================================================
     u_rtc : entity work.uPD4990AC
         port map (
@@ -406,14 +406,14 @@ begin
             CS     => '1',
             DIN    => pc_s(0),
             CLK    => pc_s(2),
-            DOUT   => rtc_dout,              -- to PB5 through a pull-up
+            DOUT   => rtc_dout,              -- to PB6 through a pull-up
             TP     => rtc_tp,
             OE     => pc_s(3),                -- OUT ENBL is tied to C0
             XTAL   => XTAL32K
         );
 
-    PB(5) <= '0' when rtc_dout = '0' else 'H';   -- pull-up (schematic 56 ohm to Vcc)
-    PB(6) <= '0' when rtc_tp = '0' else 'H';
+    PB(5) <= '0' when rtc_tp = '0' else 'H';     -- TP, pull-up (schematic 56 ohm to Vcc)
+    PB(6) <= '0' when rtc_dout = '0' else 'H';   -- DATA OUT (PockEmul pc1500.cpp: PB5 = TP, PB6 = DATA)
 
     -- =====================================================================
     -- Buzzer gate: TC40H000F gate, one input tied to VGG, the other pulled up to Vcc through
