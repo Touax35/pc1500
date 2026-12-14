@@ -8,9 +8,22 @@
 -- What it adds to T5801 (pin functions from Chapter 2 of the manual, 2-2-4
 -- and 2-3-4 to 2-3-7):
 --   * pOS: the system clock output. One pOS period is CLK_PER_POS cycles of
---     clk. T5801 takes one machine cycle per enabled clock, so the core is
---     enabled for one clk at the end of each pOS period. The manual's
---     machine cycle is two pOS clocks; the core does not model that.
+--     clk. pOS falls when cnt goes to 0 and rises when cnt goes to HALF.
+--   * Bus cycle (lh5810.pdf timing charts, photos IMG_4667 to IMG_4669).
+--     One machine cycle is two pOS periods. The pOS edges of one cycle are
+--     F0, R1, F1, R2:
+--       F0  address, ME0 and ME1 become active (one clk later, tD).
+--       R1  R/W goes low in a write cycle (one clk later).
+--       F1  WA samples WAIT. A wait adds one pOS period: the cycle then
+--           ends at the next rising edge after a falling edge with WAIT low.
+--       R2  end of the cycle. One clk later (tF) R/W goes high. One clk
+--           after that T5801 takes its enable: it latches the read data and
+--           puts out the next address, and ME0 and ME1 go low. Nothing
+--           changes on the pOS edges themselves, so a chip clocked by pOS
+--           (the LH5810) never sees a bus signal change on its own edge.
+--     ME0 and ME1 stay low from there to the next F0 (tWM, half a pOS
+--     period). T5801 takes one machine cycle per enabled clock, so it
+--     gets one enable per machine cycle, after R2.
 --   * WAIT: the WA flip-flop samples wWAIT on the falling edge of pOS and
 --     holds the cycle while it is '1' (2-3-6).
 --   * Timer clock: one TM_CEN pulse every 64 pOS periods (phiF = pOS / 64,
@@ -87,6 +100,10 @@ architecture rtl of LH5801_core is
     signal phase    : unsigned(2 downto 0) := (others => '0');
     signal reset    : std_logic;
     signal bf_r     : std_logic := '0';
+    signal gap      : std_logic := '1';   -- from the end of a cycle to F0: ME off
+    signal f1       : std_logic := '0';   -- F1 is past in this cycle
+    signal rw_en    : std_logic := '0';   -- R1 is past: R/W may go low
+    signal ending   : std_logic := '0';   -- this rising edge ends the cycle
 
     signal rw_s, me0_s, me1_s : std_logic;
     signal disp_v, pu_v, pv_v : std_logic_vector(7 downto 0);
@@ -101,11 +118,34 @@ begin
             cnt <= 0; pos_r <= '0'; wa <= '0'; brq_a <= '0'; brq_b <= '0';
             tm_cnt <= 0; tm_cen <= '0'; ha_cnt <= 0; ha_r <= '0';
             hin_q <= '0'; phase <= (others => '0');
+            gap <= '1'; f1 <= '0'; rw_en <= '0'; ending <= '0';
         elsif rising_edge(clk) then
             if cnt = CLK_PER_POS - 1 then cnt <= 0; else cnt <= cnt + 1; end if;
-            if cnt = CLK_PER_POS - 1 then pos_r <= '1'; elsif cnt = HALF - 1 then pos_r <= '0'; end if;
+            if cnt = CLK_PER_POS - 1 then pos_r <= '0'; elsif cnt = HALF - 1 then pos_r <= '1'; end if;
 
-            if cnt = HALF - 1 then wa <= wWAIT; end if;      -- falling edge of pOS
+            if cnt = CLK_PER_POS - 1 then wa <= wWAIT; end if;  -- falling edge of pOS
+
+            -- Bus cycle phases (see the header)
+            if cnt = HALF - 1 then                      -- rising edge of pOS
+                if f1 = '1' and wa = '0' and brq_b = '0' then
+                    ending <= '1';                      -- R2
+                end if;
+            end if;
+            if cnt = HALF then                          -- one clk after it
+                if ending = '1' then
+                    rw_en <= '0';                       -- R/W high (tF)
+                elsif gap = '0' and f1 = '0' then
+                    rw_en <= '1';                       -- R1
+                end if;
+            end if;
+            if cnt = HALF + 1 and ending = '1' then     -- T5801 enabled now
+                ending <= '0'; gap <= '1'; f1 <= '0';
+            end if;
+            if cnt = 0 then                             -- one clk after a falling edge
+                if gap = '1' then gap <= '0';           -- F0: ME on
+                else f1 <= '1';                         -- F1 (or a later one)
+                end if;
+            end if;
 
             brq_a <= BRQ; brq_b <= brq_a;
 
@@ -128,14 +168,16 @@ begin
         end if;
     end process bf;
 
-    cen <= '1' when (cnt = CLK_PER_POS - 1 and brq_b = '0') else '0';
+    -- One enable per machine cycle, two clk after the rising edge that ends it.
+    -- WAIT_In stays '0' here: the wait is in the decision to end the cycle.
+    cen <= '1' when (cnt = HALF + 1 and ending = '1') else '0';
 
     cpu : entity work.T5801
         port map (
             RESET   => reset,
             CLK     => clk,
             CEN     => cen,
-            WAIT_In => wa,
+            WAIT_In => '0',
             NMI     => NMI,
             MI      => MI,
             TM_CEN  => tm_cen,
@@ -157,10 +199,10 @@ begin
             REG     => open
         );
 
-    mem  <= me0_s or me1_s;
-    RWn  <= rw_s;
-    ME0  <= me0_s;
-    ME1  <= me1_s;
+    mem  <= (me0_s or me1_s) and not gap;
+    RWn  <= '0' when (rw_s = '0' and rw_en = '1') else '1';
+    ME0  <= me0_s and not gap;
+    ME1  <= me1_s and not gap;
     D_oe <= '1' when (rw_s = '0' and mem = '1' and brq_b = '0') else '0';
     OD   <= '0' when (rw_s = '1' and mem = '1') else '1';
 

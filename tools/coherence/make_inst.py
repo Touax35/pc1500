@@ -4,11 +4,11 @@
 
 The copies add debug output ports (DBG_*) so that tb_coh.vhd can log every CPU
 bus access. With --fix NAME (repeatable) they also apply the candidate fixes
-that the coherence report describes:
+that the coherence report describes. The bus fixes rwstrobe and posphase
+are gone: rtl/LH5801_core.vhd now makes the bus cycle of the LH5810 data
+sheet (doc LH5801_bus_timing.md), which removes both problems.
 
   sc882g   SC882G display RAM indexed by the full 8-bit B address (0 to 255)
-  rwstrobe LH5801 R/W held high in the last clock of each machine cycle
-  posphase pOS high in the second half of each machine cycle
   pphi     LH5810 P-PHI tied to GND, as on the schematic
   pullup   weak pull-ups on the data bus (open bus reads FF)
 """
@@ -29,12 +29,7 @@ def must(s, old, new, what):
 s = rd(os.path.join(P, "rtl", "LH5801_core.vhd"))
 i = s.index("    port (", s.index("entity LH5801_core")) + len("    port (")
 s = s[:i] + "\n        DBG_CEN : out std_logic; DBG_WA : out std_logic;" + s[i:]
-s = must(s, "    mem  <= me0_s or me1_s;", "    DBG_CEN <= cen; DBG_WA <= wa;\n    mem  <= me0_s or me1_s;", "debug ports")
-if "rwstrobe" in a.fix:
-    s = must(s, "    RWn  <= rw_s;", "    RWn  <= '1' when cen = '1' else rw_s;", "rwstrobe")
-if "posphase" in a.fix:
-    s = must(s, "if cnt = CLK_PER_POS - 1 then pos_r <= '1'; elsif cnt = HALF - 1 then pos_r <= '0'; end if;",
-             "if cnt = HALF - 1 then pos_r <= '1'; elsif cnt = CLK_PER_POS - 1 then pos_r <= '0'; end if;", "posphase")
+s = must(s, "    mem  <=", "    DBG_CEN <= cen; DBG_WA <= wa;\n    mem  <=", "debug ports")
 open(os.path.join(O, "LH5801_core.vhd"), "w").write(s)
 
 s = rd(os.path.join(P, "LH5801.vhd"))

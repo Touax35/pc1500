@@ -22,7 +22,7 @@ Verify with `tools/pc1500_rtl.sh`: it simulates `tb/tb_rtl.vhd` and `tb/tb_upd49
 | `CE155.vhd` | same name | `clk`; split bus. Simultaneous banks are OR-ed, not 'X'. |
 | `uPD4990AC.vhd` | same name | Same ports. All inputs go through two-stage synchronisers. `DOUT` and `TP` stay open drain (`'0'` or `'Z'`): use them at a pin. |
 | `LF8082GE.vhd` | same name | None. It has inputs only and synthesises to nothing. |
-| `LH5801.vhd`, `LH5801_core.vhd` | `LH5801.vhd` | The T5801 core with the LH5801 pin logic: `pOS` from `clk` (`CLK_PER_POS` cycles per period), WA flip-flop for WAIT, timer tick (phiF = pOS / 64), BF flip-flop, BRQ/BAK, OD and `D_oe`, HA and an 8-phase H counter. `clk` is a new port; D is split. **Needs the T5801 sources** (`T5801_DIR`, default `../T5801`). `tb/tb_lh5801.vhd` runs a program on it. |
+| `LH5801.vhd`, `LH5801_core.vhd` | `LH5801.vhd` | The T5801 core with the LH5801 pin logic: `pOS` from `clk` (`CLK_PER_POS` cycles per period), a machine cycle of two pOS periods with ME0, ME1 and R/W as strobes inside it (`../doc/LH5801_bus_timing.md`), WA flip-flop for WAIT, timer tick (phiF = pOS / 64), BF flip-flop, BRQ/BAK, OD and `D_oe`, HA and an 8-phase H counter. `clk` is a new port; D is split. **Needs the T5801 sources** (`T5801_DIR`, default `../T5801`). `tb/tb_lh5801.vhd` runs a program on it. |
 | `PC1500.vhd` | same name | Built from these entities and `../../src/LH5810.vhd`. `MODEL_CLK` is now `SYSCLK`. HA is wired to HIN. The data bus is a resolved tri-state signal. **Does not boot yet**, see the open points. |
 
 ## Open points
