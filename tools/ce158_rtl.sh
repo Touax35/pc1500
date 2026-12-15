@@ -4,11 +4,10 @@
 #   1. simulates CE158/tb/tb_ce158_rtl.vhd: the RTL (library ce158) and the
 #      simulation model (CE158/src, library work) get the same stimuli and are
 #      compared
-#   2. synthesises CDP1854A, HD14569B, SC613128A07 and CE158: GHDL --synth to
-#      Verilog, then Yosys, and a grep for latches. CE158 has a tri-state net
-#      inside (the LH5810 RTL has an inout D), so for CE158 "multiple conflicting
-#      drivers" notes are expected and any other warning fails; every other
-#      entity runs "check -assert".
+#   2. synthesises LH5810_core, CDP1854A, HD14569B, SC613128A07 and CE158:
+#      GHDL --synth to Verilog, then Yosys with "check -assert" (fails on a
+#      multiple driver, a loop or an undriven wire), a grep for latches, and a
+#      check that no tri-state buffer ($_TBUF_) is left.
 # usage: tools/ce158_rtl.sh [--wave]   environment: GHDL, BUILD (default build/ce158_rtl)
 # Exit status 0 when the simulation prints "ALL CHECKS PASSED" with no "FAIL"
 # and every synthesis step passes.
@@ -46,19 +45,15 @@ else
 fi
 
 echo "== synthesis"
-for top in CDP1854A HD14569B SC613128A07 CE158; do
+for top in LH5810_core CDP1854A HD14569B SC613128A07 CE158; do
   if ! $GHDL --synth --std=08 -frelaxed --work=ce158 --workdir="$L" --out=verilog $top > "$B/$top.v" 2> "$B/$top.err"; then
     echo "$top: GHDL synth FAIL"; grep -v 'ld: warning' "$B/$top.err" | head -3; fail=1; continue
   fi
-  chk=" check -assert;"; [ $top = CE158 ] && chk=" check;"
-  if ! yosys -q -p "read_verilog $B/$top.v; hierarchy -top $top; proc; tribuf; synth -top $top -flatten;$chk tee -o $B/$top.stat stat" > "$B/$top.ys" 2>&1; then
+  if ! yosys -q -p "read_verilog $B/$top.v; hierarchy -top $top; proc; tribuf; synth -top $top -flatten; check -assert; tee -o $B/$top.stat stat" > "$B/$top.ys" 2>&1; then
     echo "$top: Yosys check FAIL"; tail -3 "$B/$top.ys"; fail=1; continue
   fi
-  if [ $top = CE158 ]; then
-    other=$(grep -E '^Warning' "$B/$top.ys" | grep -vE 'multiple conflicting drivers|limited support for tri-state' | wc -l)
-    if [ "$other" -ne 0 ]; then echo "$top: Yosys problems other than the tri-state net"; grep -E '^Warning' "$B/$top.ys" | grep -vE 'multiple conflicting|limited support' | head -3; fail=1; continue; fi
-  fi
+  if grep -q '\$_TBUF_' "$B/$top.stat"; then echo "$top: tri-state buffer found"; fail=1; continue; fi
   if grep -qi latch "$B/$top.stat"; then echo "$top: latch found"; fail=1; continue; fi
-  echo "$top: ok, no latch, $(grep -E '^ +[0-9]+ +cells' "$B/$top.stat" | head -1 | awk '{print $1}') cells"
+  echo "$top: ok, no latch, no multiple driver, no tri-state, $(grep -E '^ +[0-9]+ +cells' "$B/$top.stat" | head -1 | awk '{print $1}') cells"
 done
 exit $fail

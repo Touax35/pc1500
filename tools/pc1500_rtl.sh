@@ -4,8 +4,15 @@
 #   1. simulates tb_rtl and tb_upd4990ac against them (GHDL, VHDL-2008)
 #   2. synthesises every entity: GHDL --synth to Verilog, then Yosys with
 #      "check -assert" (fails on a multiple driver, a loop or an undriven wire)
-#      and a grep for latches
-#   The LH5801 chip and the board (rtl/LH5801*.vhd, rtl/PC1500.vhd) need the
+#      and a grep for latches. A design with tri-state pins is split in two:
+#      X_core has no tri-state, and X has only the pin buffers around X_core.
+#      Every entity except the pin wrappers (PIN_TOPS) must have no tri-state
+#      buffer ($_TBUF_) after synthesis.
+#      The board (LOOP_TOPS) runs "check" instead of "check -assert": the T5801
+#      microcode decodes D_In without a register in the M1 cycle, and its bus
+#      controls go back to the memory enables, so Yosys reports logic loops.
+#      Those are the only warnings it may give.
+#   The LH5801 chip and the board (rtl/LH5801*.vhd, rtl/PC1500*.vhd) need the
 #   T5801 core. They are checked only when T5801_DIR/src has T5801_Pack.vhd,
 #   T5801_ISA_pkg.vhd, T5801_Reg.vhd, T5801_ALU.vhd, T5801_MCode.vhd and T5801.vhd.
 # usage: tools/pc1500_rtl.sh        environment: GHDL (default: ghdl on PATH,
@@ -22,12 +29,15 @@ T5801_FILES=()
 for f in T5801_Pack T5801_ISA_pkg T5801_Reg T5801_ALU T5801_MCode T5801; do T5801_FILES+=("$T5801_DIR/src/$f.vhd"); done
 HAVE_T5801=1; for f in "${T5801_FILES[@]}"; do [ -f "$f" ] || HAVE_T5801=0; done
 FILES=("$P/SC618128F_pkg.vhd" "$ROOT/src/LH5810_pkg.vhd" "$ROOT/src/LH5810.vhd"
-  "$P"/rtl/{TC40H000F,TC50H001F,TC40H138,TC40H139,HM6116,TC5514,SC882G,SC618128F,LF8082GE,CE155,uPD4990AC}.vhd)
+  "$P"/rtl/{TC40H000F,TC50H001F,TC40H138,TC40H139,HM6116,TC5514,SC882G,SC618128F,LF8082GE,CE155,uPD4990AC_core,uPD4990AC}.vhd)
 SIM_TBS=(tb_rtl tb_upd4990ac)
-SYN_TOPS=(TC40H000F TC50H001F TC40H138 TC40H139 HM6116 TC5514 SC882G SC618128F LF8082GE CE155 uPD4990AC)
+SYN_TOPS=(TC40H000F TC50H001F TC40H138 TC40H139 HM6116 TC5514 SC882G SC618128F LF8082GE CE155
+  LH5810_core LH5810 uPD4990AC_core uPD4990AC)
+PIN_TOPS=" LH5810 uPD4990AC PC1500 "   # pin wrappers: tri-state buffers allowed
+LOOP_TOPS=" PC1500_core PC1500 "       # T5801 M1 decode loops allowed (see above)
 if [ $HAVE_T5801 = 1 ]; then
-  FILES=("${T5801_FILES[@]}" "${FILES[@]}" "$P/rtl/LH5801_core.vhd" "$P/rtl/LH5801.vhd" "$P/rtl/PC1500.vhd")
-  SIM_TBS+=(tb_lh5801); SYN_TOPS+=(LH5801 PC1500)
+  FILES=("${T5801_FILES[@]}" "${FILES[@]}" "$P/rtl/LH5801_core.vhd" "$P/rtl/LH5801.vhd" "$P/rtl/PC1500_core.vhd" "$P/rtl/PC1500.vhd")
+  SIM_TBS+=(tb_lh5801); SYN_TOPS+=(LH5801 PC1500_core PC1500)
 else
   echo "T5801 sources not found in $T5801_DIR/src: LH5801 and PC1500 are skipped (set T5801_DIR)"
 fi
@@ -52,21 +62,25 @@ for top in "${SYN_TOPS[@]}"; do
   if ! $GHDL --synth --std=08 -frelaxed --workdir="$B/syn" --out=verilog $top > "$B/syn/$top.v" 2> "$B/syn/$top.err"; then
     echo "$top: GHDL synth FAIL"; grep -v 'ld: warning' "$B/syn/$top.err" | head -3; fail=1; continue
   fi
-  # The board has a shared tri-state data bus because the LH5810 RTL has a bidirectional
-  # D port, so "multiple conflicting drivers" on tri-state buffers is expected there.
-  # PC1500 runs "check" and fails on any other problem; every other entity runs "check -assert".
-  chk=" check -assert;"; [ $top = PC1500 ] && chk=" check;"
-  if ! yosys -q -p "read_verilog $B/syn/$top.v; hierarchy -top $top; proc; tribuf; synth -top $top -flatten;$chk tee -o $B/syn/$top.stat stat" > "$B/syn/$top.ys" 2>&1; then
+  chk="check -assert"; [[ "$LOOP_TOPS" == *" $top "* ]] && chk="check"
+  if ! yosys -q -p "read_verilog $B/syn/$top.v; hierarchy -top $top; proc; tribuf; synth -top $top -flatten; $chk; tee -o $B/syn/$top.stat stat" > "$B/syn/$top.ys" 2>&1; then
     echo "$top: Yosys check FAIL"; tail -3 "$B/syn/$top.ys"; fail=1; continue
   fi
-  if [ $top = PC1500 ]; then
-    other=$(grep -E '^Warning' "$B/syn/$top.ys" | grep -vE 'multiple conflicting drivers|limited support for tri-state' | wc -l)
-    tri=$(grep -c 'multiple conflicting drivers' "$B/syn/$top.ys")
-    if [ "$other" -ne 0 ]; then echo "$top: Yosys problems other than the tri-state bus"; grep -E '^Warning' "$B/syn/$top.ys" | grep -vE 'multiple conflicting|limited support' | head -3; fail=1; continue; fi
-    echo "$top: tri-state bus: $tri conflicting-driver notes (expected, LH5810 has an inout D)"
+  loops=""
+  if [ "$chk" = check ]; then
+    other=$(grep -E '^Warning' "$B/syn/$top.ys" | grep -vc 'found logic loop')
+    if [ "$other" -ne 0 ]; then echo "$top: Yosys problems other than the T5801 M1 loops"; grep -E '^Warning' "$B/syn/$top.ys" | grep -v 'found logic loop' | sort | uniq -c | head -3; fail=1; continue; fi
+    loops=", $(grep -c 'found logic loop' "$B/syn/$top.ys") T5801 M1 loop notes"
   fi
   if grep -qi latch "$B/syn/$top.stat"; then echo "$top: latch found"; fail=1; continue; fi
-  nodrv=", no multiple driver"; [ $top = PC1500 ] && nodrv=" (tri-state bus aside)"
-  echo "$top: ok, no latch$nodrv, $(grep -E '^ +[0-9]+ +cells' "$B/syn/$top.stat" | head -1 | awk '{print $1}') cells"
+  tbuf=$(awk '/\$_TBUF_/ {print $1}' "$B/syn/$top.stat" | head -1); tbuf=${tbuf:-0}
+  if [[ "$PIN_TOPS" == *" $top "* ]]; then
+    tri=", $tbuf tri-state pin buffers"
+  elif [ "$tbuf" -ne 0 ]; then
+    echo "$top: $tbuf tri-state buffers found (not allowed outside a pin wrapper)"; fail=1; continue
+  else
+    tri=", no tri-state"
+  fi
+  echo "$top: ok, no latch, no multiple driver$tri$loops, $(grep -E '^ +[0-9]+ +cells' "$B/syn/$top.stat" | head -1 | awk '{print $1}') cells"
 done
 exit $fail

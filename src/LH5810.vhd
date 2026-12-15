@@ -18,14 +18,18 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
-entity LH5810 is
+entity LH5810_core is
     port (
         PHI_OS   : in    std_logic;                     -- pin 46  ΦOS basic clock input
         RESET    : in    std_logic;                     -- pin 44  active-high, ≥3 ΦOS cycles
 
         -- Ports
-        PA       : inout std_logic_vector(7 downto 0);  -- pins 60,1-7
-        PB       : inout std_logic_vector(7 downto 0);  -- pins 9-16
+        PA_I     : in    std_logic_vector(7 downto 0);  -- pins 60,1-7: pin values
+        PA_O     : out   std_logic_vector(7 downto 0);  --   OPA, the value to drive
+        PA_OE    : out   std_logic_vector(7 downto 0);  --   DDA, '1' = bit drives
+        PB_I     : in    std_logic_vector(7 downto 0);  -- pins 9-16: pin values
+        PB_O     : out   std_logic_vector(7 downto 0);  --   OPB
+        PB_OE    : out   std_logic_vector(7 downto 0);  --   DDB
         PC       : out   std_logic_vector(7 downto 0);  -- pins 18-25  (PC0-PC7)
 
         -- PΦ – latch clock for OPC register
@@ -36,7 +40,9 @@ entity LH5810 is
         CS1      : in    std_logic;                     -- pin 27  active-high
         nCS2     : in    std_logic;                     -- pin 28  active-low  (/CS2)
         RS       : in    std_logic_vector(3 downto 0);  -- pins 29-32  RS0-RS3
-        D        : inout std_logic_vector(7 downto 0);  -- pins 52-59
+        D_I      : in    std_logic_vector(7 downto 0);  -- pins 52-59: bus values
+        D_O      : out   std_logic_vector(7 downto 0);  --   read data
+        D_OE     : out   std_logic;                     --   '1' = drive D (read cycle)
         RW       : in    std_logic;                     -- pin 33  '1'=read, '0'=write
         -- Memory enable inputs
         ME0      : in    std_logic;                     -- pin 34
@@ -54,8 +60,10 @@ entity LH5810 is
         IRQ      : in    std_logic;                     -- pin 45  interrupt request input
 
         -- Serial transmit
-        CL0      : inout std_logic := 'Z';              -- pin 50  serial clk I/O
-        SD0      : inout std_logic := 'Z';              -- pin 51  serial data I/O (SXO / SD0)
+        CL0_I    : in    std_logic;                     -- pin 50  serial clock: pin value
+        CL0_O    : out   std_logic;                     --   clock to drive
+        CL0_OE   : out   std_logic;                     --   '1' = drive CL0
+        SD0      : out   std_logic;                     -- pin 51  serial data out (SXO / SD0)
 
         -- Serial receive
         CL1      : in    std_logic;                     -- pin 47  serial receive clock
@@ -64,9 +72,9 @@ entity LH5810 is
         -- Not used
         LC       : in    std_logic                      -- pin 49  not used
     );
-end entity LH5810;
+end entity LH5810_core;
 
-architecture RTL of LH5810 is
+architecture RTL of LH5810_core is
 
     signal chip_select : std_logic;
 
@@ -74,10 +82,12 @@ architecture RTL of LH5810 is
     signal G_REG   : std_logic_vector(7 downto 0);  -- RS=1001 clock/wait ctrl
     signal MSK_REG : std_logic_vector(3 downto 0);  -- RS=1010 interrupt mask (bits 3:0)
     signal IF_REG  : std_logic_vector(3 downto 0);  -- RS=1011 interrupt flags (bits 3:0)
-    signal DDA_REG : std_logic_vector(7 downto 0);  -- RS=1100 PA port direction
-    signal DDB_REG : std_logic_vector(7 downto 0);  -- RS=1101 PB port direction
-    signal OPA_REG : std_logic_vector(7 downto 0);  -- RS=1110 PA port output latch
-    signal OPB_REG : std_logic_vector(7 downto 0);  -- RS=1111 PB port output latch
+    -- The port registers are the core outputs themselves, so the pins of the
+    -- wrapper change one delta cycle after the register, as a direct drive does.
+    alias DDA_REG : std_logic_vector(7 downto 0) is PA_OE;  -- RS=1100 PA port direction
+    alias DDB_REG : std_logic_vector(7 downto 0) is PB_OE;  -- RS=1101 PB port direction
+    alias OPA_REG : std_logic_vector(7 downto 0) is PA_O;   -- RS=1110 PA port output latch
+    alias OPB_REG : std_logic_vector(7 downto 0) is PB_O;   -- RS=1111 PB port output latch
     signal OPC_REG : std_logic_vector(7 downto 0);  -- RS=1000 PC port output latch
     signal F_REG   : std_logic_vector(6 downto 0);  -- RS=0111 modulation clock ctrl
 
@@ -148,7 +158,7 @@ architecture RTL of LH5810 is
     signal p_phi_r : std_logic := '0';   -- PΦ sampled on the previous ΦOS edge
 
     -- Data bus drive
-    signal d_out     : std_logic_vector(7 downto 0);
+    alias  d_out     : std_logic_vector(7 downto 0) is D_O;
     signal d_drive   : std_logic;
 
     -- DME outputs
@@ -175,20 +185,11 @@ begin
     chip_select <= CS0 and CS1 and (not nCS2) and ME1;
 
     -- ============================================================
-    -- PA port – tri-state bidirectional, bit-level direction
+    -- PA and PB ports – bit-level direction. The wrapper LH5810 makes the pins.
+    -- PA_O = OPA_REG and PA_OE = DDA_REG (aliases), the same for PB.
     -- DDA(i)='1' → PA(i) is output (driven from OPA_REG)
     -- DDA(i)='0' → PA(i) is input  (high-Z)
     -- ============================================================
-    PA_DRIVE: for i in 0 to 7 generate
-        PA(i) <= OPA_REG(i) when DDA_REG(i) = '1' else 'Z';
-    end generate;
-
-    -- ============================================================
-    -- PB port – same scheme as PA, driven from OPB / DDB
-    -- ============================================================
-    PB_DRIVE: for i in 0 to 7 generate
-        PB(i) <= OPB_REG(i) when DDB_REG(i) = '1' else 'Z';
-    end generate;
 
     -- ============================================================
     -- PC port – always output, driven from OPC_REG
@@ -204,7 +205,7 @@ begin
     begin
         if rising_edge(PHI_OS) then
             irq_r <= IRQ;
-            pb7_r <= PB(7);
+            pb7_r <= PB_I(7);
         end if;
     end process edge_sample_proc;
 
@@ -344,7 +345,7 @@ begin
 
             -- Edge detection for interrupts
             cl1_r <= CL1;
-            cl0_r <= to_x01(CL0);
+            cl0_r <= to_x01(CL0_I);
 
             -- External-clock divider: counts CL0 rising edges when G3 = 1
             if cl0_rise = '1' then
@@ -359,7 +360,7 @@ begin
             if (IRQ = '1') and (irq_r = '0') then
                 IF_REG(0) <= '1';    -- IF0: IRQ rising edge
             end if;
-            if (PB(7) = '1') and (pb7_r = '0') and (DDB_REG(7) = '0') then
+            if (PB_I(7) = '1') and (pb7_r = '0') and (DDB_REG(7) = '0') then
                 IF_REG(1) <= '1';    -- IF1: PB7 rising edge, input mode only
             end if;
 
@@ -397,7 +398,7 @@ begin
             -- detected on the ΦOS rising edge that follows it.
             -- ============================================================
             if (p_phi_r = '1') and (P_PHI = '0') then
-                OPC_REG <= D;
+                OPC_REG <= D_I;
             end if;
 
             -- Register read / write
@@ -407,30 +408,30 @@ begin
                     -- WRITE operations
                     case RS is
                         when "1000" =>   -- OPC register (also latched by PΦ)
-                            OPC_REG <= D;
+                            OPC_REG <= D_I;
                         when "1001" =>   -- G register
-                            G_REG   <= D;
+                            G_REG   <= D_I;
                         when "1010" =>   -- MSK register
-                            MSK_REG <= D(3 downto 0);
+                            MSK_REG <= D_I(3 downto 0);
                         when "1011" =>   -- IF register (IF0, IF1 writeable; RD/TD read-only)
-                            IF_REG(0) <= D(0);
-                            IF_REG(1) <= D(1);
+                            IF_REG(0) <= D_I(0);
+                            IF_REG(1) <= D_I(1);
                             -- RD (bit2) and TD (bit3) are read-only
                         when "1100" =>   -- DDA register
-                            DDA_REG <= D;
+                            DDA_REG <= D_I;
                         when "1101" =>   -- DDB register
-                            DDB_REG <= D;
+                            DDB_REG <= D_I;
                         when "1110" =>   -- OPA register
-                            OPA_REG <= D;
+                            OPA_REG <= D_I;
                         when "1111" =>   -- OPB register
-                            OPB_REG <= D;
+                            OPB_REG <= D_I;
                         when "0111" =>   -- F register (modulation clock)
-                            F_REG   <= D(6 downto 0);
+                            F_REG   <= D_I(6 downto 0);
                         when "0100" =>   -- RS=0100: reset the divider
                             clk_div_cnt <= (others => '0');
                             ext_cnt     <= (others => '0');
                         when "0110" =>   -- RS=0110: write to L register
-                            tx_shift  <= D;
+                            tx_shift  <= D_I;
                             IF_REG(3) <= '0';   -- reset TD
                             tx_state  <= TX_START;
                         when others =>
@@ -447,7 +448,7 @@ begin
                             d_out <= G_REG;
                         when "1010" =>   -- MSK register
                             -- High nibble returns CL1, SD1, PB7, IRQ (live inputs)
-                            d_out <= CL1 & SD1 & PB(7) & IRQ & MSK_REG;
+                            d_out <= CL1 & SD1 & PB_I(7) & IRQ & MSK_REG;
                         when "1011" =>   -- IF register
                             d_out <= "0000" & IF_REG;
                         when "1100" =>   -- DDA register
@@ -455,22 +456,22 @@ begin
                         when "1101" =>   -- DDB register
                             d_out <= DDB_REG;
                         when "1110" =>   -- OPA: read returns PA pin values
-                            d_out <= PA;
+                            d_out <= PA_I;
                             -- Input bits (DDA=0): the PA pin contents are loaded into OPA
                             -- (spec 3-3-2 item 6, lh5810.pdf p.72). Output bits keep OPA.
                             for i in 0 to 7 loop
                                 if DDA_REG(i) = '0' then
-                                    OPA_REG(i) <= to_x01(PA(i));
+                                    OPA_REG(i) <= to_x01(PA_I(i));
                                 end if;
                             end loop;
                         when "1111" =>   -- OPB: read returns PB pin values
-                            d_out <= PB;
+                            d_out <= PB_I;
                             -- Input bits (DDB=0) are loaded into OPB, as for OPA
                             -- (lh5810.pdf p.72: OPB "has the same function as the
                             -- OPA register"; REQ-LH5810-0203).
                             for i in 0 to 7 loop
                                 if DDB_REG(i) = '0' then
-                                    OPB_REG(i) <= to_x01(PB(i));
+                                    OPB_REG(i) <= to_x01(PB_I(i));
                                 end if;
                             end loop;
                         when "0111" =>   -- F register
@@ -566,14 +567,17 @@ begin
     -- ============================================================
     -- Data bus output
     -- ============================================================
-    D <= d_out when (chip_select = '1' and RW = '1') else (others => 'Z');
+    -- D_O is d_out (alias); the wrapper LH5810 drives D when D_OE = '1'.
+    D_OE <= chip_select and RW;
 
     -- ============================================================
     -- Serial transmit clock output (CL0 pin)
     -- In internal clock mode (G3=0) and G4=1: output serial_clk
     -- ============================================================
-    CL0 <=      '0'        when RESET = '1'                            -- low during reset
-           else 'Z'        when G_REG(3) = '1' or G_REG(4) = '0'
+    CL0_OE <=   '1'        when RESET = '1'                            -- low during reset
+           else '0'        when G_REG(3) = '1' or G_REG(4) = '0'       -- CL0 is an input
+           else '1';
+    CL0_O  <=   '0'        when RESET = '1'
            else PHI_OS     when G_REG(2 downto 0) = "000"
            else serial_clk;
 
@@ -582,7 +586,7 @@ begin
     -- edge is every d-th CL0 rising edge, d = 1, 2, 128 ... 4096 from
     -- G2:G0. CL0 is sampled on ΦOS, so it must be slower than ΦOS / 2.
     -- ============================================================
-    cl0_rise <= '1' when G_REG(3) = '1' and to_x01(CL0) = '1' and cl0_r = '0' else '0';
+    cl0_rise <= '1' when G_REG(3) = '1' and to_x01(CL0_I) = '1' and cl0_r = '0' else '0';
 
     ext_tick_proc: process(cl0_rise, ext_cnt, G_REG)
         variable mask : unsigned(11 downto 0);
@@ -635,5 +639,80 @@ begin
                     (IF_REG(2) = '1' and MSK_REG(2) = '1') or   -- RD
                     (IF_REG(3) = '1' and MSK_REG(3) = '1')      -- TD
                ) else '1';
+
+end architecture RTL;
+
+
+-- ============================================================
+-- LH5810: the chip with its real pins.
+--
+-- This level has only tri-state buffers. All the logic is in LH5810_core,
+-- which has no tri-state: each bidirectional pin is split into _I (the pin
+-- value), _O (the value to drive) and _OE ('1' = drive).
+-- Synthesis for an FPGA uses LH5810_core. Simulation boards use LH5810.
+-- ============================================================
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity LH5810 is
+    port (
+        PHI_OS   : in    std_logic;                     -- pin 46  ΦOS basic clock input
+        RESET    : in    std_logic;                     -- pin 44  active-high, ≥3 ΦOS cycles
+        PA       : inout std_logic_vector(7 downto 0);  -- pins 60,1-7
+        PB       : inout std_logic_vector(7 downto 0);  -- pins 9-16
+        PC       : out   std_logic_vector(7 downto 0);  -- pins 18-25  (PC0-PC7)
+        P_PHI    : in    std_logic;                     -- pin 17
+        CS0      : in    std_logic;                     -- pin 26  active-high
+        CS1      : in    std_logic;                     -- pin 27  active-high
+        nCS2     : in    std_logic;                     -- pin 28  active-low  (/CS2)
+        RS       : in    std_logic_vector(3 downto 0);  -- pins 29-32  RS0-RS3
+        D        : inout std_logic_vector(7 downto 0);  -- pins 52-59
+        RW       : in    std_logic;                     -- pin 33  '1'=read, '0'=write
+        ME0      : in    std_logic;                     -- pin 34
+        ME1      : in    std_logic;                     -- pin 35
+        DME0     : out   std_logic;                     -- pin 40
+        DME1     : out   std_logic;                     -- pin 41
+        W0       : in    std_logic;                     -- pin 36
+        W1       : in    std_logic;                     -- pin 37
+        WAIT_OUT : out   std_logic;                     -- pin 42
+        INT_OUT  : out   std_logic;                     -- pin 43  open-drain / active-low
+        IRQ      : in    std_logic;                     -- pin 45  interrupt request input
+        CL0      : inout std_logic := 'Z';              -- pin 50  serial clk I/O
+        SD0      : inout std_logic := 'Z';              -- pin 51  serial data I/O (SXO / SD0)
+        CL1      : in    std_logic;                     -- pin 47  serial receive clock
+        SD1      : in    std_logic;                     -- pin 48  serial receive input
+        LC       : in    std_logic                      -- pin 49  not used
+    );
+end entity LH5810;
+
+architecture RTL of LH5810 is
+    signal pa_o, pa_oe, pb_o, pb_oe, d_o : std_logic_vector(7 downto 0);
+    signal d_oe, cl0_o, cl0_oe, sd0_o    : std_logic;
+begin
+
+    core: entity work.LH5810_core
+        port map (
+            PHI_OS => PHI_OS, RESET => RESET,
+            PA_I => PA, PA_O => pa_o, PA_OE => pa_oe,
+            PB_I => PB, PB_O => pb_o, PB_OE => pb_oe,
+            PC => PC, P_PHI => P_PHI,
+            CS0 => CS0, CS1 => CS1, nCS2 => nCS2, RS => RS,
+            D_I => D, D_O => d_o, D_OE => d_oe, RW => RW,
+            ME0 => ME0, ME1 => ME1, DME0 => DME0, DME1 => DME1,
+            W0 => W0, W1 => W1, WAIT_OUT => WAIT_OUT,
+            INT_OUT => INT_OUT, IRQ => IRQ,
+            CL0_I => CL0, CL0_O => cl0_o, CL0_OE => cl0_oe, SD0 => sd0_o,
+            CL1 => CL1, SD1 => SD1, LC => LC);
+
+    -- Tri-state buffers
+    PA_BUF: for i in 0 to 7 generate
+        PA(i) <= pa_o(i) when pa_oe(i) = '1' else 'Z';
+    end generate;
+    PB_BUF: for i in 0 to 7 generate
+        PB(i) <= pb_o(i) when pb_oe(i) = '1' else 'Z';
+    end generate;
+    D   <= d_o   when d_oe   = '1' else (others => 'Z');
+    CL0 <= cl0_o when cl0_oe = '1' else 'Z';
+    SD0 <= sd0_o;                                   -- always driven
 
 end architecture RTL;

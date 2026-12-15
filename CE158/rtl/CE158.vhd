@@ -35,8 +35,10 @@
 --   * The STROBE pulse is a counter of STROBE_NS (the RC one-shot gives 21 us).
 --   * MON_UARTCLK (HD14569B PE OUT, 16 x baud) and MON_UART_CR (the UART control
 --     register) are not pins. The PTY bridge of the simulation uses them.
--- Inside the board, the LH5811 data pins and the connector meet on a tri-state
--- net (the LH5810 RTL has an inout D), as on pc1500/rtl/PC1500.vhd.
+--   * No tri-state. The LH5811 is LH5810_core (../../src/LH5810.vhd), with split
+--     pins. Each PA and PB pin value is computed: the LH5811 output when its
+--     direction bit is 1, else the input that drives the pin, else '1' (the
+--     BLOCKR pull-ups).
 ----------------------------------------------------------------------------------
 
 library ieee;
@@ -98,8 +100,11 @@ architecture rtl of CE158 is
     signal tpb, cs_lh           : std_logic;
 
     -- LH5811
-    signal lbus                 : std_logic_vector(7 downto 0);
-    signal pa, pb               : std_logic_vector(7 downto 0);
+    signal pa, pb               : std_logic_vector(7 downto 0);   -- pin values
+    signal pa_ext, pb_ext       : std_logic_vector(7 downto 0);   -- pin values when the LH5811 does not drive
+    signal lh_pa_o, lh_pa_oe    : std_logic_vector(7 downto 0);
+    signal lh_pb_o, lh_pb_oe    : std_logic_vector(7 downto 0);
+    signal lh_do                : std_logic_vector(7 downto 0);
     signal pc                   : std_logic_vector(7 downto 0);
     signal lh_int_n, lh_irq     : std_logic;
     signal me0_port, me1_port   : std_logic;
@@ -172,30 +177,28 @@ begin
     me1_port <= cs_lh when SELECT_ON_PIN34 else '0';   -- pin 35 is tied to GND
     me0_port <= '0'   when SELECT_ON_PIN34 else cs_lh;
 
-    -- Port pins: the inputs are driven, the outputs float when the LH5811 does not
-    -- drive them, and the BLOCKR pull-ups make them read 1. Synthesis has no weak
-    -- driver: there a floating output pin is read through "/= '0'" below, and
-    -- an FPGA pin needs its own pull-up.
-    -- pragma translate_off
-    pa <= (others => 'H');
-    pb <= (others => 'H');
-    -- pragma translate_on
-    pa(2) <= not CTS_I;                          -- SN75189A: line on -> 0
-    pa(3) <= not DCD_I;
-    pa(4) <= not DSR_I;
-    pa(5) <= LOWBAT;                             -- low-battery detector (no battery: keep 0)
-    pb(7) <= not BUSY;                           -- BUSY through an SN74LS04 gate
+    -- Port pins. Some are inputs driven by the board; the others read 1 through
+    -- the BLOCKR pull-ups when the LH5811 does not drive them (direction bit 0).
+    pa_ext <= "11" & LOWBAT & (not DSR_I) & (not DCD_I) & (not CTS_I) & "11";
+    --        PA7-6  PA5: low-battery detector (no battery: keep 0)
+    --                        PA4-PA2: SN75189A, line on -> 0
+    pb_ext <= (not BUSY) & "1111111";            -- PB7: BUSY through an SN74LS04 gate
+    PIN: for i in 0 to 7 generate
+        pa(i) <= lh_pa_o(i) when lh_pa_oe(i) = '1' else pa_ext(i);
+        pb(i) <= lh_pb_o(i) when lh_pb_oe(i) = '1' else pb_ext(i);
+    end generate;
 
-    -- The connector drives the LH5811 data pins in a write cycle.
-    lbus  <= DI when RW = '0' else (others => 'Z');
-    lh_oe <= me1_port and RW;                    -- CS0 = CS1 = 1, CS2 = 0 on the board
-
-    u_lh5811 : entity work.LH5810
-        port map (PHI_OS => PHI_OS, RESET => RESET, PA => pa, PB => pb, PC => pc,
+    -- The LH5811 data pins take DI from the connector; CS0 = CS1 = 1, CS2 = 0 on the board.
+    u_lh5811 : entity work.LH5810_core
+        port map (PHI_OS => PHI_OS, RESET => RESET,
+                  PA_I => pa, PA_O => lh_pa_o, PA_OE => lh_pa_oe,
+                  PB_I => pb, PB_O => lh_pb_o, PB_OE => lh_pb_oe, PC => pc,
                   P_PHI => '0', CS0 => '1', CS1 => '1', nCS2 => '0',
-                  RS => AD(3 downto 0), D => lbus, RW => RW, ME0 => me0_port, ME1 => me1_port,
+                  RS => AD(3 downto 0), D_I => DI, D_O => lh_do, D_OE => lh_oe,
+                  RW => RW, ME0 => me0_port, ME1 => me1_port,
                   DME0 => open, DME1 => open, W0 => '0', W1 => '0', WAIT_OUT => open,
-                  INT_OUT => lh_int_n, IRQ => lh_irq, CL0 => open, SD0 => open,
+                  INT_OUT => lh_int_n, IRQ => lh_irq,
+                  CL0_I => '0', CL0_O => open, CL0_OE => open, SD0 => open,
                   CL1 => '0', SD1 => '0', LC => '0');
 
     INT_O <= '1' when lh_int_n = '0' else '0';
@@ -244,8 +247,8 @@ begin
     DO <= rom_d                      when rom_oe = '1'  else
           uart_rbus                  when uart_oe = '1' else
           (not INT_I) & "1111111"    when id_oe = '1'   else
-          hi(lbus(7)) & hi(lbus(6)) & hi(lbus(5)) & hi(lbus(4))
-                                     & hi(lbus(3)) & hi(lbus(2)) & hi(lbus(1)) & hi(lbus(0));
+          hi(lh_do(7)) & hi(lh_do(6)) & hi(lh_do(5)) & hi(lh_do(4))
+                                     & hi(lh_do(3)) & hi(lh_do(2)) & hi(lh_do(1)) & hi(lh_do(0));
     DOE <= rom_oe or uart_oe or id_oe or lh_oe;
 
     MON_UARTCLK <= div_q;

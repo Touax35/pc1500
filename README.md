@@ -2,7 +2,7 @@
 
 VHDL model of the **Sharp LH5810** I/O controller, the companion chip of the LH5801 CPU in the Sharp PC-1500, with a self-checking [OSVVM](https://github.com/OSVVM/OsvvmLibraries) testbench.
 
-The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface with optional cassette modulation, a clock divider, a WAIT controller for slow memory, and an interrupt controller. `src/LH5810.vhd` models all of it. The source of truth is `doc/lh5810.pdf`; where other documents disagree, the PDF wins.
+The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface with optional cassette modulation, a clock divider, a WAIT controller for slow memory, and an interrupt controller. `src/LH5810.vhd` models all of it. The file has two entities. `LH5810_core` has all the logic and no tri-state: each bidirectional pin is split into `_I`, `_O` and `_OE`. `LH5810` has the real pins and only tri-state buffers around `LH5810_core`. The tests use `LH5810`; synthesis for an FPGA uses `LH5810_core`. The source of truth is `doc/lh5810.pdf`; where other documents disagree, the PDF wins.
 
 ## Status
 
