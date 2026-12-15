@@ -11,12 +11,16 @@ entity tb_pc1500_sdl is end entity;
 
 architecture sim of tb_pc1500_sdl is
   signal clk, resetn, bfi : std_logic := '0';
+  signal xtal32k : std_logic := '0';
   signal board_resetn, on_key, all_reset : std_logic;
   signal key_in, pa, pb : std_logic_vector(7 downto 0) := (others => 'H');
   signal pc : std_logic_vector(7 downto 0);
   signal cmt_out, buzzer, mod_y0, mod_y2, mod_od, mod_me1, mod_dme0, mod_dme1, mod_pu, mod_pv, mod_pos : std_logic;
 begin
   clk <= not clk after 5 ns;
+  -- 32.768 kHz crystal of the uPD4990AC. Its TP output (64 Hz, on LH5810 PB5) times the
+  -- ROM delays of 1/64 s; with no crystal they never end (the CE-158 TERMINAL waits on one).
+  xtal32k <= not xtal32k after 15259 ns;
   pb <= on_key & "HHHHHHH";   -- PB7 = ON key through the Schmitt circuit (released = 0); others weak high
   key_in <= (others => 'H');  -- IN pull-ups; the keyboard pulls a line low
   board_resetn <= resetn and not all_reset;
@@ -24,7 +28,7 @@ begin
     port map (PA => pa, KEY_IN => key_in, ON_KEY => on_key, ALL_RESET => all_reset);
   dut : entity work.PC1500
     port map (
-      RESETn => board_resetn, MODEL_CLK => clk, XTAL32K => '0',
+      RESETn => board_resetn, MODEL_CLK => clk, XTAL32K => xtal32k,
       VA => '0', VB => '0', VM => '0', VDIS => '0', BFI => bfi, BRQ => '0', MI => '0',
       HINn => '0', IRQ => '0', W0 => '0', W1 => '0', CMT_IN => '1',
       KEY_IN => key_in, PA => pa, PB => pb, PC => pc,

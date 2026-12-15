@@ -14,7 +14,11 @@
 -- reads, and while the ROM waits for a key it drives all PA lines and does
 -- not change them. So here one tick of TAP_TICK counts as one scan: a tap
 -- is down for 24 ticks while its column is driven, then up for 24 ticks
--- (KEYS_PRESS_SCANS and KEYS_RELEASE_SCANS of pc1500_keys.h).
+-- (KEYS_PRESS_SCANS and KEYS_RELEASE_SCANS of pc1500_keys.h). A tick counts
+-- for the columns that were driven at any time during it, not only at its
+-- end: a program that drives one column at a time (the CE-158 terminal menu,
+-- a new column every 7.4 us) would otherwise be seen on the same column at
+-- every tick, because 1 ms is a whole number of its scan cycles.
 --
 -- Link with lcd_view.c and SDL3 (tools/pc1500_sdl.sh). Needs the window of
 -- LF8082GE architecture sdl.
@@ -71,7 +75,8 @@ begin
     process
         variable next_tick : time := 0 ns;
         variable strobe, value, host : integer;
-        variable count : integer;
+        variable seen : std_logic_vector(7 downto 0) := (others => '0');  -- columns driven in this tick
+        variable seen_n : integer;
     begin
         KEY_IN    <= (others => 'Z');
         ON_KEY    <= '0';
@@ -83,11 +88,18 @@ begin
                 strobe := strobe * 2;
                 if PA(i) = '0' or PA(i) = '1' then
                     strobe := strobe + 1;
+                    seen(i) := '1';
                 end if;
             end loop;
-            count := 0;
             if now >= next_tick then
-                count := 1;
+                -- one scan of the tap queue with all the columns of this tick
+                seen_n := 0;
+                for i in 7 downto 0 loop
+                    seen_n := seen_n * 2;
+                    if seen(i) = '1' then seen_n := seen_n + 1; end if;
+                end loop;
+                value := kbd_scan(seen_n, 1);
+                seen := (others => '0');
                 next_tick := now + TAP_TICK;
             end if;
 
@@ -98,7 +110,7 @@ begin
                 ALL_RESET <= '1', '0' after RESET_PULSE;
             end if;
 
-            value := kbd_scan(strobe, count);
+            value := kbd_scan(strobe, 0);   -- the IN value for the lines driven now
             for i in 0 to 7 loop
                 KEY_IN(i) <= 'Z' when (value / 2**i) mod 2 = 1 else '0';
             end loop;

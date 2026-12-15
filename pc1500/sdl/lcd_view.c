@@ -32,7 +32,8 @@ Environment:
   PC1500_TYPE     keys to type, as if typed on the host keyboard. {NAME}
                   is a PC-1500 key: {ON} {OFF} {DEL} {INS} {ENTER} {CL}
                   {MODE} {DEF} {SML} {RCL} {SHIFT} {UP} {DOWN} {LEFT}
-                  {RIGHT} {F1}..{F6}
+                  {RIGHT} {F1}..{F6}. {WAIT n} waits n ms of simulated
+                  time, e.g. for a menu that a program shows after a delay
   PC1500_TYPE_AT  simulated time in ms to start typing (default 400)
   PC1500_TYPE_LOG set: print each PC1500_TYPE step and its time
 Both files are also written at exit, with the last picture.
@@ -329,6 +330,8 @@ static void script_step(int ms)
         if (len == 2 && strncmp(script + 1, "ON", 2) == 0) {
             keys_set_on(1);
             script_on_until = ms + ON_TAP_MS;
+        } else if (len > 5 && strncmp(script + 1, "WAIT ", 5) == 0) {
+            script_wait_until = ms + atoi(script + 6);   /* {WAIT n}: n ms */
         } else {
             for (size_t i = 0; i < SDL_arraysize(kNamed); i++)
                 if (strlen(kNamed[i].name) == len
