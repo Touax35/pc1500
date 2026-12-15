@@ -53,7 +53,10 @@ entity PC1500 is
         MOD_DME1  : out   std_logic;
         MOD_PU    : out   std_logic;
         MOD_PV    : out   std_logic;
-        MOD_POS   : out   std_logic
+        MOD_POS   : out   std_logic;
+        MOD_AD    : out   std_logic_vector(15 downto 0);  -- address bus AD0-AD15
+        MOD_D     : inout std_logic_vector(7 downto 0);   -- data bus D0-D7 (the board bus itself)
+        MOD_RW    : out   std_logic                       -- R/W ('1' = read)
     );
 end entity PC1500;
 
@@ -61,7 +64,9 @@ architecture PC1500_arch of PC1500 is
 
     -- Internal buses and nets ---------------------------------------------
     signal ad        : std_logic_vector(15 downto 0);  -- address bus AD0-15
-    signal dbus      : std_logic_vector(7 downto 0);   -- data bus D0-7 (resolved)
+    -- data bus D0-7 (resolved). It is the connector port MOD_D, so a module on
+    -- the connector drives and reads the same net.
+    alias  dbus      : std_logic_vector(7 downto 0) is MOD_D;
     signal h         : std_logic_vector(7 downto 0);   -- CPU H0-H7 (LCD column)
     signal rwn       : std_logic;                      -- CPU R/W (1 = read, 0 = write)
     signal ram_rw    : std_logic;                      -- TC5514 R/W after diode OR
@@ -440,5 +445,7 @@ begin
     MOD_PU   <= pu;
     MOD_PV   <= pv;
     MOD_POS  <= pos;
+    MOD_AD   <= ad;
+    MOD_RW   <= rwn;
 
 end architecture PC1500_arch;

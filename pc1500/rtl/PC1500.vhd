@@ -47,7 +47,12 @@ entity PC1500 is
         MOD_DME1  : out   std_logic;
         MOD_PU    : out   std_logic;
         MOD_PV    : out   std_logic;
-        MOD_POS   : out   std_logic
+        MOD_POS   : out   std_logic;
+        MOD_AD    : out   std_logic_vector(15 downto 0);  -- address bus AD0-AD15
+        MOD_RW    : out   std_logic;                      -- R/W ('1' = read)
+        MOD_DO    : out   std_logic_vector(7 downto 0);   -- data bus, as the board sees it
+        MOD_DI    : in    std_logic_vector(7 downto 0) := (others => '0');  -- data from a module
+        MOD_DIE   : in    std_logic := '0'                -- '1' = the module drives the data bus
     );
 end entity PC1500;
 
@@ -377,6 +382,7 @@ begin
     -- Data bus: each device drives it only while enabled
     -- =====================================================================
     dbus <= cpu_do    when cpu_oe    = '1' else (others => 'Z');
+    dbus <= MOD_DI    when MOD_DIE   = '1' else (others => 'Z');   -- module connector
     dbus <= rom_do    when rom_oe    = '1' else (others => 'Z');
     dbus <= ram_do    when ram_oe    = '1' else (others => 'Z');
     dbus(3 downto 0) <= sys_lo_do when sys_lo_oe = '1' else (others => 'Z');
@@ -480,5 +486,8 @@ begin
     MOD_PU   <= pu;
     MOD_PV   <= pv;
     MOD_POS  <= pos;
+    MOD_AD   <= ad;
+    MOD_RW   <= rwn;
+    MOD_DO   <= dbus;
 
 end architecture PC1500_arch;
