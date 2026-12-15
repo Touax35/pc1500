@@ -39,7 +39,7 @@ Other tools:
 | `tb/TestCtrl/` | One test architecture per suite section (`TC_LH5810_S01` to `S14`) and the shared package |
 | `tb/VC/` | Verification components: CPU bus, pins, ports, UART transmitter and receiver |
 | `doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report, datasheet |
-| `pc1500/` | Simulation models of other PC-1500 chips (SRAM, decoders, calendar clock, board) |
+| `pc1500/` | Simulation models of other PC-1500 chips (SRAM, decoders, calendar clock, LCD, board). `tools/pc1500_sdl.sh` runs the board with its LCD and keyboard in an SDL3 window ([pc1500/doc/LCD.md](pc1500/doc/LCD.md)) |
 | `CE158/` | Simulation model of the CE-158 RS-232C and parallel interface, with analog parts (`tools/ce158_sim.sh`) |
 | `tools/` | Regression runner, mutation sweep, traceability generator |
 | `vendor/OsvvmLibraries` | OSVVM, as a submodule |

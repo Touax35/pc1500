@@ -174,7 +174,7 @@ begin
     int_net  <= '1' when int_out_s = '0' else 'Z';
     int_pin  <= int_net;
     mi_in    <= MI or int_pin;
-    hin_n    <= HINn;
+    hin_n    <= ha;                          -- Service Manual: HIN and HA connected together; the HINn port is not used
     brq_in   <= BRQ;
     bfi_in   <= BFI;
     va_in    <= VA;

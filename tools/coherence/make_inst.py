@@ -8,7 +8,7 @@ that the coherence report describes. The bus fixes rwstrobe and posphase
 are gone: rtl/LH5801_core.vhd now makes the bus cycle of the LH5810 data
 sheet (doc LH5801_bus_timing.md), which removes both problems.
 
-  sc882g   SC882G display RAM indexed by the full 8-bit B address (0 to 255)
+  sc882g   no effect now: SC882G.vhd has the 80-word RAM and the B map (F1)
   pphi     LH5810 P-PHI tied to GND, as on the schematic
   pullup   weak pull-ups on the data bus (open bus reads FF)
 """
@@ -49,7 +49,5 @@ if "pphi" in a.fix:
     s = re.sub(r"P_PHI    => pos,[^\n]*", "P_PHI    => '0',", s)
 open(os.path.join(O, "PC1500.vhd"), "w").write(s)
 
-s = rd(os.path.join(P, "SC882G.vhd"))
-if "sc882g" in a.fix:
-    s = must(s, "array (0 to 39)", "array (0 to 255)", "sc882g")
-open(os.path.join(O, "SC882G.vhd"), "w").write(s)
+# F1 (sc882g) is in SC882G.vhd now; the copy is unchanged.
+open(os.path.join(O, "SC882G.vhd"), "w").write(rd(os.path.join(P, "SC882G.vhd")))

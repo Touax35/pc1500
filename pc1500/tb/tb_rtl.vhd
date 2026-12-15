@@ -40,6 +40,11 @@ architecture sim of tb_rtl is
   signal lDI, lDO : std_logic_vector(4 downto 1) := (others => '0');
   signal lDOE : std_logic;
   signal lRW, lCE : std_logic := '1';
+  signal lDIS, lHA : std_logic := '0';
+  -- expected S3, S6 and S40 for phases 0 to 7 (see the SC882G checks)
+  constant s3_exp  : std_logic_vector(0 to 7) := "10100001";
+  constant s6_exp  : std_logic_vector(0 to 7) := "11010000";
+  constant s40_exp : std_logic_vector(0 to 7) := "00001111";
   signal lB : std_logic_vector(8 downto 1) := (others => '0');
 
   -- SC618128F
@@ -66,7 +71,7 @@ begin
                                       CSn => hCSn, OEn => hOEn, WEn => hWEn);
   utc  : entity work.TC5514 port map (clk => clk, A => tA, DI => tDI, DO => tDO, DOE => tDOE,
                                       CSn => tCSn, RW => tRW);
-  ulcd : entity work.SC882G port map (clk => clk, S => lS, VA => '0', VB => '0', DIS => '0', HA => '0',
+  ulcd : entity work.SC882G port map (clk => clk, S => lS, VA => '0', VB => '0', DIS => lDIS, HA => lHA,
                                       DI => lDI, DO => lDO, DOE => lDOE, RW => lRW, CE => lCE, B => lB);
   urom : entity work.SC618128F port map (clk => clk, nOE0 => rOE0, nOE1 => rOE1, A => rA, D => rD, DOE => rDOE);
   uce  : entity work.CE155 port map (clk => clk, Y0 => cY0, DME0 => cDME0, S => cS, ODn => cODn,
@@ -139,12 +144,30 @@ begin
     ---------------------------------------------------------------- SC882G
     lB <= x"05"; lDI <= x"B"; lCE <= '0'; lRW <= '0'; wait until rising_edge(clk); wait for 1 ns;
     lRW <= '1'; wait for 1 ns; chk(lDOE = '1' and lDO = x"B", "SC882G read back B, got " & to_string(lDO));
-    lB <= x"27"; lRW <= '0'; lDI <= x"F"; wait until rising_edge(clk); wait for 1 ns;  -- word 39
+    -- B8..B1 = segment (B8 B7 B6 B4 B3 B2 B1) and half (B5): 57H is segment 39, half 1
+    lB <= x"57"; lRW <= '0'; lDI <= x"F"; wait until rising_edge(clk); wait for 1 ns;  -- last word
     lRW <= '1'; wait for 1 ns; chk(lDO = x"F", "SC882G last word");
-    lB <= x"28"; lRW <= '0'; lDI <= x"6"; wait until rising_edge(clk); wait for 1 ns;  -- 40: out of range
+    lB <= x"58"; lRW <= '0'; lDI <= x"6"; wait until rising_edge(clk); wait for 1 ns;  -- segment 40: no such word
     lRW <= '1'; wait for 1 ns; chk(lDO = x"0", "SC882G out of range reads 0");
     lB <= x"05"; wait for 1 ns; chk(lDO = x"B", "SC882G word 5 unchanged");
     lCE <= '1'; wait for 1 ns; chk(lDOE = '0', "SC882G DOE low when CE high");
+    -- Segment outputs: segment 2 = B 02H (half 0, phases 0-3) and 12H (half 1, phases 4-7)
+    lCE <= '0'; lRW <= '0';
+    lB <= x"02"; lDI <= "0101"; wait until rising_edge(clk); wait for 1 ns;
+    lB <= x"12"; lDI <= "1000"; wait until rising_edge(clk); wait for 1 ns;
+    lRW <= '1'; lCE <= '1';
+    chk(lS = (40 downto 1 => '0'), "SC882G S all 0 while DIS = 0");
+    lDIS <= '1'; wait for 1 ns;
+    -- Expected per phase: S3 from segment 2 (0101, then 1000), S6 from segment 5
+    -- (B at 05H: 1011, phases 0, 1, 3), S40 from segment 39 (F at 57H: phases 4-7).
+    for p in 0 to 7 loop
+      chk(lS(3) = s3_exp(p) and lS(6) = s6_exp(p) and lS(40) = s40_exp(p),
+          "SC882G S3, S6, S40 in phase " & integer'image(p) & ": " & std_logic'image(lS(3)) & std_logic'image(lS(6)) & std_logic'image(lS(40)));
+      lHA <= '1'; wait until rising_edge(clk); wait until rising_edge(clk); wait for 1 ns;
+      lHA <= '0'; wait until rising_edge(clk); wait for 1 ns;
+    end loop;
+    chk(lS(3) = '1', "SC882G phase wraps to 0 after 8 HA edges");
+    lDIS <= '0'; wait for 1 ns;
 
     ---------------------------------------------------------------- ROM
     rOE0 <= '0'; rOE1 <= '0';

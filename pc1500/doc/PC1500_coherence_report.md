@@ -74,7 +74,7 @@ Severity has three levels. Blocking means the ROM cannot run on the board. Wrong
 
 | ID | Finding | Severity | Files | Status |
 |---|---|---|---|---|
-| F1 | SC882G display RAM has 40 words, the ROM uses 80 | Blocking | `SC882G.vhd`, `rtl/SC882G.vhd` | Open, fix tested |
+| F1 | SC882G display RAM has 40 words, the ROM uses 80 | Blocking | `SC882G.vhd`, `rtl/SC882G.vhd` | Corrected (80 words, B map) |
 | F2 | A write lands on the next address (zero-delay write race) | Blocking | `rtl/LH5801_core.vhd`, RAM models | Corrected (new bus cycle) |
 | F3 | pOS rises at the cycle boundary, the LH5810 samples a mixed cycle | Blocking | `rtl/LH5801_core.vhd` | Corrected (new bus cycle) |
 | F4 | LH5810 PΦ is connected to pOS, the schematic ties it to GND | Wrong | `PC1500.vhd`, `rtl/PC1500.vhd` | Open, fix tested |
@@ -84,7 +84,7 @@ Severity has three levels. Blocking means the ROM cannot run on the board. Wrong
 | F8 | A write to 7C00H-7FFFH makes bus contention | Minor (also on the real board) | `PC1500.vhd` | Accepted |
 | F9 | The HM6116 reports 24 tAW violations | Minor | `HM6116.vhd`, `rtl/LH5801_core.vhd` | Corrected (new bus cycle) |
 | F10 | The CE-155 model never selects its 3800H-3FFFH bank | Wrong | `CE155.vhd` | Open |
-| F11 | SC882G has no segment outputs, LF8082GE is empty | Minor (missing feature) | `SC882G.vhd`, `LF8082GE.vhd` | Open |
+| F11 | SC882G has no segment outputs, LF8082GE is empty | Minor (missing feature) | `SC882G.vhd`, `LF8082GE.vhd` | Corrected (`LCD.md`) |
 | F12 | The T5801 makes extra instruction reads that the Sail model does not make | Minor | T5801 core | Accepted |
 | F13 | The Sail board model differs from the hardware in three places | Minor (Sail) | `sail-lh5801/src/sail/pc1500_*.sail` | Open (outside T5810) |
 | F14 | The RTC model is a uPD4990AC, the board has a uPD1990AC | Minor | `uPD4990AC.vhd` | Accepted |
@@ -96,7 +96,9 @@ The model `SC882G.vhd` has a RAM of 40 words of 4 bits, indexed directly by the 
 
 The first write with B of 40 or more stops the simulation with an index error. The synthesizable model `rtl/SC882G.vhd` does not stop, but it drops the write and reads 0. So the display buffer and the system variables in it are lost. PockEmul and Sail both keep 7600H-77FFH as plain memory.
 
-The fix in the coherence run indexes the RAM with the full B value (256 words). The real part has 80 words. A model with 80 words needs a map from B to the word index. The B values that the ROM uses are listed above.
+The fix in the coherence run indexed the RAM with the full B value (256 words). The real part has 80 words. A model with 80 words needs a map from B to the word index. The B values that the ROM uses are listed above.
+
+Correction: both SC882G models now have 80 words. The segment is B8 B7 B6 B4 B3 B2 B1 and the half is B5, so the ROM offsets 00H to 4FH are the 80 words. The `sc882g` option of `make_inst.py` now has no effect. See `LCD.md`.
 
 ### F2. Write race at the cycle boundary
 
@@ -167,6 +169,8 @@ Correction: with the new CPU wrapper, R/W is low only from one clock after R1 to
 
 `SC882G.vhd` stores the display RAM but does not drive its segment outputs S1 to S40 or use HA, DIS, VA and VB. `LF8082GE.vhd` has ports and no behavior. So the board has no display image. The segment map is in PockEmul (`Lcdc_pc1500`) and in the Sail viewer (`sail-lh5801/src/c/pc1500_view.c`). These are the sources for this work.
 
+Correction: the SC882G drives S1 to S40 for the back-plate phase that HA steps, while DIS is set. The LF8082GE glass stores the dots of each phase that H0 to H7 select. Its `sdl` architecture draws them in an SDL3 window with the look of the Sail LCD. The board now connects HIN to HA, as the Service Manual gives. `tools/pc1500_sdl.sh` runs the board to `NEW0?:CHECK`. See `LCD.md`.
+
 ### F12. Extra instruction reads of the T5801
 
 In some cycles the T5801 core reads the next instruction byte again. The Sail model does not. For example, in the `LOP` loop at E00AH the T5801 also reads E00CH twice in each turn. These reads are in the ROM area, so software cannot see them. A device that changes state on a read sees them. The LH5810 U register is one: a read of it clears the RD flag. No code runs from the I/O area, so this does not happen on the PC-1500.
@@ -200,8 +204,8 @@ The LH5810 RTL takes a register write on each rising edge of ΦOS while it is se
 | `HM6116.vhd` | 2K x 8 static RAM | Agrees with the data sheet. Level-sensitive write, see F2 and F9 |
 | `TC5514.vhd` | 1K x 4 static RAM | Agrees with the data sheet. Level-sensitive write, see F2 |
 | `sc618128f.vhd`, `SC618128F_pkg.vhd` | 16K x 8 ROM | The contents are byte-identical to `PC-1500.ROM`. Reset vector E000H |
-| `SC882G.vhd` | LCD driver | RAM too small (F1), no outputs (F11) |
-| `LF8082GE.vhd` | LCD panel | Empty (F11) |
+| `SC882G.vhd` | LCD driver | 80-word RAM and segment outputs (F1, F11 corrected) |
+| `LF8082GE.vhd` | LCD panel | Glass model, SDL3 window in `LF8082GE_sdl.vhd` (F11 corrected) |
 | `uPD4990AC.vhd` | Calendar clock | Coherent for the ROM (F14). Wiring corrected (F7) |
 | `LH5801.vhd` | CPU pins | Wraps `rtl/LH5801_core.vhd`. Bus cycle as in the LH5810 timing charts (`LH5801_bus_timing.md`) |
 | `CE155.vhd` | 8 KB RAM module | Bank at 3800H never selected (F10). Not on the board |
@@ -251,7 +255,7 @@ The run takes about 5 minutes. The work files go to `build/coherence/`. To see t
 ## Open points
 
 1. Apply F1, F4, F5 and F6 to the models in the repository, then run `tools/pc1500_rtl.sh` and the full LH5810 regression. F2 and F3 are in the repository now.
-2. Give the SC882G model the real 80-word RAM and the map from B to the word index.
+2. Done: the SC882G model has the real 80-word RAM and the map from B to the word index.
 3. Make the LH5810 take a write once, at F1 (F15).
-4. Write the SC882G segment outputs and the LF8082GE panel from the PockEmul and Sail segment maps.
+4. Done: the SC882G segment outputs and the LF8082GE panel follow the Sail segment map (`LCD.md`).
 5. Run the comparison past `NEW0?:CHECK` with key presses, to test the keyboard path and the RTC commands of `TIME`.

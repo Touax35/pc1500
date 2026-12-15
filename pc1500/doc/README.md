@@ -14,6 +14,7 @@ Documentation for the simulation models in `T5810/pc1500/`. Each model's source 
 | [TC50H001F.md](TC50H001F.md) | `TC50H001F.vhd` | Toshiba TC50H001, hex buffer (noninverting) | `TC50H001F.pdf` |
 | [upd1990.md](upd1990.md) | `upd1990.sv` | NEC uPD1990AC calendar clock (SystemVerilog) | none in repo; uPD4990A datasheets used as reference |
 | [uPD4990AC.md](uPD4990AC.md) | `uPD4990AC.vhd` | NEC uPD4990A / uPD4990AC serial calendar clock | `NEC-uPD4990A-timer.pdf`, `upd4990ac.pdf` |
+| [LCD.md](LCD.md) | `SC882G.vhd`, `LF8082GE.vhd`, `LF8082GE_sdl.vhd`, `KEYBOARD_sdl.vhd`, `sdl/` | Sharp SC882G LCD driver and LF8082GE glass, the keyboard, and the SDL3 window | none in repo; map from the Sail emulator |
 
 ## Models without documentation yet
 
@@ -21,7 +22,7 @@ These files are in `T5810/pc1500/` but have no document here:
 
 - `CE155.vhd` — memory decoder and interface controller for the HM6116 banks.
 - `PC1500.vhd` — top-level. It has no `library`/`use` clauses, so it does not analyse on its own (this was already the case in the committed version).
-- `LH5801.vhd`, `LF8082GE.vhd`, `SC882G.vhd`, `sc618128f.vhd`, `SC618128F_pkg.vhd` — no datasheet in the repository was checked against these.
+- `LH5801.vhd`, `sc618128f.vhd`, `SC618128F_pkg.vhd` — no datasheet in the repository was checked against these.
 
 ## Testbenches
 
@@ -32,6 +33,7 @@ All testbenches are in [`../tb/`](../tb/). They are self-checking and print `FAI
 | `tb/tb_hm6116.vhd` | HM6116 write, read, undefined-address write | GHDL, VHDL-2008 | analyse `HM6116.vhd`, then `tb_hm6116.vhd`; `ghdl -e tb_hm6116`; `ghdl -r tb_hm6116 --stop-time=1us` |
 | `tb/tb_chips.vhd` | TC40H000F, TC50H001F, TC40H138, TC40H139, TC5514 | GHDL, VHDL-2008 | analyse the five models and `tb_chips.vhd`; `ghdl -e tb_chips`; `ghdl -r tb_chips --stop-time=1us` |
 | `tb/tb_upd1990.sv` | uPD1990 time, 1 Hz output, time set, counter hold, TP | Icarus Verilog `-g2012` | `iverilog -g2012 -o sim tb/tb_upd1990.sv upd1990.sv && vvp -n sim` |
+| `tb/tb_pc1500_sdl.vhd` | The board runs the ROM in an SDL3 window, with its LCD and keyboard. Checks nothing | GHDL, VHDL-2008, SDL3 | `tools/pc1500_sdl.sh` (see [LCD.md](LCD.md)) |
 | `tb/tb_upd4990ac.vhd` | uPD4990AC power-on time, 1 Hz output, time set, counter hold and release, TP 4096 Hz, interval | GHDL, VHDL-2008 | analyse `uPD4990AC.vhd`, then `tb_upd4990ac.vhd`; `ghdl -e tb_upd4990ac`; `ghdl -r tb_upd4990ac --stop-time=50ms` |
 
 Expected output: no `FAIL:` lines. The uPD4990AC run ends with `ALL CHECKS PASSED`. The HM6116 and TC5514 runs print `assertion error` lines on purpose: they check that undefined-address writes and tAW violations are reported.
