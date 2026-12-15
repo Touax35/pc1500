@@ -34,6 +34,7 @@ All testbenches are in [`../tb/`](../tb/). They are self-checking and print `FAI
 | `tb/tb_chips.vhd` | TC40H000F, TC50H001F, TC40H138, TC40H139, TC5514 | GHDL, VHDL-2008 | analyse the five models and `tb_chips.vhd`; `ghdl -e tb_chips`; `ghdl -r tb_chips --stop-time=1us` |
 | `tb/tb_upd1990.sv` | uPD1990 time, 1 Hz output, time set, counter hold, TP | Icarus Verilog `-g2012` | `iverilog -g2012 -o sim tb/tb_upd1990.sv upd1990.sv && vvp -n sim` |
 | `tb/tb_pc1500_sdl.vhd` | The board runs the ROM in an SDL3 window, with its LCD and keyboard. Checks nothing | GHDL, VHDL-2008, SDL3 | `tools/pc1500_sdl.sh` (see [LCD.md](LCD.md)) |
+| `tb/tb_pc1500_ce158_sdl.vhd` | The same, with the CE-158 RTL on the connector. Its RS-232 port is a pseudo-terminal of the host. Checks nothing | GHDL, VHDL-2008, SDL3 | `CE158=1 tools/pc1500_sdl.sh` (see [../../CE158/README.md](../../CE158/README.md)) |
 | `tb/tb_upd4990ac.vhd` | uPD4990AC power-on time, 1 Hz output, time set, counter hold and release, TP 4096 Hz, interval | GHDL, VHDL-2008 | analyse `uPD4990AC.vhd`, then `tb_upd4990ac.vhd`; `ghdl -e tb_upd4990ac`; `ghdl -r tb_upd4990ac --stop-time=50ms` |
 
 Expected output: no `FAIL:` lines. The uPD4990AC run ends with `ALL CHECKS PASSED`. The HM6116 and TC5514 runs print `assertion error` lines on purpose: they check that undefined-address writes and tAW violations are reported.
