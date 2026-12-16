@@ -3,14 +3,14 @@
 # Coherence check of the PC-1500 simulation board against the Sail LH5801 model.
 #   tools/coherence/run.sh [MAXACC] [--fix NAME ...]
 # Needs: GHDL, the Sail strict model built in $SAIL_LH5801 (make test there),
-# the cpu5801 sources in $CPU5801_DIR/src, and the PC-1500 ROM in $SAIL_LH5801/etc.
+# the cpu5801 sources in $CPU5801_DIR/src, and the PC-1500 ROM in ../lhconf/rom/pc1500 (or ROM_FILE).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd)
 MAXACC=${1:-800000}; shift || true
 SAIL_LH5801=${SAIL_LH5801:-$REPO/../sail5801}
 CPU5801_DIR=${CPU5801_DIR:-$REPO/../cpu5801}
 SAIL_DIR=${SAIL_DIR:-$(opam var sail:share 2>/dev/null)}
-ROM=$SAIL_LH5801/etc/PC-1500.ROM
+ROM=${ROM_FILE:-$REPO/../lhconf/rom/pc1500/PC-1500.ROM}
 B=${B:-$REPO/build/coherence}; rm -rf "$B"; mkdir -p "$B/work" "$B/inst"
 BREW=$(brew --prefix 2>/dev/null || echo /usr/local)
 cc -O1 -w -I$BREW/include -I$SAIL_DIR/lib -I$SAIL_LH5801/src/c -I$SAIL_LH5801/src/ucsim -I$SAIL_LH5801/build/strict/model \

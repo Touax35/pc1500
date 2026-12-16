@@ -3,7 +3,7 @@
 """Write components/sim/SC613128A07_pkg.vhd from a 16 KiB CE-158 ROM image.
 
 The image must hold the low bank (PU = 0) in bytes 0000-1FFF and the high
-bank (PU = 1) in bytes 2000-3FFF, as vendor/Sharp_CE-158/CE-158_ROM_ORIG.bin
+bank (PU = 1) in bytes 2000-3FFF, as lhconf/rom/ce158/CE-158_ROM_ORIG.bin
 does. ROM address bit A13 is the PU flag on the CE-158 board.
 
 usage: tools/ce158_rom2vhdl.py ROM.bin OUT.vhd

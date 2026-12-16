@@ -49,7 +49,7 @@ The board also uses `../../components/rtl/LH5810.vhd` for the LH5811 and `../../
 `components/sim/SC613128A07_pkg.vhd` is generated. To make it again from the ROM dump, run this command from the project root:
 
 ```sh
-tools/ce158_rom2vhdl.py ../vendor/Sharp_CE-158/CE-158_ROM_ORIG.bin components/sim/SC613128A07_pkg.vhd
+tools/ce158_rom2vhdl.py ../lhconf/rom/ce158/CE-158_ROM_ORIG.bin components/sim/SC613128A07_pkg.vhd
 ```
 
 ## Serial port on macOS

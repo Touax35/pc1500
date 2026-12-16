@@ -10,7 +10,7 @@ Bundles of wires run side by side over long distances on the drawing, so each ne
 
 - **Manual**: the service manual shows the net. This status replaces a photograph reading when the two disagree.
 - **Read**: a label or a short wire on the photographs shows the net.
-- **Firmware**: the original ROM code shows the net. The source is the disassembly in `vendor/Sharp_CE-158` (Jeff Birt), mainly `CE-158_ROM_HIGH.lh5801.asm` and `lib/CE-158.lib`.
+- **Firmware**: the original ROM code shows the net. The source is the disassembly in `lhconf/rom/ce158` (Jeff Birt), mainly `CE-158_ROM_HIGH.lh5801.asm` and `lib/CE-158.lib`.
 - **Inferred**: the function needs the net, but no photograph shows it.
 - **Open**: the net is not settled.
 
