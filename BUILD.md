@@ -30,7 +30,7 @@ Status (2026-11-18, sign-off): the build works with GHDL 6.0.0 and `--std=08`. T
 | `tools/mutation_sweep.py` | Fault injection: runs each RTL mutant through the full regression in a private build directory and writes a kill matrix. |
 | `tools/gen_traceability.py` | Writes `components/doc/LH5810_traceability.md` from the requirements, the suite and a regression log. |
 | `components/doc/LH5810_traceability.md`, `components/doc/LH5810_mutation_report.md` | Sign-off outputs of the two tools. |
-| `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
+| `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. Only its `osvvm` and `Common` submodules are checked out (see the README). |
 
 ## Running the tests
 

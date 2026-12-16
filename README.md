@@ -13,11 +13,13 @@ The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface w
 
 ## Run the regression
 
-You need [GHDL](https://github.com/ghdl/ghdl) (built and checked with 6.0.0, `--std=08`) and this repository with its submodules:
+You need [GHDL](https://github.com/ghdl/ghdl) (built and checked with 6.0.0, `--std=08`) and this repository. The regression needs only two parts of OSVVM: its `osvvm` and `Common` libraries. Do not use `--recursive`, which would fetch all twelve OSVVM libraries:
 
 ```sh
-git clone --recursive <url> PC1500        # or: git submodule update --init --recursive
+git clone <url> PC1500
 cd PC1500
+git submodule update --init vendor/OsvvmLibraries
+git -C vendor/OsvvmLibraries submodule update --init osvvm Common
 tools/run_tests.sh                       # build once, run everything
 tools/run_tests.sh S09                   # run one section
 tools/run_tests.sh -s 2                  # random seed variant 2
