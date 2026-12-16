@@ -111,7 +111,7 @@ A tap is a key press from a queue. Sail counts a tap in IN port reads: down for 
 
 ### Typed keys
 
-`PC1500_TYPE` gives keys to type, as text. Each character is typed as the host character would be. `{NAME}` is a PC-1500 key: `{ON}`, `{OFF}`, `{DEL}`, `{INS}`, `{ENTER}`, `{CL}`, `{MODE}`, `{DEF}`, `{SML}`, `{RCL}`, `{SHIFT}`, `{UP}`, `{DOWN}`, `{LEFT}`, `{RIGHT}`, `{F1}` to `{F6}`. `{ON}` is down for 20 ms, then up for 20 ms. Each key waits for the end of the key before it.
+`PC1500_TYPE` gives keys to type, as text. Each character is typed as the host character would be. `{NAME}` is a PC-1500 key: `{ON}`, `{OFF}`, `{DEL}`, `{INS}`, `{ENTER}`, `{CL}`, `{MODE}`, `{DEF}`, `{SML}`, `{RCL}`, `{SHIFT}`, `{UP}`, `{DOWN}`, `{LEFT}`, `{RIGHT}`, `{F1}` to `{F6}`, and `{RESET}` for the ALL RESET switch. `{ON}` is down for 20 ms, then up for 20 ms. Each key waits for the end of the key before it.
 
 ## Run the board with its LCD
 
