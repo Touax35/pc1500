@@ -1,0 +1,17 @@
+# Cases of the Sail test suite that the LH5801 chip (LH5801_core) does not pass,
+# for a known reason. Each line: FILE TEST REASON. FILE is the directory and the
+# name of the case file, e.g. cases/timer. tools/lh5801_lht.sh passes this list
+# to tools/lht2stim.py, which marks the cases xfail. A case that passes again
+# is reported as XPASS and fails the run: remove its line then.
+
+# The cases count the CPU cycles of the LH5801 (one halted step = 1 cycle, NOP =
+# 5 cycles). The chip has the timer tick of the manual (phiF = pOS / 64), but
+# the cpu5801 core has one machine cycle for each microstep: one machine cycle
+# is 2 pOS periods, so a halted step takes 2 cycles and a NOP 2 (not 5). The
+# instruction timing of the cpu5801 core is not the timing of the real CPU.
+cases/timer timer_no_step_before_64_cycles   halted step takes 2 pOS periods, not 1
+cases/timer timer_follows_the_table          halted step takes 2 pOS periods, not 1
+cases/timer timer_manual_example_not_yet     halted step takes 2 pOS periods, not 1
+cases/timer timer_manual_example_request     halted step takes 2 pOS periods, not 1
+cases/timer timer_wakes_hlt                  halted step takes 2 pOS periods, not 1
+cases/timer timer_counts_instruction_cycles  NOP takes 2 pOS periods, not 5 cycles

@@ -7,7 +7,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd)
 MAXACC=${1:-800000}; shift || true
-SAIL_LH5801=${SAIL_LH5801:-$REPO/../sail-lh5801}
+SAIL_LH5801=${SAIL_LH5801:-$REPO/../sail5801}
 CPU5801_DIR=${CPU5801_DIR:-$REPO/../cpu5801}
 SAIL_DIR=${SAIL_DIR:-$(opam var sail:share 2>/dev/null)}
 ROM=$SAIL_LH5801/etc/PC-1500.ROM

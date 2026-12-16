@@ -17,8 +17,8 @@ The comparison has two parts. The static part reads each VHDL file against the d
 | Schematic, page 154 | `Technical_Reference_Manuals/Schematics.pdf` and photographs `IMG_4636` to `IMG_4649` (superproject, not committed) | Netlist |
 | Data sheets | `Technical_Reference_Manuals/datasheet/` (HM6116, TC5514P, TC40H000P, TC40H138P, TC40H139, TC50H001F, uPD4990A) and `lh5810.pdf` | Chip behavior and pin order |
 | LH5801 manual chapter | `Technical_Reference_Manuals/Chapter_2_LH5801_Complete.md` | CPU pins, NMI and MI behavior |
-| PC-1500 ROM image | `sail-lh5801/etc/PC-1500.ROM` (16 KB) | Program for the dynamic comparison |
-| Sail LH5801 model | `sail-lh5801/src/sail/` and the strict C build `build/strict/model/cpu_sail.c` | Reference CPU, and its own board model `pc1500_bus.sail`, `pc1500_lh5810.sail` |
+| PC-1500 ROM image | `sail5801/etc/PC-1500.ROM` (16 KB) | Program for the dynamic comparison |
+| Sail LH5801 model | `sail5801/src/sail/` and the strict C build `build/strict/model/cpu_sail.c` | Reference CPU, and its own board model `pc1500_bus.sail`, `pc1500_lh5810.sail` |
 | PockEmul | `vendor/PockEmul/src/machine/sharp/pc1500.cpp` | Independent emulator: LH5810 port wiring, memory mirrors |
 | pc1500emu notes | `vendor/pc1500emu/docs/pc1500_hardware_reference.md` | Independent notes from ROM disassembly and real hardware tests |
 
@@ -32,7 +32,7 @@ Each VHDL file was read against the data sheet of its part. The board netlist wa
 
 The dynamic comparison runs the same ROM on two boards and logs each bus access. A bus access is one memory read or write of the CPU, with its memory enable (ME0 or ME1), its address and its data.
 
-The reference board is `tools/coherence/pc1500_ref.c`. It drives the strict Sail model of the LH5801 through the memory hooks of `sail-lh5801/src/ucsim/lh5801_model.c`. Its memory map follows the VHDL netlist, not the Sail board, so that a difference points at the VHDL and not at the map. Its RAM starts at zero, as the VHDL RAM models do.
+The reference board is `tools/coherence/pc1500_ref.c`. It drives the strict Sail model of the LH5801 through the memory hooks of `sail5801/src/ucsim/lh5801_model.c`. Its memory map follows the VHDL netlist, not the Sail board, so that a difference points at the VHDL and not at the map. Its RAM starts at zero, as the VHDL RAM models do.
 
 The VHDL board is `devices/pc1500/sim/PC1500.vhd` with the cpu5801 core, the LH5810 and the chip models. GHDL 6.0.0 in this setup cannot read signals through VHDL-2008 external names: a read gives "NULL access dereferenced". So `tools/coherence/make_inst.py` makes copies of the CPU wrapper and of the board with extra debug output ports. It changes no logic unless a fix is requested. The test bench `tools/coherence/tb_coh.vhd` writes one line for each machine cycle that has ME0 or ME1 active. A machine cycle is two periods of the CPU clock pOS, plus one period for each wait (see `LH5801_bus_timing.md`).
 
@@ -86,7 +86,7 @@ Severity has three levels. Blocking means the ROM cannot run on the board. Wrong
 | F10 | The CE-155 model never selects its 3800H-3FFFH bank | Wrong | `devices/ce155/sim/CE155.vhd` | Open |
 | F11 | SC882G has no segment outputs, LF8082GE is empty | Minor (missing feature) | `SC882G.vhd`, `LF8082GE.vhd` | Corrected (`LCD.md`) |
 | F12 | The cpu5801 makes extra instruction reads that the Sail model does not make | Minor | cpu5801 core | Accepted |
-| F13 | The Sail board model differs from the hardware in three places | Minor (Sail) | `sail-lh5801/src/sail/pc1500_*.sail` | Open (outside PC1500) |
+| F13 | The Sail board model differs from the hardware in three places | Minor (Sail) | `sail5801/src/sail/pc1500_*.sail` | Open (outside PC1500) |
 | F14 | The RTC model is a uPD4990AC, the board has a uPD1990AC | Minor | `uPD4990AC.vhd` | Accepted |
 | F15 | The LH5810 takes a write on each rising edge of ΦOS while it is selected, the chip takes it once at F1 | Minor | `components/rtl/LH5810.vhd` | Open |
 
@@ -167,7 +167,7 @@ Correction: with the new CPU wrapper, R/W is low only from one clock after R1 to
 
 ### F11. Display outputs
 
-`SC882G.vhd` stores the display RAM but does not drive its segment outputs S1 to S40 or use HA, DIS, VA and VB. `LF8082GE.vhd` has ports and no behavior. So the board has no display image. The segment map is in PockEmul (`Lcdc_pc1500`) and in the Sail viewer (`sail-lh5801/src/c/pc1500_view.c`). These are the sources for this work.
+`SC882G.vhd` stores the display RAM but does not drive its segment outputs S1 to S40 or use HA, DIS, VA and VB. `LF8082GE.vhd` has ports and no behavior. So the board has no display image. The segment map is in PockEmul (`Lcdc_pc1500`) and in the Sail viewer (`sail5801/src/c/pc1500_view.c`). These are the sources for this work.
 
 Correction: the SC882G drives S1 to S40 for the back-plate phase that HA steps, while DIS is set. The LF8082GE glass stores the dots of each phase that H0 to H7 select. Its `sdl` architecture draws them in an SDL3 window with the look of the Sail LCD. The board now connects HIN to HA, as the Service Manual gives. `tools/pc1500_sdl.sh` runs the board to `NEW0?:CHECK`. See `LCD.md`.
 
@@ -177,7 +177,7 @@ In some cycles the cpu5801 core reads the next instruction byte again. The Sail 
 
 ### F13. Differences in the Sail board model
 
-The comparison also found three places where the Sail board model `sail-lh5801/src/sail/pc1500_bus.sail` and `pc1500_lh5810.sail` differ from the hardware:
+The comparison also found three places where the Sail board model `sail5801/src/sail/pc1500_bus.sail` and `pc1500_lh5810.sail` differ from the hardware:
 
 1. Reads at 7C00H-7FFFH return FF. The hardware and PockEmul read the mirror of 7800H-7BFFH.
 2. The MSK register reads SD1 as 0. On the board SD1 is pulled up, so bit 6 reads 1.
@@ -244,9 +244,9 @@ The LH5810 RTL takes a register write on each rising edge of ΦOS while it is se
 
 ## How to run the comparison again
 
-The scripts are in `tools/coherence/`. They need GHDL, the strict Sail model built in `sail-lh5801` (`make test` there builds it), the cpu5801 sources, and the PC-1500 ROM.
+The scripts are in `tools/coherence/`. They need GHDL, the strict Sail model built in `sail5801` (`make test` there builds it), the cpu5801 sources, and the PC-1500 ROM.
 
-1. Set the locations: `SAIL_LH5801` (the `sail-lh5801` directory), `CPU5801_DIR` (it must contain `src/lh5801.vhd` and the other cpu5801 sources), and `SAIL_DIR` (the default is `opam var sail:share`).
+1. Set the locations: `SAIL_LH5801` (the `sail5801` directory), `CPU5801_DIR` (it must contain `src/lh5801.vhd` and the other cpu5801 sources), and `SAIL_DIR` (the default is `opam var sail:share`).
 2. Run `tools/coherence/run.sh 2000000 --fix sc882g --fix pphi --fix pullup` from the repository root. The first argument is the number of VHDL accesses to log.
 3. Read the last line. "identical for N visible accesses" means that the two boards agree. Otherwise the script prints the first difference with ten accesses before it.
 

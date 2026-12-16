@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
+# ROL, ROR, SHL, SHR, DRL, DRR, AEX.
+# Reference: doc/05_Rotate_and_shift_instructions.md
+#
+# The transcription of the manual in doc/05 has no "Operation" figure for
+# ROL, ROR, SHL and SHR, and gives no rule for H and V. Each case below uses
+# data for which the model leaves H and V at 0. The H and V rules of the
+# model (taken from PockEmul) are thus not verified against the manual.
+
+test rol_bit7_goes_to_c
+  reg PC=4000 A=C1
+  mem 4000: DB
+  step
+  expect A=82 T.C=1 PC=4001
+end
+
+test rol_c_goes_to_bit0
+  reg PC=4000 A=01 T.C=1
+  mem 4000: DB
+  step
+  expect A=03 T.C=0 PC=4001
+end
+
+test ror_bit0_goes_to_c
+  reg PC=4000 A=01
+  mem 4000: D1
+  step
+  expect A=00 T.C=1 T.Z=1 PC=4001
+end
+
+test ror_c_goes_to_bit7
+  reg PC=4000 A=80 T.C=1
+  mem 4000: D1
+  step
+  expect A=C0 T.C=0 PC=4001
+end
+
+test shl
+  reg PC=4000 A=01
+  mem 4000: D9
+  step
+  expect A=02 PC=4001
+end
+
+test shl_bit7_goes_to_c
+  reg PC=4000 A=C1
+  mem 4000: D9
+  step
+  expect A=82 T.C=1 PC=4001
+end
+
+test shl_does_not_shift_c_in
+  reg PC=4000 A=01 T.C=1
+  mem 4000: D9
+  step
+  expect A=02 T.C=0 PC=4001
+end
+
+test shl_zero_sets_z
+  reg PC=4000 A=00
+  mem 4000: D9
+  step
+  expect T.Z=1 PC=4001
+end
+
+test shr
+  reg PC=4000 A=80
+  mem 4000: D5
+  step
+  expect A=40 PC=4001
+end
+
+test shr_bit0_goes_to_c
+  reg PC=4000 A=01
+  mem 4000: D5
+  step
+  expect A=00 T.C=1 T.Z=1 PC=4001
+end
+
+test shr_does_not_shift_c_in
+  reg PC=4000 A=80 T.C=1
+  mem 4000: D5
+  step
+  expect A=40 T.C=0 PC=4001
+end
+
+# DRL: memory low -> memory high, memory high -> A high, A high -> memory low.
+# The low digit of A and of the memory are the same here (4), because the
+# transcription of the manual is not clear about the low digit of A.
+test drl_x_indirect
+  reg PC=4000 A=14 X=5000 T.C=1 T.Z=1 T.H=1 T.V=1
+  mem 4000: D7
+  mem 5000: 34
+  step
+  expect A=34 PC=4001
+  expect mem 5000: 41
+end
+
+test drl_x_indirect_me1
+  reg PC=4000 A=14 X=5000
+  mem 4000: FD D7
+  mem1 5000: 34
+  step
+  expect A=34 PC=4002
+  expect mem1 5000: 41
+end
+
+# DRR: memory low -> A low, A low -> memory high, memory high -> memory low,
+# memory high -> A high.
+test drr_x_indirect
+  reg PC=4000 A=12 X=5000 T.C=1 T.Z=1 T.H=1 T.V=1
+  mem 4000: D3
+  mem 5000: 34
+  step
+  expect A=34 PC=4001
+  expect mem 5000: 23
+end
+
+test drr_x_indirect_me1
+  reg PC=4000 A=12 X=5000
+  mem 4000: FD D3
+  mem1 5000: 34
+  step
+  expect A=34 PC=4002
+  expect mem1 5000: 23
+end
+
+test aex_swaps_digits
+  reg PC=4000 A=A5
+  mem 4000: F1
+  step
+  expect A=5A PC=4001
+end
+
+test aex_changes_no_flag
+  reg PC=4000 A=00 T.C=1
+  mem 4000: F1
+  step
+  expect PC=4001
+end

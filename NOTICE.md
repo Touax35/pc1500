@@ -1,15 +1,15 @@
 # Licences and origins
 
-PC1500 is licensed under the **GNU General Public License, version 3 or later** ([LICENSE](LICENSE)), the same licence as the sibling projects cpu5801 and sail-lh5801. Each source file carries an `SPDX-License-Identifier` line.
+PC1500 is licensed under the **GNU General Public License, version 3 or later** ([LICENSE](LICENSE)), the same licence as the sibling projects cpu5801 and sail5801. Each source file carries an `SPDX-License-Identifier` line.
 
 | Part | Origin | Licence |
 |---|---|---|
-| `components/tb/`, `devices/*/tb/`, `tools/`, `components/sim/*.vhd`, `components/rtl/*.vhd`, `devices/*/rtl/`, `devices/*/sim/`, `devices/ce158/host/`, `devices/pc1500/sdl/*.vhd`, `devices/pc1500/sdl/lcd_view.c` | New for this project. The host key map in `lcd_view.c` is taken from sail-lh5801 `src/c/cpu_main.c` | GPL-3.0-or-later (SPDX line at the top of each file) |
-| `devices/pc1500/sdl/pc1500_font.c`, `devices/pc1500/sdl/pc1500_font.h`, `devices/pc1500/sdl/pc1500_view.h` | Copied unchanged from the sibling project sail-lh5801 (`src/c/`) | GPL-3.0-or-later |
-| `devices/pc1500/sdl/pc1500_view.c` | Copied from sail-lh5801 (`src/c/`). Changed: it includes `pc1500_keycodes.h` in place of `cpu_main.h` and `cJSON.h` | GPL-3.0-or-later |
-| `devices/pc1500/sdl/pc1500_keys.c`, `devices/pc1500/sdl/pc1500_keys.h` | Copied from sail-lh5801 (`src/c/`). Added at the end: `keys_peek` and `keys_tapping`, marked "PC1500" | GPL-3.0-or-later |
-| `devices/pc1500/sdl/pc1500_keycodes.h` | The `PC1500_*` key codes of sail-lh5801 `src/c/cpu_main.h` | GPL-3.0-or-later |
-| `devices/pc1500/sdl/stb_truetype.h` | stb_truetype v1.26 by Sean Barrett, copied unchanged from sail-lh5801 | Public domain or MIT, at your choice (notice at the end of the file) |
+| `components/tb/`, `devices/*/tb/`, `tools/`, `components/sim/*.vhd`, `components/rtl/*.vhd`, `devices/*/rtl/`, `devices/*/sim/`, `devices/ce158/host/`, `devices/pc1500/sdl/*.vhd`, `devices/pc1500/sdl/lcd_view.c` | New for this project. The host key map in `lcd_view.c` is taken from sail5801 `src/c/cpu_main.c` | GPL-3.0-or-later (SPDX line at the top of each file) |
+| `devices/pc1500/sdl/pc1500_font.c`, `devices/pc1500/sdl/pc1500_font.h`, `devices/pc1500/sdl/pc1500_view.h` | Copied unchanged from the sibling project sail5801 (`src/c/`) | GPL-3.0-or-later |
+| `devices/pc1500/sdl/pc1500_view.c` | Copied from sail5801 (`src/c/`). Changed: it includes `pc1500_keycodes.h` in place of `cpu_main.h` and `cJSON.h` | GPL-3.0-or-later |
+| `devices/pc1500/sdl/pc1500_keys.c`, `devices/pc1500/sdl/pc1500_keys.h` | Copied from sail5801 (`src/c/`). Added at the end: `keys_peek` and `keys_tapping`, marked "PC1500" | GPL-3.0-or-later |
+| `devices/pc1500/sdl/pc1500_keycodes.h` | The `PC1500_*` key codes of sail5801 `src/c/cpu_main.h` | GPL-3.0-or-later |
+| `devices/pc1500/sdl/stb_truetype.h` | stb_truetype v1.26 by Sean Barrett, copied unchanged from sail5801 | Public domain or MIT, at your choice (notice at the end of the file) |
 | `*.md`, `doc/*.md`, `components/doc/others/`, `components/doc/audio_cassette_transfer.*` | New for this project | GPL-3.0-or-later |
 | `components/doc/lh5810.pdf` | Sharp documentation, reference only | Not covered by the GPL; the rights stay with their owners |
 | `vendor/OsvvmLibraries` | OSVVM, a git submodule, not part of this repository | Apache-2.0, as set by the OSVVM project |

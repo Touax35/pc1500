@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
+# AND, ORA, EOR and the immediate forms ANI, ORI, EAI.
+# Only the flag Z changes.
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
+
+test and_x_indirect
+  reg PC=4000 A=3C X=5000
+  mem 4000: 09
+  mem 5000: 0F
+  step
+  expect A=0C PC=4001
+end
+
+test and_zero_sets_z_and_keeps_c_h_v
+  reg PC=4000 A=F0 X=5000 T.C=1 T.H=1 T.V=1
+  mem 4000: 09
+  mem 5000: 0F
+  step
+  expect A=00 T.Z=1 PC=4001
+end
+
+test and_nonzero_resets_z
+  reg PC=4000 A=3C X=5000 T.Z=1
+  mem 4000: 09
+  mem 5000: 0F
+  step
+  expect A=0C T.Z=0 PC=4001
+end
+
+test and_y_indirect
+  reg PC=4000 A=3C Y=5000
+  mem 4000: 19
+  mem 5000: 0F
+  step
+  expect A=0C PC=4001
+end
+
+test and_u_indirect_me1
+  reg PC=4000 A=3C U=5000
+  mem 4000: FD 29
+  mem 5000: FF
+  mem1 5000: 0F
+  step
+  expect A=0C PC=4002
+end
+
+test and_absolute
+  reg PC=4000 A=3C
+  mem 4000: A9 50 00
+  mem 5000: 0F
+  step
+  expect A=0C PC=4003
+end
+
+test and_absolute_me1
+  reg PC=4000 A=3C
+  mem 4000: FD A9 50 00
+  mem1 5000: 0F
+  step
+  expect A=0C PC=4004
+end
+
+test ora_x_indirect
+  reg PC=4000 A=30 X=5000
+  mem 4000: 0B
+  mem 5000: 0C
+  step
+  expect A=3C PC=4001
+end
+
+test ora_zero_sets_z
+  reg PC=4000 A=00 X=5000
+  mem 4000: 0B
+  mem 5000: 00
+  step
+  expect T.Z=1 PC=4001
+end
+
+test ora_absolute
+  reg PC=4000 A=30
+  mem 4000: AB 50 00
+  mem 5000: 0C
+  step
+  expect A=3C PC=4003
+end
+
+test ora_y_indirect_me1
+  reg PC=4000 A=30 Y=5000
+  mem 4000: FD 1B
+  mem1 5000: 0C
+  step
+  expect A=3C PC=4002
+end
+
+test eor_x_indirect
+  reg PC=4000 A=FF X=5000
+  mem 4000: 0D
+  mem 5000: 0F
+  step
+  expect A=F0 PC=4001
+end
+
+test eor_equal_sets_z
+  reg PC=4000 A=5A X=5000
+  mem 4000: 0D
+  mem 5000: 5A
+  step
+  expect A=00 T.Z=1 PC=4001
+end
+
+test eor_u_indirect
+  reg PC=4000 A=FF U=5000
+  mem 4000: 2D
+  mem 5000: 0F
+  step
+  expect A=F0 PC=4001
+end
+
+test eor_absolute_me1
+  reg PC=4000 A=FF
+  mem 4000: FD AD 50 00
+  mem1 5000: 0F
+  step
+  expect A=F0 PC=4004
+end
+
+test ani_a
+  reg PC=4000 A=3C
+  mem 4000: B9 0F
+  step
+  expect A=0C PC=4002
+end
+
+test ani_a_zero_sets_z
+  reg PC=4000 A=F0
+  mem 4000: B9 0F
+  step
+  expect A=00 T.Z=1 PC=4002
+end
+
+# The result goes to the memory. A does not change.
+test ani_x_indirect
+  reg PC=4000 A=FF X=5000
+  mem 4000: 49 0F
+  mem 5000: 3C
+  step
+  expect PC=4002
+  expect mem 5000: 0C
+end
+
+test ani_x_indirect_zero_sets_z
+  reg PC=4000 A=FF X=5000
+  mem 4000: 49 0F
+  mem 5000: F0
+  step
+  expect T.Z=1 PC=4002
+  expect mem 5000: 00
+end
+
+test ani_absolute
+  reg PC=4000
+  mem 4000: E9 50 00 0F
+  mem 5000: 3C
+  step
+  expect PC=4004
+  expect mem 5000: 0C
+end
+
+test ani_y_indirect_me1
+  reg PC=4000 Y=5000
+  mem 4000: FD 59 0F
+  mem1 5000: 3C
+  step
+  expect PC=4003
+  expect mem1 5000: 0C
+end
+
+test ori_a
+  reg PC=4000 A=30
+  mem 4000: BB 0C
+  step
+  expect A=3C PC=4002
+end
+
+test ori_x_indirect
+  reg PC=4000 X=5000
+  mem 4000: 4B 0C
+  mem 5000: 30
+  step
+  expect PC=4002
+  expect mem 5000: 3C
+end
+
+test ori_u_indirect
+  reg PC=4000 U=5000
+  mem 4000: 6B 0C
+  mem 5000: 30
+  step
+  expect PC=4002
+  expect mem 5000: 3C
+end
+
+test ori_absolute_me1
+  reg PC=4000
+  mem 4000: FD EB 50 00 0C
+  mem1 5000: 30
+  step
+  expect PC=4005
+  expect mem1 5000: 3C
+end
+
+test eai
+  reg PC=4000 A=FF
+  mem 4000: BD 0F
+  step
+  expect A=F0 PC=4002
+end
+
+test eai_equal_sets_z
+  reg PC=4000 A=5A
+  mem 4000: BD 5A
+  step
+  expect A=00 T.Z=1 PC=4002
+end

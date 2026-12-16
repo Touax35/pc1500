@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
+# SBC and SBI: A - [operand] - nC -> A, done as A + n[operand] + C -> A.
+# C=1 after the instruction means "no borrow".
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
+
+# 50 + CF + 1 = 120
+test sbc_xl_without_borrow
+  reg PC=4000 A=50 X=0030 T.C=1
+  mem 4000: 00
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+# 50 + CF + 0 = 11F: C=0 before the instruction takes 1 more
+test sbc_xl_borrow_in
+  reg PC=4000 A=50 X=0030
+  mem 4000: 00
+  step
+  expect A=1F T.C=1 PC=4001
+end
+
+# 30 + AF + 1 = E0: no carry out, thus a borrow
+test sbc_xl_borrow_out_resets_c
+  reg PC=4000 A=30 X=0050 T.C=1
+  mem 4000: 00
+  step
+  expect A=E0 T.C=0 T.H=1 PC=4001
+end
+
+test sbc_xl_equal_sets_z
+  reg PC=4000 A=42 X=0042 T.C=1
+  mem 4000: 00
+  step
+  expect A=00 T.Z=1 T.H=1 PC=4001
+end
+
+# -128 - 1 = +127: signed overflow
+test sbc_xl_signed_overflow_sets_v
+  reg PC=4000 A=80 X=0001 T.C=1
+  mem 4000: 00
+  step
+  expect A=7F T.V=1 PC=4001
+end
+
+test sbc_xh
+  reg PC=4000 A=50 X=3000 T.C=1
+  mem 4000: 80
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_yl
+  reg PC=4000 A=50 Y=0030 T.C=1
+  mem 4000: 10
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_uh
+  reg PC=4000 A=50 U=3000 T.C=1
+  mem 4000: A0
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_x_indirect
+  reg PC=4000 A=50 X=5000 T.C=1
+  mem 4000: 01
+  mem 5000: 30
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_y_indirect
+  reg PC=4000 A=50 Y=5000 T.C=1
+  mem 4000: 11
+  mem 5000: 30
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_x_indirect_me1
+  reg PC=4000 A=50 X=5000 T.C=1
+  mem 4000: FD 01
+  mem 5000: FF
+  mem1 5000: 30
+  step
+  expect A=20 T.H=1 PC=4002
+end
+
+test sbc_absolute
+  reg PC=4000 A=50 T.C=1
+  mem 4000: A1 50 00
+  mem 5000: 30
+  step
+  expect A=20 T.H=1 PC=4003
+end
+
+test sbc_absolute_me1
+  reg PC=4000 A=50 T.C=1
+  mem 4000: FD A1 50 00
+  mem 5000: FF
+  mem1 5000: 30
+  step
+  expect A=20 T.H=1 PC=4004
+end
+
+test sbi_a
+  reg PC=4000 A=50 T.C=1
+  mem 4000: B1 30
+  step
+  expect A=20 T.H=1 PC=4002
+end
+
+test sbi_a_borrow_in
+  reg PC=4000 A=50
+  mem 4000: B1 30
+  step
+  expect A=1F T.C=1 PC=4002
+end

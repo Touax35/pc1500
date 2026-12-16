@@ -26,6 +26,7 @@ Status (2026-11-18, sign-off): the build works with GHDL 6.0.0 and `--std=08`. T
 | `components/tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1300–1307, 1400–1405. |
 | `components/tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
 | `components/tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
+| `components/tb/tb_lh5801_lht.vhd`, `components/tb/lht/` | The Sail model's `.lht` cases for the LH5801 chip, run with `tools/lh5801_lht.sh`. See `components/tb/lht/README.md`. |
 | `tools/run_tests.sh` | The regression runner. |
 | `tools/mutation_sweep.py` | Fault injection: runs each RTL mutant through the full regression in a private build directory and writes a kill matrix. |
 | `tools/gen_traceability.py` | Writes `components/doc/LH5810_traceability.md` from the requirements, the suite and a regression log. |

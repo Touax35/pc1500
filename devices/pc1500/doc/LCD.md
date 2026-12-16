@@ -13,7 +13,7 @@ The PC-1500 LCD has three parts:
 - Four SC882G chips each hold 80 words of 4 bits and drive 40 segment outputs, S1 to S40. A segment is an electrode that crosses all eight back-plates.
 - The LF8082GE glass shows a dot where a segment and a back-plate cross. In a phase, a dot is dark when its segment is on while its back-plate is driven.
 
-No document in the repository gives the internal scan of the SC882G or the electrode map of the glass. The Service Manual (page 25) draws the electrode map, but it is not transcribed. These models take the map from the Sail emulator (`sail-lh5801/src/c/pc1500_view.c`), which agrees with PockEmul.
+No document in the repository gives the internal scan of the SC882G or the electrode map of the glass. The Service Manual (page 25) draws the electrode map, but it is not transcribed. These models take the map from the Sail emulator (`sail5801/src/c/pc1500_view.c`), which agrees with PockEmul.
 
 ## SC882G display RAM
 

@@ -51,7 +51,8 @@ use IEEE.NUMERIC_STD.ALL;
 entity LH5801_core is
     generic (
         CLK_PER_POS : positive := 8;     -- clk cycles per pOS period, at least 4 and even
-        HA_DIV      : positive := 2560   -- pOS periods per HA period, even
+        HA_DIV      : positive := 2560;  -- pOS periods per HA period, even
+        V_Register  : integer  := 0      -- /= 0: the V register forms of the cpu5801 core
     );
     port (
         clk    : in  std_logic;
@@ -81,7 +82,16 @@ entity LH5801_core is
         OPF    : out std_logic;
         BAK    : out std_logic;
         BFO    : out std_logic;
-        Pphi   : out std_logic
+        Pphi   : out std_logic;
+
+        -- Debug access of the cpu5801 core, for the .lht tests (components/tb/tb_lh5801_lht.vhd).
+        -- Not pins: LH5801.vhd leaves them open. Layout of REG and DIR: cpu5801 lh5801_Pack.
+        InstEnd : out std_logic;
+        CycEnd  : out std_logic;   -- '1' for one clk: the machine cycle ends (the core's enable)
+        HALT    : out std_logic;
+        REG     : out std_logic_vector(127 downto 0);
+        DIRSet  : in  std_logic                      := '0';
+        DIR     : in  std_logic_vector(127 downto 0) := (others => '0')
     );
 end entity LH5801_core;
 
@@ -174,6 +184,7 @@ begin
     cen <= '1' when (cnt = HALF + 1 and ending = '1') else '0';
 
     cpu : entity cpu5801.lh5801
+        generic map (V_Register => V_Register)
         port map (
             RESET   => reset,
             CLK     => clk,
@@ -191,13 +202,15 @@ begin
             ME0     => me0_s,
             ME1     => me1_s,
             OPF     => OPF,
-            InstEnd => open,
-            HALT    => open,
+            InstEnd => InstEnd,
+            HALT    => HALT,
             BFO     => open,
             DISP    => disp_v,
             PU      => pu_v,
             PV      => pv_v,
-            REG     => open
+            REG     => REG,
+            DIRSet  => DIRSet,
+            DIR     => DIR
         );
 
     mem  <= (me0_s or me1_s) and not gap;
@@ -207,6 +220,7 @@ begin
     D_oe <= '1' when (rw_s = '0' and mem = '1' and brq_b = '0') else '0';
     OD   <= '0' when (rw_s = '1' and mem = '1') else '1';
 
+    CycEnd <= cen;
     pOS  <= pos_r;
     HA   <= ha_r;
     BAK  <= brq_b;
