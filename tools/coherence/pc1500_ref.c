@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Reference PC-1500 board around the Sail strict LH5801 model.
-   The memory map follows the VHDL netlist pc1500/PC1500.vhd (not the Sail
+   The memory map follows the VHDL netlist devices/pc1500/sim/PC1500.vhd (not the Sail
    pc1500_bus.sail), so that a difference in the bus log points at the CPU
    models or at the board. Log: one line per bus access, "W|R me addr data". */
 #include <stdio.h>

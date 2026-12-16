@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Write CE158/src/SC613128A07_pkg.vhd from a 16 KiB CE-158 ROM image.
+"""Write components/sim/SC613128A07_pkg.vhd from a 16 KiB CE-158 ROM image.
 
 The image must hold the low bank (PU = 0) in bytes 0000-1FFF and the high
 bank (PU = 1) in bytes 2000-3FFF, as vendor/Sharp_CE-158/CE-158_ROM_ORIG.bin

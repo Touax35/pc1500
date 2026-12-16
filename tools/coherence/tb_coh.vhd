@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Bus logger for the simulation board pc1500/PC1500.vhd: one line per CPU memory access.
+-- Bus logger for the simulation board devices/pc1500/sim/PC1500.vhd: one line per CPU memory access.
 library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all; use std.textio.all;
 entity tb_coh is generic (MAXACC : natural := 103000); end entity;
 architecture sim of tb_coh is

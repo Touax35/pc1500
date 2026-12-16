@@ -1,23 +1,23 @@
-# T5810
+# PC1500
 
 VHDL model of the **Sharp LH5810** I/O controller, the companion chip of the LH5801 CPU in the Sharp PC-1500, with a self-checking [OSVVM](https://github.com/OSVVM/OsvvmLibraries) testbench.
 
-The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface with optional cassette modulation, a clock divider, a WAIT controller for slow memory, and an interrupt controller. `src/LH5810.vhd` models all of it. The file has two entities. `LH5810_core` has all the logic and no tri-state: each bidirectional pin is split into `_I`, `_O` and `_OE`. `LH5810` has the real pins and only tri-state buffers around `LH5810_core`. The tests use `LH5810`; synthesis for an FPGA uses `LH5810_core`. The source of truth is `doc/lh5810.pdf`; where other documents disagree, the PDF wins.
+The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface with optional cassette modulation, a clock divider, a WAIT controller for slow memory, and an interrupt controller. `components/rtl/LH5810.vhd` models all of it. The file has two entities. `LH5810_core` has all the logic and no tri-state: each bidirectional pin is split into `_I`, `_O` and `_OE`. `LH5810` has the real pins and only tri-state buffers around `LH5810_core`. The tests use `LH5810`; synthesis for an FPGA uses `LH5810_core`. The source of truth is `components/doc/lh5810.pdf`; where other documents disagree, the PDF wins.
 
 ## Status
 
 - 130 test cases in 15 sections, each reporting under its own ID (`TC-LH5810-nnn`). 129 pass; TC-1112 is informational and has no verdict.
 - The OSVVM coverage models of section 15 reach 100 %.
-- A mutation sweep of 84 single-fault copies of the RTL is killed completely, and every normative test case fails on at least one mutant ([report](doc/LH5810_mutation_report.md)).
-- All 145 normative requirements are linked to passing test cases ([traceability](doc/LH5810_traceability.md)).
+- A mutation sweep of 84 single-fault copies of the RTL is killed completely, and every normative test case fails on at least one mutant ([report](components/doc/LH5810_mutation_report.md)).
+- All 145 normative requirements are linked to passing test cases ([traceability](components/doc/LH5810_traceability.md)).
 
 ## Run the regression
 
 You need [GHDL](https://github.com/ghdl/ghdl) (built and checked with 6.0.0, `--std=08`) and this repository with its submodules:
 
 ```sh
-git clone --recursive <url> T5810        # or: git submodule update --init --recursive
-cd T5810
+git clone --recursive <url> PC1500        # or: git submodule update --init --recursive
+cd PC1500
 tools/run_tests.sh                       # build once, run everything
 tools/run_tests.sh S09                   # run one section
 tools/run_tests.sh -s 2                  # random seed variant 2
@@ -28,28 +28,45 @@ The runner prints one verdict per test case ID and exits 1 if any case fails or 
 Other tools:
 
 - `tools/mutation_sweep.py` runs the fault-injection sweep.
-- `tools/gen_traceability.py` regenerates `doc/LH5810_traceability.md`.
+- `tools/gen_traceability.py` regenerates `components/doc/LH5810_traceability.md`.
 
 ## Layout
 
+The repository has two axes. The **kind** of file: `rtl` (synthesisable), `sim` (simulation model, not synthesisable), `tb` (testbench) and `doc` (specification and notes). The **level**: `components` (one chip each, shared by several devices) and `devices` (a whole machine or module built from components).
+
+```
+components/               the chips
+  rtl/                    synthesisable chips (LH5810, LH5801, RAMs, ROM, decoders, UART, ...)
+  sim/                    simulation models of the chips, and the analog RS-232 chips
+  tb/                     chip testbenches; LH5810/, TestCtrl/ and VC/ hold the LH5810 OSVVM suite
+  doc/                    LH5810 requirements, specification, test suite, datasheet; one note per chip
+devices/                  the machines and modules
+  pc1500/  rtl/ sim/ tb/ doc/ sdl/   PC-1500 board; sdl/ is the SDL3 window
+  ce155/   rtl/ sim/ tb/ doc/    CE-155 RAM module
+  ce158/   rtl/ sim/ tb/ doc/ host/   CE-158 RS-232C / parallel interface; host/ is the pseudo-terminal
+tools/                    regression, synthesis checks, mutation sweep, traceability
+doc/                      documents about the whole repository (SYNTHESIS.md)
+vendor/OsvvmLibraries     OSVVM, as a submodule
+```
+
 | Path | Contents |
 |------|----------|
-| `src/` | The DUT: `LH5810.vhd` and `LH5810_pkg.vhd` |
-| `tb/LH5810/` | Top-level testbench and one configuration per test run |
-| `tb/TestCtrl/` | One test architecture per suite section (`TC_LH5810_S01` to `S14`) and the shared package |
-| `tb/VC/` | Verification components: CPU bus, pins, ports, UART transmitter and receiver |
-| `doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report, datasheet |
-| `pc1500/` | Simulation models of other PC-1500 chips (SRAM, decoders, calendar clock, LCD, board). `tools/pc1500_sdl.sh` runs the board with its LCD and keyboard in an SDL3 window ([pc1500/doc/LCD.md](pc1500/doc/LCD.md)) |
-| `CE158/` | Simulation model of the CE-158 RS-232C and parallel interface, with analog parts (`tools/ce158_sim.sh`), and its synthesizable version in `CE158/rtl/` (`tools/ce158_rtl.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector; the RS-232 port is a pseudo-terminal of the Mac ([CE158/README.md](CE158/README.md)) |
-| `tools/` | Regression runner, mutation sweep, traceability generator |
-| `vendor/OsvvmLibraries` | OSVVM, as a submodule |
+| [components/rtl/](components/rtl/README.md) | One synthesisable file per chip, with `clk`, split buses (`DI`/`DO`/`DOE`) and no delays. The LH5810 here is the DUT of the regression |
+| `components/sim/` | The datasheet-level models: bidirectional buses, delays, assertions, `'X'` outputs. Includes the `real`-valued SN75188 and SN75189A |
+| `components/tb/` | `tb_chips`, `tb_hm6116`, `tb_lh5801`, `tb_rtl` and `tb_upd4990ac`, and the LH5810 verification environment (`LH5810/`, `TestCtrl/`, `VC/`) |
+| `components/doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report and datasheet of the LH5810, and one note per chip |
+| [devices/pc1500/](devices/pc1500/README.md) | The board: `rtl/` (`PC1500_core`, `PC1500`), `sim/`, `sdl/` (the SDL3 window: LCD, keyboard, CE-158 pseudo-terminal; `tools/pc1500_sdl.sh` runs it), `tb/`, `doc/` |
+| [devices/ce155/](devices/ce155/README.md) | The CE-155 RAM module. It uses the TC40H138 and HM6116 of `components/` and has no copy of them |
+| [devices/ce158/](devices/ce158/README.md) | The CE-158 interface, with analog parts (`tools/ce158_sim.sh`) and a synthesisable version (`tools/ce158_rtl.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector |
+| [doc/SYNTHESIS.md](doc/SYNTHESIS.md) | Which parts are synthesisable, how to check them, last results |
 
 ## Documents
 
 - [PLAN.md](PLAN.md): how the suite was built, phase by phase, with the decisions taken
+- [doc/SYNTHESIS.md](doc/SYNTHESIS.md): which sources are simulation models, which are synthesisable, how to check them, and the last results
 - [BUILD.md](BUILD.md): build details, fault-injection results, known limits
 - [VC.md](VC.md): notes on the verification components
-- [doc/LH5810_Test_Specification_Suite.md](doc/LH5810_Test_Specification_Suite.md): the 130 test cases
+- [components/doc/LH5810_Test_Specification_Suite.md](components/doc/LH5810_Test_Specification_Suite.md): the 130 test cases
 
 ## Licence
 

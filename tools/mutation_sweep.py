@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Mutation sweep for the LH5810 RTL (PLAN.md, done criterion 4).
 
-Each mutant is one small fault: a text replacement in src/LH5810.vhd. For
-each mutant the script writes a mutated copy of src/ into its own directory,
-runs the full regression on it with tools/run_tests.sh (SRC_DIR and BUILD
-point at private directories, so src/ and build/ are never touched), and
+Each mutant is one small fault: a text replacement in components/rtl/LH5810.vhd. For
+each mutant the script writes a mutated copy of LH5810.vhd and LH5810_pkg.vhd
+into its own directory, runs the full regression on it with tools/run_tests.sh
+(SRC_DIR and BUILD point at private directories, so rtl/ and build/
+are never touched), and
 records which suite test cases fail.
 
 A mutant is "killed" when at least one suite test case fails or the run
@@ -30,12 +31,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "src"
+SRC = ROOT / "components" / "rtl"
+RTL_FILES = ("LH5810.vhd", "LH5810_pkg.vhd")
 RUNNER = ROOT / "tools" / "run_tests.sh"
-SUITE = ROOT / "doc" / "LH5810_Test_Specification_Suite.md"
+SUITE = ROOT / "components" / "doc" / "LH5810_Test_Specification_Suite.md"
 
 # (name, description, old text, new text). The old text must occur in
-# src/LH5810.vhd; only its first occurrence is replaced.
+# components/rtl/LH5810.vhd; only its first occurrence is replaced.
 MUTANTS = [
     # --- CPU interface and decode ---
     ("cs_no_me1", "chip select ignores ME1",
@@ -313,8 +315,8 @@ def run_mutant(m, outdir, libdir):
     if work.exists():
         shutil.rmtree(work)
     (work / "src").mkdir(parents=True)
-    for f in SRC.glob("*.vhd"):
-        shutil.copy(f, work / "src" / f.name)
+    for name_ in RTL_FILES:
+        shutil.copy(SRC / name_, work / "src" / name_)
     rtl = work / "src" / "LH5810.vhd"
     text = rtl.read_text()
     if old not in text:

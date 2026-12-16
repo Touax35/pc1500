@@ -16,8 +16,8 @@
 # environment:
 #   GHDL   ghdl executable (default: ghdl on PATH, else /Users/lionel/ghdl/bin/ghdl)
 #   STOP   simulation stop time (default: 500ms)
-#   BUILD  build directory (default: T5810/build, ignored by git)
-#   SRC_DIR  directory of LH5810_pkg.vhd and LH5810.vhd (default: T5810/src);
+#   BUILD  build directory (default: build, ignored by git)
+#   SRC_DIR  directory of LH5810_pkg.vhd and LH5810.vhd (default: rtl);
 #          used by tools/mutation_sweep.py to run a mutated copy
 #
 # exit status: 0 when every suite test case that ran passes and no run fails;
@@ -28,9 +28,9 @@ set -u
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OSVVM=$ROOT/vendor/OsvvmLibraries
-TB=$ROOT/tb
-SRC=${SRC_DIR:-$ROOT/src}
-DOC=$ROOT/doc/LH5810_Test_Specification_Suite.md
+TB=$ROOT/components/tb
+SRC=${SRC_DIR:-$ROOT/components/rtl}
+DOC=$ROOT/components/doc/LH5810_Test_Specification_Suite.md
 BUILD=${BUILD:-$ROOT/build}
 LIB=$BUILD/lib
 WORK=$BUILD/work

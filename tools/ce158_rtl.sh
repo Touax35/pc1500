@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Checks the synthesisable CE-158 in CE158/rtl/.
-#   1. simulates CE158/tb/tb_ce158_rtl.vhd: the RTL (library ce158) and the
-#      simulation model (CE158/src, library work) get the same stimuli and are
+# Checks the synthesisable CE-158 in devices/ce158/rtl/.
+#   1. simulates devices/ce158/tb/tb_ce158_rtl.vhd: the RTL (library ce158) and the
+#      simulation model (devices/ce158/sim, library work) get the same stimuli and are
 #      compared
 #   2. synthesises LH5810_core, CDP1854A, HD14569B, SC613128A07 and CE158:
 #      GHDL --synth to Verilog, then Yosys with "check -assert" (fails on a
@@ -15,21 +15,24 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 GHDL=${GHDL:-$(command -v ghdl || echo /Users/lionel/ghdl/bin/ghdl)}
 B=${BUILD:-$ROOT/build/ce158_rtl}
-S=$ROOT/CE158/src
-R=$ROOT/CE158/rtl
+S=$ROOT/devices/ce158/sim     # CE158, CE158_analog
+CS=$ROOT/components/sim      # the chip models
+RT=$ROOT/components/rtl
+R=$ROOT/devices/ce158/rtl
 L=$B/ce158   # library ce158 in its own directory: GHDL names the object files by unit
 rm -rf "$B"; mkdir -p "$L"
-RTL_FILES=("$ROOT/src/LH5810_pkg.vhd" "$ROOT/src/LH5810.vhd" "$ROOT/pc1500/rtl/TC40H138.vhd"
-  "$S/SC613128A07_pkg.vhd" "$R"/{SC613128A07,HD14569B,CE158_clk,CDP1854A,CE158}.vhd)
-SIM_FILES=("$ROOT/src/LH5810_pkg.vhd" "$ROOT/src/LH5810.vhd" "$ROOT/pc1500/TC40H138.vhd"
-  "$S"/{SC613128A07_pkg,SC613128A07,TC40H010,TC40H027,TC40H074,TC40H368,SN74LS04,SN75188,SN75189A,HD14569B,CDP1854A,CE158_analog,CE158}.vhd)
+RTL_FILES=("$ROOT/components/rtl/LH5810_pkg.vhd" "$ROOT/components/rtl/LH5810.vhd" "$ROOT/components/rtl/TC40H138.vhd"
+  "$CS/SC613128A07_pkg.vhd" "$ROOT/components/rtl/HD14569B.vhd" "$ROOT/components/rtl/CDP1854A.vhd"
+  "$RT/SC613128A07.vhd" "$R"/{CE158_clk,CE158}.vhd)
+SIM_FILES=("$ROOT/components/rtl/LH5810_pkg.vhd" "$ROOT/components/rtl/LH5810.vhd" "$ROOT/components/sim/TC40H138.vhd"
+  "$CS"/{SC613128A07_pkg,SC613128A07}.vhd "$RT"/{TC40H010,TC40H027,TC40H074,TC40H368,SN74LS04}.vhd "$CS"/{SN75188,SN75189A,HD14569B,CDP1854A}.vhd "$S"/{CE158_analog,CE158}.vhd)
 # GHDL writes the object files to the current directory
 an() { $GHDL -a --std=08 -frelaxed "$@" 2>&1 | grep -v 'ld: warning' && { echo "analyse failed: ${*: -1}"; exit 2; }; }
 cd "$L" || exit 2
 for f in "${RTL_FILES[@]}"; do an --work=ce158 --workdir="$L" "$f"; done
 cd "$B" || exit 2
 for f in "${SIM_FILES[@]}"; do an --workdir="$B" "$f"; done
-an --workdir="$B" -P"$L" "$ROOT/CE158/tb/tb_ce158_rtl.vhd"
+an --workdir="$B" -P"$L" "$ROOT/devices/ce158/tb/tb_ce158_rtl.vhd"
 fail=0
 
 echo "== simulation"

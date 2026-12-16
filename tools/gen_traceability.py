@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generate doc/LH5810_traceability.md (PLAN.md, done criterion 6).
+"""Generate components/doc/LH5810_traceability.md (PLAN.md, done criterion 6).
 
 Inputs:
-  doc/LH5810_requirements.md            requirement IDs and text
-  doc/LH5810_Test_Specification_Suite.md test cases and their Reference lines
+  components/doc/LH5810_requirements.md            requirement IDs and text
+  components/doc/LH5810_Test_Specification_Suite.md test cases and their Reference lines
   a regression log from tools/run_tests.sh (the verdict of each test case)
 
 usage: tools/gen_traceability.py REGRESSION_LOG [-o OUTPUT]
@@ -18,8 +18,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REQS = ROOT / "doc" / "LH5810_requirements.md"
-SUITE = ROOT / "doc" / "LH5810_Test_Specification_Suite.md"
+REQS = ROOT / "components" / "doc" / "LH5810_requirements.md"
+SUITE = ROOT / "components" / "doc" / "LH5810_Test_Specification_Suite.md"
 
 # Requirements with a status other than normative
 STATUS = {
@@ -91,7 +91,7 @@ def short(text, n=110):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("log")
-    ap.add_argument("-o", default=str(ROOT / "doc" / "LH5810_traceability.md"))
+    ap.add_argument("-o", default=str(ROOT / "components" / "doc" / "LH5810_traceability.md"))
     a = ap.parse_args()
     reqs = read_requirements()
     cases = read_suite()

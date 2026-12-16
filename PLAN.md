@@ -1,6 +1,6 @@
-# T5810 Plan: Build and Pass the LH5810 Test Specification Suite
+# PC1500 Plan: Build and Pass the LH5810 Test Specification Suite
 
-This plan takes the LH5810 RTL and testbench from today's state to a point where every test case in `doc/LH5810_Test_Specification_Suite.md` (version 2.0) is implemented, runs from one command, and passes.
+This plan takes the LH5810 RTL and testbench from today's state to a point where every test case in `components/doc/LH5810_Test_Specification_Suite.md` (version 2.0) is implemented, runs from one command, and passes.
 
 ## 1. Goal and done criteria
 
@@ -8,7 +8,7 @@ The suite defines **130 test cases** in 15 sections. The work is done when all o
 
 1. Each of the 130 test cases exists as testbench code and reports under its own ID (`TC-LH5810-nnn`).
 2. One command builds everything and runs the full regression with GHDL.
-3. All test cases pass against `src/LH5810.vhd`. TC-LH5810-1112 is informational and has no pass/fail check.
+3. All test cases pass against `components/rtl/LH5810.vhd`. TC-LH5810-1112 is informational and has no pass/fail check.
 4. Each test has been shown to fail against at least one deliberately broken copy of the RTL.
 5. The coverage models of section 15 (TC-LH5810-1500 to 1508) reach their goals.
 6. A traceability table maps every requirement ID to its test cases and their verdicts.
@@ -47,12 +47,12 @@ Each item blocks the listed test cases. D7, D8, D9 and D11 are decided by the pr
 | D8 | **Decided:** OPC latches on every PΦ falling edge. REQ-1312's "when the corresponding latch operation is selected" is not implemented. | 107, 401, 1404 | Fix the RTL in phase 1. Test 1404 then checks that OPC does not change on a PΦ edge with no latch operation selected, which is no longer a valid test. Mark 1404 as not applicable, or redefine it in phase 1. |
 | D9 | **Changed 2026-12-13 (owner): ME1 is part of the chip select**, together with CS and the other select signals. ME0 is not used for chip select. Reason: on the PC-1500 board ROM reads in ME0 at F000-FFFF also match CS0 = AD12, CS1 = AD13, nCS2 = Y3, so with ME0 in the select the LH5810 and the ROM drove the data bus together. Was: ME0 in the select. | all CPU access | RTL changed to `CS0 and CS1 and (not nCS2) and ME1`; `vcCPUbus` now drives ME1 for the CPU register accesses (A16 = 0) and ME0 for A16 = 1; TC-712 and TC-713 watch DME1 and use W1. Before: the RTL decoded `CS0 and CS1 and (not nCS2) and ME0` (line 144). |
 | D10 | Wait timing unit "t" (CPU clock period) against ΦOS in the testbench. | 701–713 | **Settled by the PDF (2026-11-18):** the diagram on p.76 marks t as one ΦOS period. |
-| D11 | **Decided:** the verification plan's OSVVM package names are replaced by the packages in the vendored OSVVM (`CoveragePkg`, `ScoreboardPkg_slv`, `AlertLogPkg`, `RandomPkg`, `TbUtilPkg`, plus the regression script). Update the verification plan to match. | section 15 | Update `doc/LH5810_Verification Plan.md` in phase 10. |
+| D11 | **Decided:** the verification plan's OSVVM package names are replaced by the packages in the vendored OSVVM (`CoveragePkg`, `ScoreboardPkg_slv`, `AlertLogPkg`, `RandomPkg`, `TbUtilPkg`, plus the regression script). Update the verification plan to match. | section 15 | Update `components/doc/LH5810_Verification Plan.md` in phase 10. |
 | D12 | Coverage threshold. The verification plan says both "≥98%" and "100%". | 1500–1508 | 100% of the bins defined for section 15. |
 
 ## 5. Suspected RTL gaps
 
-These came from reading `src/LH5810.vhd`. Each became real only when its test failed. Status at sign-off (2026-11-18) is in the table; the last four rows were found by the phase 10 coverage tests and the mutation sweep.
+These came from reading `components/rtl/LH5810.vhd`. Each became real only when its test failed. Status at sign-off (2026-11-18) is in the table; the last four rows were found by the phase 10 coverage tests and the mutation sweep.
 
 | Area | What the RTL does today | Requirement | Phase |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Needed before the test count can grow.
 
 **Test organisation.** One file and one architecture per suite section, named `TC_LH5810_S01` to `S15`. Inside, one procedure per test case. Each procedure reports through its own alert ID, created with `NewID("TC-LH5810-nnn")`, so the report gives a verdict per test case.
 
-**Shared package.** Add `tb/TestCtrl/LH5810_TbPkg.vhd` for the RS address constants (now copied into every test file), the `PortPins` function, and common helpers.
+**Shared package.** Add `components/tb/TestCtrl/LH5810_TbPkg.vhd` for the RS address constants (now copied into every test file), the `PortPins` function, and common helpers.
 
 **Verification components.** Current limits and what each phase needs:
 
@@ -109,7 +109,7 @@ Needed before the test count can grow.
 
 **Housekeeping.**
 
-- Delete or archive `tb/TestCtrl%/`.
+- Delete or archive `components/tb/TestCtrl%/`.
 - Retire `TC_001`–`TC_004` once TC-LH5810-100 to 103 replace them.
 - Move the content of `UartTest1` into the suite sections it belongs to, then retire it.
 
@@ -123,16 +123,16 @@ Phases are ordered so that each one builds on verification components the earlie
 
 Done:
 - `tools/run_tests.sh` builds once, runs each test case, and prints one verdict per test case ID. It exits 1 on any failure. All seven existing test cases pass with the same counts as before.
-- One VHDL configuration per test case in `tb/LH5810/tb_configs.vhd`, replacing reliance on the binding order.
+- One VHDL configuration per test case in `components/tb/LH5810/tb_configs.vhd`, replacing reliance on the binding order.
 - Unique architecture names: `TC_LH5810_100` and `TC_LH5810_101` replace the duplicate `TC_001`.
-- Shared package `tb/TestCtrl/LH5810_TbPkg.vhd` with the RS addresses, test values and `PortPins`. The entity context makes it visible to every architecture.
+- Shared package `components/tb/TestCtrl/LH5810_TbPkg.vhd` with the RS addresses, test values and `PortPins`. The entity context makes it visible to every architecture.
 - Distinct report names for `TC_001` to `TC_004`.
 - `build/` is git-ignored by the root `.gitignore`.
 
 Deferred, because the exit criterion does not need them:
 - The one-file-per-section layout (`TC_LH5810_S01` to `S15`) and per-procedure alert IDs. These come with the phases that add the tests.
 - Retiring `TC_001` to `TC_004`. They overlap the suite but have no full replacement yet.
-- Deleting or archiving `tb/TestCtrl%/`. It is untracked and stale, and it is your call.
+- Deleting or archiving `components/tb/TestCtrl%/`. It is untracked and stale, and it is your call.
 
 - Settle D7, D8 and D9 from the PDF. They affect every later phase.
 - Build the regression script, configurations, shared package and per-section layout.
@@ -157,7 +157,7 @@ Decisions applied:
 - **D9 (chip select):** unchanged. ME0 stays in the chip select.
 
 Changes to the testbench, from GHDL limits found on the way:
-- Pin access moves into a dedicated VC, `tb/VC/vcLH5810Pins.vhd`, instead of ports on the test controller. The VC connects to the DUT pins and to IRQ and the pull-ups. The test controller reaches them only through transactions: `GET` and `CHECK` read a pin (`ParamToModel` selects it), and `SEND` drives IRQ, PA_PULL or PB_PULL. This replaces the `Obs_*` and `Drv_*` ports, because VHDL-2008 external names fail under GHDL 6.0.0. The VC also runs the pin monitors: PC changes while PΦ is high (TC-1404), and CL0 transitions with the time of the last one (TC-117, TC-1405). A sample offset sets how long after the clock edge the pins are read (TC-104, TC-1202). Status: `tbLH5810` and all test architectures use the VC. All 39 phase 1 test cases pass, and phase 2 adds 12 more (51 in total). TC-1404 was mutation-checked against the VC monitor. See `VC.md` for the OSVVM `Send` pitfall found during the change.
+- Pin access moves into a dedicated VC, `components/tb/VC/vcLH5810Pins.vhd`, instead of ports on the test controller. The VC connects to the DUT pins and to IRQ and the pull-ups. The test controller reaches them only through transactions: `GET` and `CHECK` read a pin (`ParamToModel` selects it), and `SEND` drives IRQ, PA_PULL or PB_PULL. This replaces the `Obs_*` and `Drv_*` ports, because VHDL-2008 external names fail under GHDL 6.0.0. The VC also runs the pin monitors: PC changes while PΦ is high (TC-1404), and CL0 transitions with the time of the last one (TC-117, TC-1405). A sample offset sets how long after the clock edge the pins are read (TC-104, TC-1202). Status: `tbLH5810` and all test architectures use the VC. All 39 phase 1 test cases pass, and phase 2 adds 12 more (51 in total). TC-1404 was mutation-checked against the VC monitor. See `VC.md` for the OSVVM `Send` pitfall found during the change.
 - Test procedures are declared inside each test process. GHDL rejects architecture-level procedures that refer to entity ports.
 - The per-test-case verdicts come from the OSVVM alerts file, one alert ID per test case, created with `NewID`.
 - TC-LH5810-100 and TC-LH5810-101 moved into `TC_LH5810_S01`. Their old architectures were removed.
@@ -180,7 +180,7 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 2 — Ports A, B and C
 
-**Status: done (2026-11-12). All 12 test cases pass.** The reset tests use `CTRL_RESET` on the pin VC. Porting TC-203 found a real RTL gap: a port-A read did not load the input pins into OPA, which `lh5810.pdf` p.72 requires. Fixed in `src/LH5810.vhd`. Files: `TC_LH5810_S02.vhd`, `S03`, `S04`.
+**Status: done (2026-11-12). All 12 test cases pass.** The reset tests use `CTRL_RESET` on the pin VC. Porting TC-203 found a real RTL gap: a port-A read did not load the input pins into OPA, which `lh5810.pdf` p.72 requires. Fixed in `components/rtl/LH5810.vhd`. Files: `TC_LH5810_S02.vhd`, `S03`, `S04`.
 
 | Suite section | Test cases |
 |---|---|
@@ -194,7 +194,7 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 ### Phase 3 — Reset and initial states
 
-**Status: done (2026-11-12). 12 test cases pass; TC-1112 is informational (logs only, no verdict).** RTL changes in `src/LH5810.vhd`: the divider is not reset (REQ-1012); SD0, INT and CL0 take their reset levels (high, low, low) while RESET is held (lh5810.pdf p.77). Mutation-checked: restoring the divider reset fails TC-1111, and removing the INT rule fails TC-1108. REQ-1001 (three-cycle reset condition) was made obsolete by the owner on 2026-11-18: the minimum is a condition on the RESET input, not a behaviour to implement. Reset stays asynchronous. TC-1100 now references REQ-1002 to 1004, and TC-1112 has no normative check.
+**Status: done (2026-11-12). 12 test cases pass; TC-1112 is informational (logs only, no verdict).** RTL changes in `components/rtl/LH5810.vhd`: the divider is not reset (REQ-1012); SD0, INT and CL0 take their reset levels (high, low, low) while RESET is held (lh5810.pdf p.77). Mutation-checked: restoring the divider reset fails TC-1111, and removing the INT rule fails TC-1108. REQ-1001 (three-cycle reset condition) was made obsolete by the owner on 2026-11-18: the minimum is a condition on the RESET input, not a behaviour to implement. Reset stays asynchronous. TC-1100 now references REQ-1002 to 1004, and TC-1112 has no normative check.
 
 | Suite section | Test cases |
 |---|---|
@@ -208,9 +208,9 @@ Known limits: TC-109 checks CL1 and SD1 at idle only; TC-1202 checks D0–D7 in 
 
 **Status: done. All 9 test cases pass. 500, 501 and 504–506 were done on 2026-11-13. TC-LH5810-502 (RD) was added in phase 7 (2026-11-15). TC-LH5810-503 (TD) was added on 2026-11-18. RD and TD are set only by hardware (REQ-0409), so 502 and 503 waited for a verified serial RX/TX path.** TC-503 sends a frame at Φ/128 with MSK3=1. It checks four things: INT asserts exactly 11 bit cells after the start bit appears on SD0, the mask gates INT but not TD, and a write to L clears TD and releases INT. Mutation-checked against three faults, which all fail 503: INT gated by MSK2 instead of MSK3, TD never set, and TD set one cell early (at the start of the second stop bit). TC-LH5810-302 and 303 moved here from section 3 (Port B interrupt part).
 
-Files: `TC_LH5810_S05.vhd` (new), `cfg_S05` in `tb/LH5810/tb_configs.vhd`, `S05` added to `SECTION_RUNS` in `tools/run_tests.sh`.
+Files: `TC_LH5810_S05.vhd` (new), `cfg_S05` in `components/tb/LH5810/tb_configs.vhd`, `S05` added to `SECTION_RUNS` in `tools/run_tests.sh`.
 
-RTL change in `src/LH5810.vhd`: PB7 rising edge sets IF1 only when PB7 is configured as input (`DDB_REG(7) = '0'`), per REQ-0403. Without this, TC-LH5810-303 fails (PB7 output toggling spuriously sets IF1/INT). The suspected gap that IF0/IF1 setting is gated on the mask bit (lines 264-269) remains open — REQ-0402/0403 say the flag is set on the edge, mask gates INT — but no phase-4 test fails because of it (TC-504 checks INT, not IF).
+RTL change in `components/rtl/LH5810.vhd`: PB7 rising edge sets IF1 only when PB7 is configured as input (`DDB_REG(7) = '0'`), per REQ-0403. Without this, TC-LH5810-303 fails (PB7 output toggling spuriously sets IF1/INT). The suspected gap that IF0/IF1 setting is gated on the mask bit (lines 264-269) remains open — REQ-0402/0403 say the flag is set on the edge, mask gates INT — but no phase-4 test fails because of it (TC-504 checks INT, not IF).
 
 **D7 resolution (per owner):** INT is the MI input to the LH5801 and must be inactive until the first true interrupt request. INT is active-low (`INT_OUT='0'` = asserted). During reset `INT_OUT='0'` (REQ-LH5810-1009); after reset release with nothing pending, `INT_OUT='1'` (inactive, no spurious request to the CPU). No RTL idle-level change needed. The open question in section 9 is resolved.
 
@@ -234,7 +234,7 @@ RTL change in `src/LH5810.vhd`: PB7 rising edge sets IF1 only when PB7 is config
 
 **Status: done (2026-11-13). All 11 test cases implemented and passing.**
 
-Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `tb/LH5810/tb_configs.vhd`, `S06` added to `SECTION_RUNS` and the compile list in `tools/run_tests.sh`.
+Files: `TC_LH5810_S06.vhd` (new), `cfg_S06` in `components/tb/LH5810/tb_configs.vhd`, `S06` added to `SECTION_RUNS` and the compile list in `tools/run_tests.sh`.
 
 - **Testbench:** the tests count CL0 transitions over a window of ΦOS cycles (`Q_CL0_TOGGLES`). A window of W = 8d cycles gives 16 transitions for divide-by-d, accepted within ±1. TC-610 times the first transition after the divider reset (64 ±2 cycles).
 - **External CL0 source:** `vcLH5810Pins` gains `CL0Src`, a free-running generator enabled by `SEND_CL0_EN` with its half-period set by `SEND_CL0_HALF` (`CTRL_CL0_EN` and `CTRL_CL0_HALF` in `LH5810_TbPkg`). TC-600 uses it.
@@ -275,13 +275,13 @@ Extension: 900 to 904 repeated at Φ/2 as `EXT-LH5810-900 Φ/2` and so on. The r
 | 5. Interrupt Controller | 502 (1) |
 
 Files:
-- `tb/TestCtrl/TC_LH5810_S08.vhd` - new, architecture only. A second process sends the frames, so the test process can read IF and U while a frame is on the wire.
-- `tb/TestCtrl/TC_LH5810_S05.vhd` - TC-LH5810-502 added.
-- `tb/VC/vcUartTX.vhd` - two modes selected by the `Param` of `Send`: glitch frame and idle clocks. A `Send` without `Param` is unchanged.
-- `tb/LH5810/tbLH5810.vhd` - `StreamTxRec.ParamToModel` widened to two bits.
-- `tb/LH5810/tb_configs.vhd`, `tools/run_tests.sh` - `cfg_S08`; S08 in `SECTION_RUNS` and in the compile list.
+- `components/tb/TestCtrl/TC_LH5810_S08.vhd` - new, architecture only. A second process sends the frames, so the test process can read IF and U while a frame is on the wire.
+- `components/tb/TestCtrl/TC_LH5810_S05.vhd` - TC-LH5810-502 added.
+- `components/tb/VC/vcUartTX.vhd` - two modes selected by the `Param` of `Send`: glitch frame and idle clocks. A `Send` without `Param` is unchanged.
+- `components/tb/LH5810/tbLH5810.vhd` - `StreamTxRec.ParamToModel` widened to two bits.
+- `components/tb/LH5810/tb_configs.vhd`, `tools/run_tests.sh` - `cfg_S08`; S08 in `SECTION_RUNS` and in the compile list.
 
-RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and the SD1 setup and hold timing on p.83:
+RTL change in `components/rtl/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and the SD1 setup and hold timing on p.83:
 - SD1 is sampled on the CL1 **rising** edge (was the falling edge).
 - Start is an SD1 1→0 change while idle (was SD1 low on a CL1 falling edge). The first CL1 rising edge after it falls in the start bit and is not shifted in.
 - RD is reset on that start-bit clock, so it is low for the eight data bits. The PDF p.77 diagram shows RD undefined during the start bit.
@@ -322,7 +322,7 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
   - With FX = FY the equation reduces to SD0 = FX, so SD0 must be one unbroken carrier across the frame, cell boundaries included.
   - TC-1004 has a 5×5 `CoveragePkg` cross; a bin is covered only when its pair passed.
   - TC-1001 uses the frame drawn on lh5810.pdf p.69, data 0x16.
-- **RTL changes** (`src/LH5810.vhd`):
+- **RTL changes** (`components/rtl/LH5810.vhd`):
   - The internal transmit data is now `SX0` (the PDF's SXO). The pin is `SD0 = SX0` when F6 = 0, and `SX0·FX + /SX0·FY` when F6 = 1.
   - FX and FY are taps of the internal divider: bits 5 to 9 for Φ/64 to Φ/1024.
   - The divider now counts on every ΦOS cycle. Before, it stopped when G selected Φ/1 or Φ/2.
@@ -354,7 +354,7 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
   - tP and tA are measured to the half cycle.
   - TC-700 has a 16-bin `CoveragePkg` model of the W/ME inputs.
   - For TC-712 and 713, the CPU bus VC holds each access while WAIT is high (new model option `OPT_HONOUR_WAIT`, off by default). Without it, the end of the access cut the wait short, and a self-access with the wrong length went unnoticed.
-- **RTL changes** (`src/LH5810.vhd`):
+- **RTL changes** (`components/rtl/LH5810.vhd`):
   - A new wait controller: rising-edge count, tP end on the falling edge, a self-access target of one cycle, and no reset.
   - WAIT is now active high.
   - DME0/DME1 follow ME directly, except for the precharge hold during tP.
@@ -391,14 +391,14 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
   - the external CL0 transmit clock for G3 = 1 (TC-1505);
   - the IRQ/PB7 edge seen after a reset (TC-1508).
 - **Random seeds.** `tools/run_tests.sh -s N` passes the generic `SEED` to every section, which seeds with `"Snn_N"`; each section logs its seed name. The full regression passes with seed variants 1, 2 and 3 as well as the default.
-- **Mutation sweep** (done criterion 4). `tools/mutation_sweep.py` runs 84 single-fault mutants of `src/LH5810.vhd` through the full regression in private build directories. The first sweep left three mutants alive and one test case (TC-900) killed by none. Each finding was a weak test, not an RTL bug:
+- **Mutation sweep** (done criterion 4). `tools/mutation_sweep.py` runs 84 single-fault mutants of `components/rtl/LH5810.vhd` through the full regression in private build directories. The first sweep left three mutants alive and one test case (TC-900) killed by none. Each finding was a weak test, not an RTL bug:
   - **TC-101** never deselected the chip. The CPU bus VC gains `OPT_SELECT`, and TC-101 now checks all 15 non-selecting CS0/CS1/CS2/ME0 combinations.
   - **TC-1111 and TC-1508** timed the divider through a pin-VC counter that counted the CL0 output being enabled, so dt was always 0 and the check could not fail. They now time real 0↔1 transitions on `CL0Obs`.
   - **TC-900** defined the start bit as the first 0, which made its check true by construction. It now also sends FF, where the start bit is the only 0.
 
-  The final sweep kills all 84 mutants, and every normative test case fails on at least one of them (`doc/LH5810_mutation_report.md`).
-- **Traceability** (done criterion 6). `tools/gen_traceability.py` writes `doc/LH5810_traceability.md` from the requirements, the suite and a regression log. All 145 normative requirements are linked to passing test cases. Seventeen suite cases have no Reference line; their links are derived from the objective and marked (d).
-- **Verification plan** (D11). `doc/LH5810_Verification Plan.md` version 2.0 names the vendored OSVVM packages, describes the testbench as built, uses the 100 % goal (D12) and gives the per-block counts from the requirements file, which closes specification open point 9.
+  The final sweep kills all 84 mutants, and every normative test case fails on at least one of them (`components/doc/LH5810_mutation_report.md`).
+- **Traceability** (done criterion 6). `tools/gen_traceability.py` writes `components/doc/LH5810_traceability.md` from the requirements, the suite and a regression log. All 145 normative requirements are linked to passing test cases. Seventeen suite cases have no Reference line; their links are derived from the objective and marked (d).
+- **Verification plan** (D11). `components/doc/LH5810_Verification Plan.md` version 2.0 names the vendored OSVVM packages, describes the testbench as built, uses the 100 % goal (D12) and gives the per-block counts from the requirements file, which closes specification open point 9.
 - **Exit:** all done criteria in section 1 hold.
 
 ## 8. Test case count by phase
@@ -428,7 +428,7 @@ RTL change in `src/LH5810.vhd` (receive block), per `lh5810.pdf` p.76–77 and t
 
 - **D7 (INT):** INT is low after reset. The RTL must change.
 - **D8 (PΦ latch):** OPC latches on every PΦ falling edge.
-- **D9 (chip select):** changed on 2026-12-13: ME1 is in the chip select, ME0 is not (see section 4). The earlier decision (ME0) is superseded. The mutation sweep, `doc/LH5810_mutation_report.md` and `BUILD.md` were not rerun and still refer to `cs_no_me0`.
+- **D9 (chip select):** changed on 2026-12-13: ME1 is in the chip select, ME0 is not (see section 4). The earlier decision (ME0) is superseded. The mutation sweep, `components/doc/LH5810_mutation_report.md` and `BUILD.md` were not rerun and still refer to `cs_no_me0`.
 - **D11 (packages):** use the packages in the vendored OSVVM, and update the verification plan to match.
 - **Wait choices (2026-11-18):** specification open point 14: the controller's own wait is one t. Open point 15: during an access to the controller, W0/W1 have no effect and DME0/DME1 follow ME0/ME1.
 - **Modulation choices (2026-11-18):** specification open points 10 to 13 are approved as implemented. Undefined F codes 101–111 give 0. FX and FY are 50 % square waves. FX, FY and the transmit clock share one divider, so RS=0100 also restarts FX and FY. In modulated mode the idle line carries FX.

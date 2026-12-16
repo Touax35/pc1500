@@ -1,4 +1,4 @@
-# T5810 Build and Simulation
+# PC1500 Build and Simulation
 
 Status (2026-11-18, sign-off): the build works with GHDL 6.0.0 and `--std=08`. The full regression passes: all 129 normative suite test cases in 14 sections, and the five legacy runs, with the default seeds and with seed variants 1 to 3. TC-1112 is informational. Every test case fails on at least one RTL mutant, and every normative requirement is linked to passing test cases; see `PLAN.md` phase 10.
 
@@ -8,28 +8,28 @@ Status (2026-11-18, sign-off): the build works with GHDL 6.0.0 and `--std=08`. T
 |------|----------|-------|
 | GHDL 6.0.0 (LLVM backend) | `/Users/lionel/ghdl/bin/ghdl` | Not on `PATH`. `/opt/homebrew/bin/ghdl` is a dangling symlink, so do not use it. The runner uses `ghdl` on `PATH` if present, otherwise this path. |
 
-## Repository layout (T5810/)
+## Repository layout (PC1500/)
 
 | Path | Contents |
 |------|----------|
-| `src/LH5810_pkg.vhd`, `src/LH5810.vhd` | Package `LH5810_PKG` and DUT entity `LH5810` (architecture `RTL`). |
-| `tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810` (architecture `TestHarness`). Instantiates the DUT, the verification components and `TestCtrl_LH5810`. Connects the DUT serial pins SD0 and CL0 to the test controller's `SD0Obs` and `CL0Obs` ports. |
-| `tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S09`, … `cfg_TC_004`). |
-| `tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
-| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` (the ports every section uses). Its legacy architecture is `UartTest1`. |
-| `tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506, 600–610. |
-| `tb/TestCtrl/TC_LH5810_S07.vhd` | Section 7 (WAIT controller and slow memory interface), test cases 700–713. |
-| `tb/TestCtrl/TC_LH5810_S08.vhd` | Section 8 (serial reception), test cases 800–807. |
-| `tb/TestCtrl/TC_LH5810_S09.vhd` | Section 9 (serial transmission), test cases 900–911. |
-| `tb/TestCtrl/TC_LH5810_S10.vhd` | Section 10 (serial modulation), test cases 1000–1005. |
-| `tb/TestCtrl/TC_LH5810_S11.vhd` | Section 11 (CPU bus and register access), test cases 1100–1112. |
-| `tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1300–1307, 1400–1405. |
-| `tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
-| `tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
+| `components/rtl/LH5810_pkg.vhd`, `components/rtl/LH5810.vhd` | Package `LH5810_PKG` and DUT entity `LH5810` (architecture `RTL`). |
+| `components/tb/LH5810/tbLH5810.vhd` | Top-level testbench `tbLH5810` (architecture `TestHarness`). Instantiates the DUT, the verification components and `TestCtrl_LH5810`. Connects the DUT serial pins SD0 and CL0 to the test controller's `SD0Obs` and `CL0Obs` ports. |
+| `components/tb/LH5810/tb_configs.vhd` | One VHDL configuration per test run (`cfg_S01`, `cfg_S09`, … `cfg_TC_004`). |
+| `components/tb/TestCtrl/LH5810_TbPkg.vhd` | Shared constants: RS addresses, test values, `PortPins`. |
+| `components/tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity `TestCtrl_LH5810` (the ports every section uses). Its legacy architecture is `UartTest1`. |
+| `components/tb/TestCtrl/TC_LH5810_S01.vhd` … `S06.vhd` | Sections 1 to 6 (CPU interface, reset, interrupts, wait, clock source and divider). Test cases 100–117, 200–205, 300–304, 400–402, 500–506, 600–610. |
+| `components/tb/TestCtrl/TC_LH5810_S07.vhd` | Section 7 (WAIT controller and slow memory interface), test cases 700–713. |
+| `components/tb/TestCtrl/TC_LH5810_S08.vhd` | Section 8 (serial reception), test cases 800–807. |
+| `components/tb/TestCtrl/TC_LH5810_S09.vhd` | Section 9 (serial transmission), test cases 900–911. |
+| `components/tb/TestCtrl/TC_LH5810_S10.vhd` | Section 10 (serial modulation), test cases 1000–1005. |
+| `components/tb/TestCtrl/TC_LH5810_S11.vhd` | Section 11 (CPU bus and register access), test cases 1100–1112. |
+| `components/tb/TestCtrl/TC_LH5810_S12.vhd` … `S14.vhd` | Sections 12 to 14 (data bus, register map, operation decode). Test cases 1200–1203, 1300–1307, 1400–1405. |
+| `components/tb/TestCtrl/TC_001.vhd` … `TC_004.vhd` | Legacy test architectures. They overlap the suite but have no suite IDs. |
+| `components/tb/VC/` | Verification components: `vcPort`, `vcUartTX`, `vcUartRX`, `vcCPUbus`, `vcLH5810Pins`. |
 | `tools/run_tests.sh` | The regression runner. |
 | `tools/mutation_sweep.py` | Fault injection: runs each RTL mutant through the full regression in a private build directory and writes a kill matrix. |
-| `tools/gen_traceability.py` | Writes `doc/LH5810_traceability.md` from the requirements, the suite and a regression log. |
-| `doc/LH5810_traceability.md`, `doc/LH5810_mutation_report.md` | Sign-off outputs of the two tools. |
+| `tools/gen_traceability.py` | Writes `components/doc/LH5810_traceability.md` from the requirements, the suite and a regression log. |
+| `components/doc/LH5810_traceability.md`, `components/doc/LH5810_mutation_report.md` | Sign-off outputs of the two tools. |
 | `vendor/OsvvmLibraries/` | OSVVM git submodule. Read-only for the build. |
 
 ## Running the tests
@@ -48,7 +48,7 @@ The runner compiles OSVVM, the DUT and the testbench into `build/` (ignored by g
 
 - **Section runs** (`S01` … `S14`) report one verdict per suite test case ID. The IDs come from the OSVVM alerts file of the run, so a test case is reported as passed only if its own alert ID has no errors.
 - **Legacy runs** (`UartTest1`, `TC_001` … `TC_004`) report one verdict per run.
-- The summary lists the suite test cases from `doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
+- The summary lists the suite test cases from `components/doc/LH5810_Test_Specification_Suite.md` that were not run in the selection.
 
 Exit status is 0 only when every test case that ran passed.
 
@@ -58,7 +58,7 @@ The runner is the reference for the exact commands. In outline:
 
 1. **OSVVM `osvvm` library:** the files listed in `osvvm/osvvm.pro`, in order. The `deprecated/` variants are used for `--std=08`.
 2. **OSVVM `osvvm_common` library:** the files listed in `Common/src/build.pro`, in order, with the same `deprecated/` branches.
-3. **DUT:** `src/LH5810_pkg.vhd` and `src/LH5810.vhd`, into both `LH5810` and `work`, because the testbench uses `library LH5810;` and `entity work.LH5810(RTL)`.
+3. **DUT:** `components/rtl/LH5810_pkg.vhd` and `components/rtl/LH5810.vhd`, into both `LH5810` and `work`, because the testbench uses `library LH5810;` and `entity work.LH5810(RTL)`.
 4. **Testbench:** the package, the verification components, the test architectures, `tbLH5810.vhd` and `tb_configs.vhd`, into `work`.
 5. **Run:** `ghdl -e` on `cfg_<run>`, then `ghdl -r --stop-time=500ms`.
 
@@ -134,7 +134,7 @@ The RTL before phase 7 (falling-edge sampling, U and RD one CL1 edge late) faile
 
 ### Fault injection (2026-11-18: TC-503, 106, 1300)
 
-Each fault was injected into a copy of `src/LH5810.vhd`, then S01, S05 and S13 were run.
+Each fault was injected into a copy of `components/rtl/LH5810.vhd`, then S01, S05 and S13 were run.
 
 | Injected fault | Failing test cases |
 |---|---|
@@ -148,7 +148,7 @@ TC-106 and TC-1300 check F by readback (lh5810.pdf p.72). Bit 7 is "X" in the PD
 
 ### Fault injection (phase 8)
 
-Each fault was injected into a copy of `src/LH5810.vhd`, then S10 was run.
+Each fault was injected into a copy of `components/rtl/LH5810.vhd`, then S10 was run.
 
 | Injected fault | Failing test cases |
 |---|---|
@@ -164,7 +164,7 @@ The antiphase fault is caught only by the FX = FY checks, which require SD0 to s
 
 ### Fault injection (phase 9)
 
-Each fault was injected into a copy of `src/LH5810.vhd`, then S07 was run.
+Each fault was injected into a copy of `components/rtl/LH5810.vhd`, then S07 was run.
 
 | Injected fault | Failing test cases |
 |---|---|
@@ -184,7 +184,7 @@ The two self-access faults were missed until the CPU bus VC held its access whil
 
 ### Mutation sweep (phase 10, sign-off)
 
-`tools/mutation_sweep.py` applies 84 single faults to `src/LH5810.vhd`, one at a time, covering every block. It runs the full regression on each, and writes the kill matrix to `doc/LH5810_mutation_report.md`. Result: **84 of 84 mutants killed; each of the 129 normative test cases fails on at least one mutant.**
+`tools/mutation_sweep.py` applies 84 single faults to `components/rtl/LH5810.vhd`, one at a time, covering every block. It runs the full regression on each, and writes the kill matrix to `components/doc/LH5810_mutation_report.md`. Result: **84 of 84 mutants killed; each of the 129 normative test cases fails on at least one mutant.**
 
 The first sweep found four weak tests. All were fixed before the final sweep:
 
@@ -227,7 +227,7 @@ The first sweep found four weak tests. All were fixed before the final sweep:
 
 ## Deviations from the verification plan architecture
 
-`doc/LH5810_Verification Plan.md` section 2 describes the target testbench: entity `tb_lh5810`, OSVVM TLM agents for driver and monitor, a `Scoreboard`, `CovFsmCovModel` and `CovExprCovModel` coverage, a sequence library, and a `new_test_runner`. Those names are not OSVVM packages; version 2.0 of the plan (2026-11-18, D11) describes the testbench as built. This table records how the as-built testbench differs from version 1.0.
+`components/doc/LH5810_Verification Plan.md` section 2 describes the target testbench: entity `tb_lh5810`, OSVVM TLM agents for driver and monitor, a `Scoreboard`, `CovFsmCovModel` and `CovExprCovModel` coverage, a sequence library, and a `new_test_runner`. Those names are not OSVVM packages; version 2.0 of the plan (2026-11-18, D11) describes the testbench as built. This table records how the as-built testbench differs from version 1.0.
 
 | Plan | Implemented | Why |
 |---|---|---|

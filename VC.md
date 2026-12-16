@@ -9,7 +9,7 @@ cases pass. See section 9. Sections 1 to 8 describe the failure as it was found.
 
 The testbench was changed so that the test controller no longer uses the
 `Obs_*` and `Drv_*` ports. Pin reads, pin drives and the pin monitors now go
-through the transaction interface of a new VC, `tb/VC/vcLH5810Pins.vhd`.
+through the transaction interface of a new VC, `components/tb/VC/vcLH5810Pins.vhd`.
 
 The regression no longer passes. Of the 39 test cases run, 10 fail or have no
 verdict. One of the 29 passes is not valid (TC-LH5810-1404, see section 5).
@@ -26,15 +26,15 @@ It has not been applied yet.
 
 | File | Change |
 |---|---|
-| `tb/VC/vcLH5810Pins.vhd` | New VC. Pin GET and CHECK, drive SEND, and three monitors: PC changes while PΦ is high, CL0 transition count, and the simulation time of the last CL0 transition. Also a sample offset (`SEND_SAMPLE`) and a monitor clear (`SEND_CLEAR`). |
-| `tb/TestCtrl/LH5810_TbPkg.vhd` | Helper procedures `PinGet`, `PinCheck`, `PinDrive`, `PinControl`, `QueryCount`, and function `IntToSlv`. Selector constants `PIN_*`, `DRV_*`, `CTRL_*`, `Q_*`. |
-| `tb/LH5810/tbLH5810.vhd` | Signal `PinsRec` (32-bit data, 4-bit selector). `Pins_VC` instance connects the VC to the DUT pins and to `IRQ`, `PA_PULL`, `PB_PULL`. `TestCtrl_LH5810` now takes `PinsRec` instead of the `Obs_*`/`Drv_*` ports. |
-| `tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity ports: `Obs_*`/`Drv_*` replaced by `PinsRec`. |
-| `tb/TestCtrl/TC_LH5810_S01.vhd`, `..._S12.vhd`, `..._S13.vhd`, `..._S14.vhd` | Call sites converted to the helpers. The S14 PC monitor process was removed. `measure_next_toggle` now uses VC timestamps. TC-1405 takes absolute toggle times as `t0 + dt`. |
+| `components/tb/VC/vcLH5810Pins.vhd` | New VC. Pin GET and CHECK, drive SEND, and three monitors: PC changes while PΦ is high, CL0 transition count, and the simulation time of the last CL0 transition. Also a sample offset (`SEND_SAMPLE`) and a monitor clear (`SEND_CLEAR`). |
+| `components/tb/TestCtrl/LH5810_TbPkg.vhd` | Helper procedures `PinGet`, `PinCheck`, `PinDrive`, `PinControl`, `QueryCount`, and function `IntToSlv`. Selector constants `PIN_*`, `DRV_*`, `CTRL_*`, `Q_*`. |
+| `components/tb/LH5810/tbLH5810.vhd` | Signal `PinsRec` (32-bit data, 4-bit selector). `Pins_VC` instance connects the VC to the DUT pins and to `IRQ`, `PA_PULL`, `PB_PULL`. `TestCtrl_LH5810` now takes `PinsRec` instead of the `Obs_*`/`Drv_*` ports. |
+| `components/tb/TestCtrl/TestCtrl_LH5810.vhd` | Entity ports: `Obs_*`/`Drv_*` replaced by `PinsRec`. |
+| `components/tb/TestCtrl/TC_LH5810_S01.vhd`, `..._S12.vhd`, `..._S13.vhd`, `..._S14.vhd` | Call sites converted to the helpers. The S14 PC monitor process was removed. `measure_next_toggle` now uses VC timestamps. TC-1405 takes absolute toggle times as `t0 + dt`. |
 | `tools/run_tests.sh` | `vcLH5810Pins` added to the VC compile list. |
 | `BUILD.md`, `PLAN.md` | Text updated for the VC (earlier turns). |
 
-`tb/TestCtrl/TestCtrl_LH5810.vhd` (the `UartTest1` and `TC_00x` architectures) has no body
+`components/tb/TestCtrl/TestCtrl_LH5810.vhd` (the `UartTest1` and `TC_00x` architectures) has no body
 changes. Its only matches for `Obs_`/`Drv_` were in the entity header.
 
 ## 3. Results (regression run, `tools/run_tests.sh`)
@@ -149,7 +149,7 @@ warning at 194970 ns comes from the first `PinDrive` in TC-104.
 
 ## 6. Proposed fix (not yet applied)
 
-Change `PinDrive` and `PinControl` in `tb/TestCtrl/LH5810_TbPkg.vhd` to call the
+Change `PinDrive` and `PinControl` in `components/tb/TestCtrl/LH5810_TbPkg.vhd` to call the
 three-argument `Send`, passing the selector as `Param`:
 
 ```vhdl
@@ -193,7 +193,7 @@ Then re-run `tools/run_tests.sh` and check:
 
 ## 9. Resolution
 
-**Fix applied** in `tb/TestCtrl/LH5810_TbPkg.vhd` only. `vendor/` is unchanged.
+**Fix applied** in `components/tb/TestCtrl/LH5810_TbPkg.vhd` only. `vendor/` is unchanged.
 `PinDrive` and `PinControl` now call the three-argument `Send` and pass the
 selector as `Param`. The separate `ParamToModel` assignments are gone.
 
