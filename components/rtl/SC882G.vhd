@@ -22,6 +22,7 @@
 --     steps one clk after a rising edge of HA.
 --   * The bidirectional DIO bus is split: DI, DO, DOE (DOE = '1' when CE = '0'
 --     and RW = '1').
+--   * RD_B and RD_Q are a second, read-only port (see the port comment).
 --   * A word that does not exist (segment >= 40) is ignored on write and
 --     reads as 0. The simulation model leaves DIO undriven there.
 ----------------------------------------------------------------------------------
@@ -43,7 +44,11 @@ entity SC882G is
         DOE : out std_logic;                       -- '1' = the chip drives the bus
         RW  : in  std_logic;                       -- '1' = read, '0' = write
         CE  : in  std_logic;                       -- chip enable, active low
-        B   : in  std_logic_vector(8 downto 1)     -- address pins, see RAM map
+        B   : in  std_logic_vector(8 downto 1);    -- address pins, see RAM map
+        -- Not a chip pin: a second, read-only port to the display RAM, for a host that shows the
+        -- picture (nano/). RD_B has the same meaning as B. RD_Q is the word, with no latency.
+        RD_B : in  std_logic_vector(8 downto 1) := (others => '0');
+        RD_Q : out std_logic_vector(4 downto 1)
     );
 end entity SC882G;
 
@@ -55,6 +60,7 @@ architecture rtl of SC882G is
     signal RAM     : memory_array := (others => (others => '0'));
     signal seg_b   : std_logic_vector(6 downto 0);   -- B8 B7 B6 B4 B3 B2 B1
     signal word    : natural range 0 to 255;          -- 2 * segment + half
+    signal rd_word : natural range 0 to 255;          -- the same, for RD_B
     signal ha_q    : std_logic := '0';                -- HA one clk ago, for edge detection
     signal phase   : unsigned(2 downto 0) := (others => '0');   -- scan phase 0 to 7
 begin
@@ -74,6 +80,9 @@ begin
             end if;
         end if;
     end process;
+
+    rd_word <= to_integer(unsigned(std_logic_vector'(RD_B(8 downto 6) & RD_B(4 downto 1) & RD_B(5))));
+    RD_Q <= RAM(rd_word) when rd_word < 2 * SEGMENTS else (others => '0');
 
     DO  <= RAM(word) when word < 2 * SEGMENTS else (others => '0');
     DOE <= '1' when (CE = '0' and RW = '1') else '0';

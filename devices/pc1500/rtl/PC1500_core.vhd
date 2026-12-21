@@ -18,8 +18,13 @@
 --   * INT_OUT is used as a plain signal: the LH5810 RTL drives '0' or '1'.
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 
 entity PC1500_core is
+    generic (
+        CLK_PER_POS : positive := 8;                      -- SYSCLK cycles per pOS period (LH5801)
+        HA_DIV      : positive := 2560                    -- pOS periods per HA period (LH5801)
+    );
     port (
         RESETn    : in    std_logic;                      -- external reset, active low
         SYSCLK    : in    std_logic;                      -- clock of RAM, ROM and uPD4990AC
@@ -60,7 +65,13 @@ entity PC1500_core is
         MOD_RW    : out   std_logic;                      -- R/W ('1' = read)
         MOD_DO    : out   std_logic_vector(7 downto 0);   -- data bus, as the board sees it
         MOD_DI    : in    std_logic_vector(7 downto 0) := (others => '0');  -- data from a module
-        MOD_DIE   : in    std_logic := '0'                -- '1' = the module drives the data bus
+        MOD_DIE   : in    std_logic := '0';               -- '1' = the module drives the data bus
+
+        -- Display RAM, read-only port for a host picture (not a board signal).
+        -- DISP_A is the offset of the Sail layout: 00-4F is 7600-764F, 50-9F is 7700-774F.
+        -- DISP_D is the byte, at once (no latency).
+        DISP_A    : in    std_logic_vector(7 downto 0) := (others => '0');
+        DISP_D    : out   std_logic_vector(7 downto 0)
     );
 end entity PC1500_core;
 
@@ -123,6 +134,11 @@ architecture PC1500_arch of PC1500_core is
     -- Display segments
     signal seg1, seg2, seg3, seg4 : std_logic_vector(40 downto 1);
 
+    -- Display RAM read port
+    signal disp_b    : std_logic_vector(8 downto 1);
+    type disp_q_t is array (1 to 4) of std_logic_vector(4 downto 1);
+    signal disp_q    : disp_q_t;
+
     -- Misc
     signal buz_o    : std_logic_vector(3 downto 0);
     signal buf_unused : std_logic_vector(5 downto 0);
@@ -151,6 +167,7 @@ begin
     -- CPU (LH5801, pin-level stub)
     -- =====================================================================
     u_cpu : entity work.LH5801
+        generic map (CLK_PER_POS => CLK_PER_POS, HA_DIV => HA_DIV)
         port map (
             clk    => SYSCLK,
             RESETn => cpu_resetn,
@@ -331,7 +348,9 @@ begin
             DOE => lcd_oe(1),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1),   -- B8..B1 as wired
+            RD_B => disp_b,
+            RD_Q => disp_q(1)
         );
 
     u_lcd2 : entity work.SC882G
@@ -347,7 +366,9 @@ begin
             DOE => lcd_oe(2),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1),   -- B8..B1 as wired
+            RD_B => disp_b,
+            RD_Q => disp_q(2)
         );
 
     u_lcd3 : entity work.SC882G
@@ -363,7 +384,9 @@ begin
             DOE => lcd_oe(3),
             RW  => rwn,
             CE  => y139b(2),
-            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1),   -- B8..B1 as wired
+            RD_B => disp_b,
+            RD_Q => disp_q(3)
         );
 
     u_lcd4 : entity work.SC882G
@@ -379,8 +402,25 @@ begin
             DOE => lcd_oe(4),
             RW  => rwn,
             CE  => y139b(3),
-            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1)   -- B8..B1 as wired
+            B   => ad(7) & ad(6) & ad(5) & ad(0) & ad(4) & ad(3) & ad(2) & ad(1),   -- B8..B1 as wired
+            RD_B => disp_b,
+            RD_Q => disp_q(4)
         );
+
+    -- Read port: DISP_A is 00-4F for 7600-764F (chips 1 and 3) and 50-9F for 7700-774F (chips 2 and 4).
+    -- Chips 1 and 2 hold D0-D3, chips 3 and 4 hold D4-D7. B8..B1 is wired from AD7 AD6 AD5 AD0 AD4..AD1.
+    disp_rd : process (all)
+        variable a  : unsigned(7 downto 0);
+        variable wa : std_logic_vector(7 downto 0);
+    begin
+        if unsigned(DISP_A) >= 16#50# then a := unsigned(DISP_A) - 16#50#; else a := unsigned(DISP_A); end if;
+        wa := std_logic_vector(a);
+        disp_b <= wa(7) & wa(6) & wa(5) & wa(0) & wa(4) & wa(3) & wa(2) & wa(1);
+        if unsigned(DISP_A) >= 16#A0# then DISP_D <= (others => '0');
+        elsif unsigned(DISP_A) >= 16#50# then DISP_D <= disp_q(4) & disp_q(2);
+        else DISP_D <= disp_q(3) & disp_q(1);
+        end if;
+    end process disp_rd;
 
     u_panel : entity work.LF8082GE
         port map (
