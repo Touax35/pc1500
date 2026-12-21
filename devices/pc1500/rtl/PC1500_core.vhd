@@ -24,7 +24,8 @@ entity PC1500_core is
     generic (
         CLK_PER_POS : positive := 8;                      -- SYSCLK cycles per pOS period (LH5801)
         HA_DIV      : positive := 2560;                   -- pOS periods per HA period (LH5801)
-        REG_READ    : boolean  := false                   -- RAM read registered (block RAM in an FPGA)
+        REG_READ    : boolean  := false;                  -- RAM read registered (block RAM in an FPGA)
+        REG_DIN     : boolean  := false                   -- data bus to the CPU registered: breaks the logic loop of the cpu5801 M1 cycle
     );
     port (
         RESETn    : in    std_logic;                      -- external reset, active low
@@ -82,6 +83,8 @@ architecture PC1500_arch of PC1500_core is
     signal ad        : std_logic_vector(15 downto 0);  -- address bus AD0-15
     signal dbus      : std_logic_vector(7 downto 0);   -- data bus D0-7 (OR of the enabled data)
     signal ext_bus   : std_logic_vector(7 downto 0);   -- data bus without the CPU drive
+    signal cpu_din   : std_logic_vector(7 downto 0);   -- what the CPU reads: ext_bus, or ext_bus one SYSCLK later (REG_DIN)
+    signal ext_bus_q : std_logic_vector(7 downto 0) := (others => '0');
     signal cpu_do    : std_logic_vector(7 downto 0);
     signal cpu_oe    : std_logic;
     signal rom_do    : std_logic_vector(7 downto 0);
@@ -179,7 +182,7 @@ begin
             AD     => ad,
             ME0    => me0,
             ME1    => me1,
-            D_in   => ext_bus,
+            D_in   => cpu_din,
             D_out  => cpu_do,
             D_oe   => cpu_oe,
             INN    => KEY_IN,
@@ -205,6 +208,17 @@ begin
         );
 
     xl_s <= "00";                            -- crystal pins: not used by the shell
+
+    -- REG_DIN: the cpu5801 core decodes D_in in the M1 cycle without a register, and its bus controls
+    -- (write, mem_access, me1_space) go back to the memory enables. That is a logic loop, and in an
+    -- FPGA it is not timed and can glitch (a stray RAM write). One register on the way to the CPU
+    -- breaks it. The CPU reads D_in at the end of a bus cycle of CLK_PER_POS clocks, so one clock of
+    -- delay does not matter.
+    din_reg : process (SYSCLK)
+    begin
+        if rising_edge(SYSCLK) then ext_bus_q <= ext_bus; end if;
+    end process din_reg;
+    cpu_din <= ext_bus_q when REG_DIN else ext_bus;
 
     -- Schematic inputs routed straight through from the top level
     -- Schematic (IMG_4641/4649): the LH5810 INT pin goes straight to the CPU MI input, with a
