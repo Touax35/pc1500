@@ -23,7 +23,8 @@ use ieee.numeric_std.all;
 entity PC1500_core is
     generic (
         CLK_PER_POS : positive := 8;                      -- SYSCLK cycles per pOS period (LH5801)
-        HA_DIV      : positive := 2560                    -- pOS periods per HA period (LH5801)
+        HA_DIV      : positive := 2560;                   -- pOS periods per HA period (LH5801)
+        REG_READ    : boolean  := false                   -- RAM read registered (block RAM in an FPGA)
     );
     port (
         RESETn    : in    std_logic;                      -- external reset, active low
@@ -290,6 +291,7 @@ begin
 
     -- User RAM HM6116 at 4000-47FF
     u_ram_user : entity work.HM6116
+        generic map (REG_READ => REG_READ)
         port map (
             clk => SYSCLK,
             A   => ad(10 downto 0),
@@ -307,6 +309,7 @@ begin
     ram_rw <= rwn or ad(10);
 
     u_sys_ram_lo : entity work.TC5514
+        generic map (REG_READ => REG_READ)
         port map (
             clk => SYSCLK,
             A   => ad(9 downto 0),
@@ -318,6 +321,7 @@ begin
         );
 
     u_sys_ram_hi : entity work.TC5514
+        generic map (REG_READ => REG_READ)
         port map (
             clk => SYSCLK,
             A   => ad(9 downto 0),
