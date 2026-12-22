@@ -47,10 +47,10 @@ The script exits with 0 when the run prints `ALL CHECKS PASSED` and no `FAIL`. T
 
 The board also uses `../../components/rtl/LH5810.vhd` for the LH5811 and `../../components/sim/TC40H138.vhd`.
 
-`components/sim/SC613128A07_pkg.vhd` is generated. To make it again from the ROM dump, run this command from the project root:
+`components/sim/SC613128A07_pkg.vhd` is generated. To make it again from the dumps of the two ROM banks, run this command from the project root:
 
 ```sh
-tools/ce158_rom2vhdl.py ../lhconf/rom/ce158/CE-158_ROM_ORIG.bin components/sim/SC613128A07_pkg.vhd
+tools/ce158_rom2vhdl.py ../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin ../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin components/sim/SC613128A07_pkg.vhd
 ```
 
 ## Serial port on macOS
