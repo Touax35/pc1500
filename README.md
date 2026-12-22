@@ -46,6 +46,7 @@ devices/                  the machines and modules
   pc1500/  rtl/ sim/ tb/ doc/ sdl/   PC-1500 board; sdl/ is the SDL3 window
   ce155/   rtl/ sim/ tb/ doc/    CE-155 RAM module
   ce158/   rtl/ sim/ tb/ doc/ host/   CE-158 RS-232C / parallel interface; host/ is the pseudo-terminal
+  vc1541/  rtl/ ucode/ sim/ tb/ tools/   two VC 1541 disk drives with a microSD card
 tools/                    regression, synthesis checks, mutation sweep, traceability
 doc/                      documents about the whole repository (SYNTHESIS.md)
 vendor/OsvvmLibraries     OSVVM, as a submodule
@@ -59,6 +60,7 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 | `components/doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report and datasheet of the LH5810, and one note per chip |
 | [devices/pc1500/](devices/pc1500/README.md) | The board: `rtl/` (`PC1500_core`, `PC1500`), `sim/`, `sdl/` (the SDL3 window: LCD, keyboard, CE-158 pseudo-terminal; `tools/pc1500_sdl.sh` runs it), `tb/`, `doc/` |
 | [devices/ce155/](devices/ce155/README.md) | The CE-155 RAM module. It uses the TC40H138 and HM6116 of `components/` and has no copy of them |
+| [devices/vc1541/](devices/vc1541/README.md) | Two Commodore VC 1541 disk drives with D64 images on a microSD card, for the Tang Nano 20K (`devices/vc1541/tools/test.sh`) |
 | [devices/ce158/](devices/ce158/README.md) | The CE-158 interface, with analog parts (`tools/ce158_sim.sh`) and a synthesisable version (`tools/ce158_rtl.sh`). `rtl/RS232_STREAM.vhd` gives its serial port as a byte stream for an FPGA (`tools/ce158_stream.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector |
 | [doc/SYNTHESIS.md](doc/SYNTHESIS.md) | Which parts are synthesisable, how to check them, last results |
 
