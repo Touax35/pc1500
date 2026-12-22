@@ -66,6 +66,8 @@ entity PC1500_core is
         MOD_AD    : out   std_logic_vector(15 downto 0);  -- address bus AD0-AD15
         MOD_RW    : out   std_logic;                      -- R/W ('1' = read)
         MOD_DO    : out   std_logic_vector(7 downto 0);   -- data bus, as the board sees it
+        MOD_S     : out   std_logic_vector(3 downto 1);   -- S1 to S3, active low: 4800H, 5000H, 5800H (2 KB each), for the CE-155
+        DISP_ON   : out   std_logic;                      -- CPU DISP pin (not a connector signal, for a debug port)
         MOD_DI    : in    std_logic_vector(7 downto 0) := (others => '0');  -- data from a module
         MOD_DIE   : in    std_logic := '0';               -- '1' = the module drives the data bus
 
@@ -592,5 +594,7 @@ begin
     MOD_AD   <= ad;
     MOD_RW   <= rwn;
     MOD_DO   <= dbus;
+    MOD_S    <= y138(3 downto 1);
+    DISP_ON  <= disp;
 
 end architecture PC1500_arch;

@@ -10,6 +10,8 @@
 --     are selected at the same time the model gives 'X'; here DO is the OR
 --     of their data.
 --
+-- REG_READ is for an FPGA only: the four RAMs then map to block RAM.
+--
 -- CE155.vhd puts the real bidirectional pin D around this entity. Inside an
 -- FPGA use CE155_core.
 library IEEE;
@@ -17,6 +19,9 @@ use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
 entity CE155_core is
+    generic (
+        REG_READ : boolean := false   -- true: registered RAM read, one clk after AD (block RAM, see HM6116.vhd)
+    );
     port (
         clk   : in  std_logic;
         Y0    : in  std_logic;
@@ -43,7 +48,7 @@ begin
             A    => AD(11) & AD(13) & AD(12),
             G1   => DME0,
             nG2A => Y0,
-            nG2B => '1',
+            nG2B => '0',                       -- active low: enabled (see ../doc/CE155_connections.md)
             Y    => Y_dec
         );
 
@@ -52,6 +57,7 @@ begin
 
     GEN_SRAM : for i in 0 to 3 generate
         SRAM_INST : entity work.HM6116
+            generic map (REG_READ => REG_READ)
             port map (
                 clk => clk,
                 A   => AD(10 downto 0),

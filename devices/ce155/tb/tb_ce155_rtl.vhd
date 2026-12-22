@@ -112,12 +112,15 @@ begin
         -- Nothing selected: nobody drives the bus.
         read ("1111", '1', '0', x"0123", Z8, "no bank selected");
 
-        -- Bank 3 would be selected by the TC40H138 (AD13:AD11 = 111, DME0 high,
-        -- Y0 low), but CE155 ties nG2B to '1', so the decoder is never enabled.
-        -- Characterisation (finding F10): no bank answers, in the model and in
-        -- the RTL.
+        -- Bank 3 is selected by the TC40H138: AD13:AD11 = 111, DME0 high, Y0 low (3800H-3FFFH).
         write("1111", '0', '1', x"3823", x"5A");
-        read ("1111", '0', '1', x"3823", Z8, "bank 3 is never selected (nG2B tied high)");
+        write("1111", '0', '1', x"3FFF", x"C3");
+        read ("1111", '0', '1', x"3823", x"5A", "bank 3, 3823");
+        read ("1111", '0', '1', x"3FFF", x"C3", "bank 3, last word");
+        read ("1111", '0', '1', x"3023", Z8, "3023 is not in bank 3");
+        read ("1111", '0', '0', x"3823", Z8, "bank 3 needs DME0");
+        read ("1111", '1', '1', x"3823", Z8, "bank 3 needs Y0");
+        read ("1110", '1', '0', x"07FF", x"11", "bank 0 is separate from bank 3");
 
         wait for 20 ns;  -- let the last updates land
         if fails = 0 then

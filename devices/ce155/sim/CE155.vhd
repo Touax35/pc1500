@@ -42,7 +42,7 @@ begin
             A    => AD(11) & AD(13) & AD(12),
             G1   => DME0,
             nG2A => Y0,
-            nG2B => '1',
+            nG2B => '0',   -- active low: enabled (see ../doc/CE155_connections.md)
             Y    => Y_dec
         );
 

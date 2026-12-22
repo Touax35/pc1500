@@ -30,15 +30,23 @@ tools/ce155_rtl.sh           # simulation, then synthesis
 tools/ce155_rtl.sh --wave    # also write build/ce155_rtl/tb_ce155_rtl.ghw
 ```
 
-1. `tb/tb_ce155_rtl.vhd` writes and reads banks 0 to 2 at several addresses, and reads with no bank selected and with the decoder bank. On each read the model and the RTL must give the same bus value, and the value that the test expects. The run has 16 checks and prints `ALL CHECKS PASSED`.
+1. `tb/tb_ce155_rtl.vhd` writes and reads banks 0 to 3 at several addresses, and reads with no bank selected. On each read the model and the RTL must give the same bus value, and the value that the test expects. The run has 16 checks and prints `ALL CHECKS PASSED`.
 2. GHDL `--synth` and Yosys (`check -assert`) check `CE155_core` and `CE155`. The script fails on a latch. `CE155_core` must have no tri-state buffer. `CE155` has the 8 buffers of `D`.
 
 ## Differences between the model and the RTL
 
 - **Clock.** The RTL has a new port `clk`. The write of the RAM is synchronous (see `../../components/rtl/HM6116.vhd`).
 - **Data bus.** `CE155_core` splits `D` into `DI` (write data), `DO` (read data) and `DOE` (`'1'` means that a bank drives the bus). `CE155` puts the real bidirectional pin `D` around it.
+- **Block RAM.** `CE155_core` has the generic `REG_READ`. When it is true, the read is registered and the RAM maps to block RAM. `nano` uses it.
 - **Two banks at the same time.** The model gives `'X'` on the bus. The RTL gives the OR of the data of the two banks. The testbench does not test this case.
+
+## Memory map
+
+| Bank | Select | Address on the PC-1500 |
+|---|---|---|
+| 0 to 2 | `S(0)` to `S(2)` (S1 to S3 of the PC-1500 decoder) | 4800H to 5FFFH |
+| 3 | The decoder of the module | 3800H to 3FFFH |
 
 ## Open point
 
-**Bank 3 is never selected** (finding F10 in `../pc1500/doc/PC1500_coherence_report.md`). The decoder input `nG2B` is tied to `'1'`. It is active low, so the TC40H138 is never enabled, and the bank at 3800H to 3FFFH never answers. The model and the RTL do the same, and the testbench records it. The decoder inputs are also in the order AD11, AD13, AD12.
+The nets of the decoder inputs have no schematic as a source. `nG2B` was tied to `'1'` before, and bank 3 never answered (finding F10 in `../pc1500/doc/PC1500_coherence_report.md`). It is now `'0'`, from the memory map of the Sail emulator. See [doc/CE155_connections.md](doc/CE155_connections.md).

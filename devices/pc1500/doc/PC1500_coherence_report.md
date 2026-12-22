@@ -83,7 +83,7 @@ Severity has three levels. Blocking means the ROM cannot run on the board. Wrong
 | F7 | RTC DATA OUT and TP were on the wrong PB pins | Wrong | `PC1500.vhd`, `devices/pc1500/rtl/PC1500.vhd` | Corrected |
 | F8 | A write to 7C00H-7FFFH makes bus contention | Minor (also on the real board) | `PC1500.vhd` | Accepted |
 | F9 | The HM6116 reports 24 tAW violations | Minor | `HM6116.vhd`, `components/rtl/LH5801_core.vhd` | Corrected (new bus cycle) |
-| F10 | The CE-155 model never selects its 3800H-3FFFH bank | Wrong | `devices/ce155/sim/CE155.vhd` | Open |
+| F10 | The CE-155 model never selects its 3800H-3FFFH bank | Wrong | `devices/ce155/sim/CE155.vhd` | Corrected (from the Sail map, no schematic) |
 | F11 | SC882G has no segment outputs, LF8082GE is empty | Minor (missing feature) | `SC882G.vhd`, `LF8082GE.vhd` | Corrected (`LCD.md`) |
 | F12 | The cpu5801 makes extra instruction reads that the Sail model does not make | Minor | cpu5801 core | Accepted |
 | F13 | The Sail board model differs from the hardware in three places | Minor (Sail) | `sail5801/src/sail/pc1500_*.sail` | Open (outside PC1500) |
@@ -165,6 +165,8 @@ Correction: with the new CPU wrapper, R/W is low only from one clock after R1 to
 
 `devices/ce155/sim/CE155.vhd` ties the G2B enable of its TC40H138 to '1'. That input is active low, so the decoder is always disabled and the bank at 3800H-3FFFH is never selected. Sail models the CE-155 RAM at 3800H-3FFFH and 4800H-5FFFH. The decoder inputs are also in the order AD11, AD13, AD12, which needs a source. The board does not use the CE-155 model, so the run does not test it.
 
+Correction: G2B is now tied to '0' in the model and in the RTL, and `tb_ce155_rtl.vhd` writes and reads the bank. The source is the Sail memory map, not a schematic.
+
 ### F11. Display outputs
 
 `SC882G.vhd` stores the display RAM but does not drive its segment outputs S1 to S40 or use HA, DIS, VA and VB. `LF8082GE.vhd` has ports and no behavior. So the board has no display image. The segment map is in PockEmul (`Lcdc_pc1500`) and in the Sail viewer (`sail5801/src/c/pc1500_view.c`). These are the sources for this work.
@@ -208,7 +210,7 @@ The LH5810 RTL takes a register write on each rising edge of ΦOS while it is se
 | `LF8082GE.vhd` | LCD panel | Glass model, SDL3 window in `LF8082GE_sdl.vhd` (F11 corrected) |
 | `uPD4990AC.vhd` | Calendar clock | Coherent for the ROM (F14). Wiring corrected (F7) |
 | `LH5801.vhd` | CPU pins | Wraps `components/rtl/LH5801_core.vhd`. Bus cycle as in the LH5810 timing charts (`LH5801_bus_timing.md`) |
-| `devices/ce155/sim/CE155.vhd` | 8 KB RAM module | Bank at 3800H never selected (F10). Not on the board |
+| `devices/ce155/sim/CE155.vhd` | 8 KB RAM module | F10 corrected. Not on the board |
 | `PC1500.vhd` | Board | Decode and memory map agree with all sources. Open bus, PΦ and LH5810 inputs need F4, F5 and F6 |
 
 ## Cross-check tables
