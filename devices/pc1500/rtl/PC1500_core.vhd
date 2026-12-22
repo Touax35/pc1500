@@ -496,7 +496,7 @@ begin
             PB_O     => lh_pb_o,
             PB_OE    => lh_pb_oe,
             PC       => pc_s,
-            P_PHI    => pos,                 -- TODO: confirm P_PHI source
+            P_PHI    => '0',                 -- tied to GND on the board (IMG_4649): no OPC latch from the bus
             CS0      => ad(12),
             CS1      => ad(13),
             nCS2     => y139a(3),            -- schematic: Y3 through a diode

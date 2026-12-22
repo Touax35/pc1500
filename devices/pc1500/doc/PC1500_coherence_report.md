@@ -77,7 +77,7 @@ Severity has three levels. Blocking means the ROM cannot run on the board. Wrong
 | F1 | SC882G display RAM has 40 words, the ROM uses 80 | Blocking | `SC882G.vhd`, `components/rtl/SC882G.vhd` | Corrected (80 words, B map) |
 | F2 | A write lands on the next address (zero-delay write race) | Blocking | `components/rtl/LH5801_core.vhd`, RAM models | Corrected (new bus cycle) |
 | F3 | pOS rises at the cycle boundary, the LH5810 samples a mixed cycle | Blocking | `components/rtl/LH5801_core.vhd` | Corrected (new bus cycle) |
-| F4 | LH5810 PΦ is connected to pOS, the schematic ties it to GND | Wrong | `PC1500.vhd`, `devices/pc1500/rtl/PC1500.vhd` | Open, fix tested |
+| F4 | LH5810 PΦ is connected to pOS, the schematic ties it to GND | Wrong | `PC1500.vhd`, `devices/pc1500/rtl/PC1500.vhd` | Corrected |
 | F5 | The open bus floats and puts X values into the CPU | Wrong | `PC1500.vhd` | Open, fix tested |
 | F6 | LH5810 inputs SD1, CL1, PB2, PB3, PB4 and PB7 are not wired as on the board | Wrong | `PC1500.vhd`, `devices/pc1500/rtl/PC1500.vhd`, `tb/tb_pc1500.vhd` | Open |
 | F7 | RTC DATA OUT and TP were on the wrong PB pins | Wrong | `PC1500.vhd`, `devices/pc1500/rtl/PC1500.vhd` | Corrected |
@@ -123,6 +123,8 @@ Correction: the new CPU wrapper makes a machine cycle of two pOS periods: F0, R1
 The board connects the LH5810 input PΦ to pOS, with the comment "TODO: confirm P_PHI source". On photograph IMG_4649 the PΦ pin goes to the ground line. The LH5810 latches the data bus into OPC on a falling edge of PΦ. With PΦ on pOS, OPC follows the bus, not the program.
 
 The fix `pphi` ties PΦ to '0'. In the first runs the fix had no visible effect when `posphase` was applied. The LH5810 samples PΦ on the rising edges of ΦOS. With pOS on both pins, that sample is always '1', so the LH5810 never detects a falling edge. The fix is still necessary, because the hardware has PΦ at GND.
+
+The FPGA build of `nano` showed the fault. There the LH5810 samples pOS as data on an edge of pOS, which is a race. Some samples are '0', so OPC takes the bus value at random. The RTC lines on PC0-PC5 then get random values, and `TIME` prints wrong digits and does not count. Both board files now tie PΦ to '0'.
 
 ### F5. Open bus
 
@@ -237,7 +239,7 @@ The LH5810 RTL takes a register write on each rising edge of ΦOS while it is se
 | CS0, CS1, CS2 | AD12, AD13, Y3 | AD12, AD13, Y3 through a diode | Mirror on AD13 = AD12 = 1 |
 | ME0, ME1 | CPU, chip select on ME1 | CPU | ME1 |
 | INT | CPU MI, 100 ohm pull-down, NMI at GND | Same | INT to the CPU interrupt |
-| PΦ | pOS (F4) | GND | Not used |
+| PΦ | GND (F4) | GND | Not used |
 | PA0-PA7 | Key strobes | Key strobes | Key strobes |
 | PB7 | Not driven (F6) | ON key through the Schmitt circuit | ON key |
 | PC0-PC5 | RTC | RTC | RTC, same order |
