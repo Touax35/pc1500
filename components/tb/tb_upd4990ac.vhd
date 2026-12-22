@@ -185,23 +185,31 @@ begin
         check(rd = WANT40, "40-bit TIME SET loads 12:34:56 day 25 wk 3 mo 7");
 
         -- --------------------------------------------------------------
-        -- 5. The counter is held while the TIME SET hold is in force (p.7).
+        -- 5. The counter is held after TIME SET while no release command
+        --    comes (p.7). Set again and send nothing for 2.1 s. The read
+        --    that follows sends 011, which releases the hold, but no tick
+        --    has occurred yet.
         -- --------------------------------------------------------------
+        strobe("001");
+        send_lsb_first(WANT40, 40);
+        strobe("010");
         wait for SECOND * 21 / 10;                       -- 2.1 s, two ticks would occur
         read_time40(rd);
         check(rd = WANT40, "counter held after TIME SET (2.1 s, no ticks)");
 
         -- --------------------------------------------------------------
-        -- 6. Release: 000, 001, 011 in sequence. Counter runs again.
-        --    The release also clears divider stages 14..9, so the next
-        --    second boundary comes within 1 s. Wait 1.1 s: exactly one tick.
+        -- 6. Release with one REGISTER HOLD (000), as the PC-1500 ROM does
+        --    after TIME SET (ROM E59A: 010 then 000). The release also
+        --    clears divider stages 14..9, so the next second boundary
+        --    comes within 1 s. Wait 1.1 s: exactly one tick.
         -- --------------------------------------------------------------
-        strobe("000");
         strobe("001");
-        strobe("011");                                   -- TIME READ (release step 3)
+        send_lsb_first(WANT40, 40);
+        strobe("010");
+        strobe("000");                                   -- release
         wait for SECOND * 11 / 10;
         read_time40(rd);
-        check(rd(7 downto 0) = x"57", "counter released: one tick after release");
+        check(rd(7 downto 0) = x"57", "counter released by 000: one tick after release");
 
         -- --------------------------------------------------------------
         -- 7. Serial command 0111 = TP 4096 Hz (serial table, p.6).

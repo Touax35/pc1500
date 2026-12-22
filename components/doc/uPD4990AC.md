@@ -37,7 +37,7 @@ There is **no reset pin**, as in the datasheet. Power-on values are the signal i
 - p.4 — function specifications, Figure 1 (52-bit shift register layout)
 - p.5 — terminals
 - p.6 — command specifications: 3-bit table (C2 C1 C0) and serial table (C3' C2' C1' C0')
-- p.7 — register control modes, time set and counter hold, release sequence, time read
+- p.7 — register control modes, time set and counter hold, release commands, time read
 - p.8 — TP selection and control, serial command transfer mode, test mode setting
 - p.9 — interval output function, waveforms
 - p.10 — test mode 1 and 2, output table by mode
@@ -124,8 +124,9 @@ bit   51..48   47..40   39..36   35..32    31..24   23..16   15..8    7..0
 ### TIME SET and the counter hold (p.7)
 
 - TIME SET loads the counter from the shift register and holds it.
-- The hold lasts until the **release sequence** completes: commands 000, 001, 011 (serial 0000, 0001, 0011) in order, with no other command in between.
-- On completion the counter is released and divider stages 14..9 are cleared. The datasheet says the set time then has ±15.625 ms accuracy, which matches keeping the 9 lower divider bits (2^9 / 32768 s).
+- The hold lasts until a release command comes: 000, 001 or 011 (serial 0000, 0001 or 0011). The first of them releases the counter, in any order.
+- The datasheet lists the three commands on one line. The model reads that line as a list of the release commands, not as a sequence. The PC-1500 ROM needs this reading: it sends 010 and then 000 (ROM E59A), and it never sends 000, 001, 011 in a row. A real PC-1500 keeps time after `TIME =`.
+- On release the counter runs again and divider stages 14..9 are cleared. The datasheet says the set time then has ±15.625 ms accuracy, which matches keeping the 9 lower divider bits (2^9 / 32768 s).
 - While held, the counter does not advance. Other commands (for example a time read) do not release the hold.
 
 ### TP output
@@ -171,10 +172,11 @@ The datasheet gives no power-on values. The model uses:
 4. **Register count inconsistency in the datasheet:** p.6 says "48-bit" for some serial modes, while Figure 1 and the command text say 52 bits. The model uses 52 bits.
 5. **Interval flag reset (1100)** forces the output to `'0'`. The datasheet says only that "the interval signal output to the TP pin is reset". The meaning is unverified.
 6. **Interval output phase:** the datasheet does not say where the output starts after a set. The model starts it low and toggles on each N-tick boundary.
-7. **Divider clear on release** clears bits 14..9. This is my reading of "reset the last 10–15 of 15 stage binary divider", and it matches the ±15.625 ms accuracy.
-8. **Day-of-week** starts at 0 and increments each day. The datasheet does not define the mapping from numbers to weekdays.
-9. **Open drain** is modelled as `'0'`/`'Z'`. A pull-up is needed to read a high level.
-10. **Undefined inputs** (`U`, `X`, `Z`, `W`, `-`) are not specifically handled. They propagate through the logic.
+7. **Release commands.** The first 000, 001 or 011 after TIME SET releases the counter. The datasheet can also be read as the sequence 000, 001, 011. That reading stops the clock of the PC-1500 for good, because its ROM never sends this sequence.
+8. **Divider clear on release** clears bits 14..9. This is my reading of "reset the last 10–15 of 15 stage binary divider", and it matches the ±15.625 ms accuracy.
+9. **Day-of-week** starts at 0 and increments each day. The datasheet does not define the mapping from numbers to weekdays.
+10. **Open drain** is modelled as `'0'`/`'Z'`. A pull-up is needed to read a high level.
+11. **Undefined inputs** (`U`, `X`, `Z`, `W`, `-`) are not specifically handled. They propagate through the logic.
 
 ## Tests
 
@@ -184,8 +186,8 @@ The datasheet gives no power-on values. The model uses:
 2. DATA OUT in REGISTER HOLD toggles every 0.5 s (1 Hz).
 3. Seconds advance once per second.
 4. 40-bit TIME SET loads the time, with the year unchanged.
-5. The counter is held after TIME SET.
-6. The release sequence restarts the counter; one tick occurs within 1.1 s.
+5. The counter is held after TIME SET while no release command comes.
+6. One REGISTER HOLD (000) after TIME SET restarts the counter, as the PC-1500 ROM does. One tick occurs within 1.1 s.
 7. Serial 0111 gives TP 4096 Hz (a toggle every 160 ns).
 8. Serial 1000 gives a 1 s interval output (toggle every 0.5 s).
 

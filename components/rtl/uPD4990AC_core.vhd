@@ -188,10 +188,9 @@ architecture rtl of uPD4990AC_core is
     -- TRUE while the serial command transfer mode (C = "111") is active.
     signal ser_act  : boolean := false;
 
-    -- TRUE from TIME SET until the release sequence (000, 001, 011) completes.
+    -- TRUE from TIME SET until a release command (000, 001 or 011) arrives.
     -- While TRUE the time counter does not advance.
     signal cnt_hold : boolean := false;
-    signal rel_stage: natural range 0 to 2 := 0;
 
     -- TP source: divider tap (8 = 64 Hz, 6 = 256 Hz, 3 = 2048 Hz, 2 = 4096 Hz),
     -- or the interval timer output when tp_intv is TRUE.
@@ -364,23 +363,16 @@ begin
                     test_mode <= false;
                 end if;
 
-                -- Release sequence (datasheet p.7): TIME SET holds the counter
-                -- until the commands 000, 001, 011 arrive in order (serial
-                -- equivalents 0000, 0001, 0011). The last one releases the
-                -- counter and clears divider stages 14..9 (the +/-15.625 ms
-                -- accuracy comes from the 9 lower bits that are kept).
-                if cnt_hold then
-                    if code = "0000" then
-                        rel_stage <= 1;
-                    elsif code = "0001" and rel_stage = 1 then
-                        rel_stage <= 2;
-                    elsif code = "0011" and rel_stage = 2 then
-                        cnt_hold  <= false;
-                        rel_stage <= 0;
-                        rel_clear := true;
-                    else
-                        rel_stage <= 0;
-                    end if;
+                -- Release (datasheet p.7): TIME SET holds the counter. The
+                -- datasheet lists 000, 001 and 011 (serial 0000, 0001, 0011)
+                -- as the release commands. The model releases on the first of
+                -- them, in any order: the PC-1500 ROM sends 010 then 000 and
+                -- never 000, 001, 011 in a row. The release clears divider
+                -- stages 14..9 (the +/-15.625 ms accuracy comes from the 9
+                -- lower bits that are kept).
+                if cnt_hold and (code = "0000" or code = "0001" or code = "0011") then
+                    cnt_hold  <= false;
+                    rel_clear := true;
                 end if;
 
                 -- Command decode.
@@ -459,7 +451,7 @@ begin
                 ser_act <= ser_v;
             end if;
 
-            -- Divider clear from the release sequence. Placed last so it
+            -- Divider clear from the release. Placed last so it
             -- overrides the divider update made above in this clock.
             if rel_clear then
                 div(14 downto 9) <= (others => '0');
