@@ -27,13 +27,14 @@ use std.env.all;
 library ce158;
 
 entity tb_ce158_rtl is
+    generic (CLK_HZ : positive := 100_000_000);      -- RTL clk; 27_000_000 is the Tang Nano 20K
 end entity tb_ce158_rtl;
 
 architecture tb of tb_ce158_rtl is
 
     constant T_POS : time := 770 ns;         -- pOS, 1.3 MHz
     constant TCO   : time := 60 ns;          -- CPU output delay after a pOS edge
-    constant T_CLK : time := 10 ns;          -- RTL clk, 100 MHz
+    constant T_CLK : time := 1 sec / CLK_HZ;
 
     signal clk      : std_logic := '0';
     signal vcc      : real := 0.0;
@@ -122,6 +123,7 @@ begin
     r_busy <= '0' when busy = '0' else '1';
 
     rtl : entity ce158.CE158
+        generic map (CLK_HZ => CLK_HZ)
         port map (clk => clk, RESET => por_reset, PHI_OS => phi, AD => ad, DI => wdata,
                   DO => r_do, DOE => r_doe, ME1 => me1, RW => rw, DME0 => dme0,
                   PV => pv, PU => pu, INT_I => r_int, INT_O => r_int,
@@ -168,7 +170,7 @@ begin
     begin
         if rising_edge(clk) then
             n := n + 1;
-            if n = 200 then n := 0; u_en <= '1'; else u_en <= '0'; end if;   -- 500 kHz
+            if n = CLK_HZ / 500_000 then n := 0; u_en <= '1'; else u_en <= '0'; end if;   -- 500 kHz
         end if;
     end process;
     u_div : entity ce158.HD14569B

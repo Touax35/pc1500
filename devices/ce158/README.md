@@ -41,6 +41,7 @@ The script exits with 0 when the run prints `ALL CHECKS PASSED` and no `FAIL`. T
 | `../../components/sim/SC613128A07.vhd`, `SC613128A07_pkg.vhd` | ROM and its contents |
 | `tb/tb_ce158.vhd` | Self-checking testbench |
 | `rtl/` | The synthesizable CE-158, see [components/rtl/README.md](../../components/rtl/README.md) |
+| `tb/tb_ce158_stream.vhd` | The RTL with `rtl/RS232_STREAM.vhd`, at 27 MHz (`tools/ce158_stream.sh`) |
 | `tb/tb_ce158_rtl.vhd` | The RTL against the simulation model (`tools/ce158_rtl.sh`) |
 | `host/RS232_PTY.vhd` | The far end of the RS-232 cable, joined to a pseudo-terminal of the host |
 

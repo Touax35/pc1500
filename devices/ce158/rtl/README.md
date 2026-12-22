@@ -4,6 +4,10 @@ This folder has the synthesisable files that are specific to the CE-158: the boa
 
 Compile these files into their own library, for example `ce158`. Do not compile them into the same library as the simulation model or the PC-1500 chips: the entity names are the same.
 
+## RS232_STREAM
+
+`RS232_STREAM.vhd` is the far end of the RS-232 cable as two byte streams, for an FPGA. It is the synthesisable version of `../host/RS232_PTY.vhd`. It takes the baud rate and the format from `MON_UARTCLK` and `MON_UART_CR`, so it follows `SETCOM`. The `nano` repository uses it.
+
 ## Verify
 
 Run this command from the project root:
@@ -15,6 +19,10 @@ tools/ce158_rtl.sh --wave    # also write build/ce158_rtl/tb_ce158_rtl.ghw
 
 1. `tb/tb_ce158_rtl.vhd` gives the same bus cycles, RS-232 input and printer signals to the RTL and to the simulation model. Each read compares the two data buses. Two decoders read the serial output of both boards and compare the characters. The other outputs are compared at each step. The steps are the digital groups of `tb_ce158` (T1 to T9, T11). The run has 79 checks and prints `ALL CHECKS PASSED`.
 2. GHDL `--synth` and Yosys (`check -assert`) check `LH5810_core`, `CDP1854A`, `HD14569B`, `SC613128A07` and `CE158`. The script fails on a latch or on a tri-state buffer.
+
+`CLK_HZ=27000000 tools/ce158_rtl.sh` runs the same checks at the clock of the Tang Nano 20K.
+
+`tools/ce158_stream.sh` checks the CE-158 with `RS232_STREAM` at 27 MHz. Bytes go both ways at the same time, with 12 settings from 110 to 4800 baud, 5 to 8 bits, all parities, and 1 or 2 stop bits. It has 25 checks.
 
 Three changed copies of the RTL were run to show that the testbench finds faults: a wrong parity sense, a wrong DTR polarity and a receiver that samples one clock early. Each run failed.
 
