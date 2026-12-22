@@ -244,7 +244,7 @@ begin
     -- System ROM SC613128 at C000-FFFF.
     -- Schematic: the ROM's OE1 pin is driven by DME0 (with a 560 ohm pull-down), so it is
     -- active high: nOE1 = not DME0. The chip select (Y3) goes to the other enable.
-    u_rom : entity work.SC618128F
+    u_rom : entity work.SC613128F
         port map (
             nOE0 => y139a(3),
             nOE1 => not dme0,                -- schematic: OE1 is active high, driven by DME0 (560 ohm to ground)

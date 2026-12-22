@@ -7,7 +7,7 @@
 --
 -- The contents come from components/sim/SC613128A07_pkg.vhd, which is already
 -- synthesisable. Differences from the simulation model (as components/rtl/
--- SC618128F.vhd):
+-- SC613128F.vhd):
 --   * clk is a new port: the read is synchronous, so the ROM maps to block RAM.
 --     D is valid one clk after A.
 --   * D is always driven; DOE = '1' when CS_n, OE1_n and OE2_n are all low.

@@ -5,7 +5,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-package SC618128F_pkg is
+package SC613128F_pkg is
   subtype rom_word_t is std_logic_vector(8-1 downto 0);
   type rom_array_t is array (natural range <>) of rom_word_t;
   constant rom_data : rom_array_t := (

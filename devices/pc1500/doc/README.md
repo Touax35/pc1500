@@ -20,7 +20,7 @@ Documentation for the simulation board in `../sim/` and the notes on the chip mo
 These files are in `../../../components/sim/` and `../sim/` but have no document here:
 
 - `PC1500.vhd` — top-level. It has no `library`/`use` clauses, so it does not analyse on its own (this was already the case in the committed version).
-- `LH5801.vhd`, `sc618128f.vhd`, `SC618128F_pkg.vhd` — no datasheet in the repository was checked against these.
+- `LH5801.vhd`, `sc613128f.vhd`, `SC613128F_pkg.vhd` — no datasheet in the repository was checked against these.
 
 ## Testbenches
 

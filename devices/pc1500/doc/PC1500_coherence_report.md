@@ -205,7 +205,7 @@ The LH5810 RTL takes a register write on each rising edge of ΦOS while it is se
 | `TC40H139.vhd` | Dual 2-to-4 decoder | Agrees with the data sheet |
 | `HM6116.vhd` | 2K x 8 static RAM | Agrees with the data sheet. Level-sensitive write, see F2 and F9 |
 | `TC5514.vhd` | 1K x 4 static RAM | Agrees with the data sheet. Level-sensitive write, see F2 |
-| `sc618128f.vhd`, `SC618128F_pkg.vhd` | 16K x 8 ROM | The contents are byte-identical to `PC-1500.ROM`. Reset vector E000H |
+| `sc613128f.vhd`, `SC613128F_pkg.vhd` | 16K x 8 ROM | The contents are byte-identical to `PC-1500.ROM`. Reset vector E000H |
 | `SC882G.vhd` | LCD driver | 80-word RAM and segment outputs (F1, F11 corrected) |
 | `LF8082GE.vhd` | LCD panel | Glass model, SDL3 window in `LF8082GE_sdl.vhd` (F11 corrected) |
 | `uPD4990AC.vhd` | Calendar clock | Coherent for the ROM (F14). Wiring corrected (F7) |

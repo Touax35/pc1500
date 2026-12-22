@@ -50,9 +50,9 @@ for f in $T/lh5801_Pack.vhd $T/lh5801_ISA_pkg.vhd $T/lh5801_Reg.vhd $T/lh5801_AL
 done
 
 # The board. LF8082GE_sdl.vhd after LF8082GE.vhd: sdl is then the default architecture.
-for f in $ROOT/components/rtl/SC618128F_pkg.vhd $ROOT/components/rtl/LH5810_pkg.vhd $ROOT/components/rtl/LH5810.vhd \
+for f in $ROOT/components/rtl/SC613128F_pkg.vhd $ROOT/components/rtl/LH5810_pkg.vhd $ROOT/components/rtl/LH5810.vhd \
          $CS/TC40H000F.vhd $CS/TC50H001F.vhd $CS/TC40H138.vhd $CS/TC40H139.vhd $CS/HM6116.vhd $CS/TC5514.vhd \
-         $CS/SC882G.vhd $CS/sc618128f.vhd $CS/LF8082GE.vhd $ROOT/devices/pc1500/sdl/LF8082GE_sdl.vhd $ROOT/devices/pc1500/sdl/KEYBOARD_sdl.vhd $CS/uPD4990AC.vhd \
+         $CS/SC882G.vhd $CS/sc613128f.vhd $CS/LF8082GE.vhd $ROOT/devices/pc1500/sdl/LF8082GE_sdl.vhd $ROOT/devices/pc1500/sdl/KEYBOARD_sdl.vhd $CS/uPD4990AC.vhd \
          $ROOT/components/rtl/LH5801_core.vhd $CS/LH5801.vhd $P/sim/PC1500.vhd $ROOT/devices/pc1500/sdl/tb_pc1500_sdl.vhd; do
   $GHDL -a --std=08 -frelaxed --workdir=. -Pcpu5801 "$f"
 done

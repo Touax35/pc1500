@@ -25,9 +25,9 @@ mkdir -p cpu5801
 for f in $T/lh5801_Pack.vhd $T/lh5801_ISA_pkg.vhd $T/lh5801_Reg.vhd $T/lh5801_ALU.vhd $T/lh5801_MCode.vhd $T/lh5801.vhd; do
   ghdl -a --std=08 -frelaxed --work=cpu5801 --workdir=cpu5801 "$f"
 done
-for f in $REPO/components/rtl/SC618128F_pkg.vhd $REPO/components/rtl/LH5810_pkg.vhd $REPO/components/rtl/LH5810.vhd \
+for f in $REPO/components/rtl/SC613128F_pkg.vhd $REPO/components/rtl/LH5810_pkg.vhd $REPO/components/rtl/LH5810.vhd \
          $CS/TC40H000F.vhd $CS/TC50H001F.vhd $CS/TC40H138.vhd $CS/TC40H139.vhd $CS/HM6116.vhd $CS/TC5514.vhd \
-         $B/inst/SC882G.vhd $CS/sc618128f.vhd $CS/LF8082GE.vhd $CS/uPD4990AC.vhd \
+         $B/inst/SC882G.vhd $CS/sc613128f.vhd $CS/LF8082GE.vhd $CS/uPD4990AC.vhd \
          $B/inst/LH5801_core.vhd $B/inst/LH5801.vhd $B/inst/PC1500.vhd "$HERE/tb_coh.vhd"; do
   ghdl -a --std=08 -frelaxed --workdir=. -Pcpu5801 "$f"
 done

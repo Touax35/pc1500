@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Self-checking testbench of the synthesisable versions in ../../rtl: gates,
--- decoders, HM6116, TC5514, SC882G and SC618128F. The uPD4990AC in
+-- decoders, HM6116, TC5514, SC882G and SC613128F. The uPD4990AC in
 -- ../../rtl has the same ports as the simulation model, so tb_upd4990ac.vhd runs
 -- against it unchanged.
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
-use work.SC618128F_pkg.all;
+use work.SC613128F_pkg.all;
 
 entity tb_rtl is end entity;
 
@@ -47,7 +47,7 @@ architecture sim of tb_rtl is
   constant s40_exp : std_logic_vector(0 to 7) := "00001111";
   signal lB : std_logic_vector(8 downto 1) := (others => '0');
 
-  -- SC618128F
+  -- SC613128F
   signal rA : std_logic_vector(13 downto 0) := (others => '0');
   signal rD : std_logic_vector(7 downto 0);
   signal rDOE : std_logic;
@@ -67,7 +67,7 @@ begin
                                       CSn => tCSn, RW => tRW);
   ulcd : entity work.SC882G port map (clk => clk, S => lS, VA => '0', VB => '0', DIS => lDIS, HA => lHA,
                                       DI => lDI, DO => lDO, DOE => lDOE, RW => lRW, CE => lCE, B => lB);
-  urom : entity work.SC618128F port map (clk => clk, nOE0 => rOE0, nOE1 => rOE1, A => rA, D => rD, DOE => rDOE);
+  urom : entity work.SC613128F port map (clk => clk, nOE0 => rOE0, nOE1 => rOE1, A => rA, D => rD, DOE => rDOE);
 
   stim : process
     procedure chk(cond : boolean; msg : string) is
