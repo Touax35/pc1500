@@ -12,8 +12,8 @@ The Sharp CE-150 is the color graphic printer with the built-in cassette interfa
 | Plotter model (steppers, home sensor on PB2) | done, unit tested |
 | Pen tracking, color revolver in `CE150_plotter` (no snoop), packet link `CE150_link`, paper window `nano/host/nano_paper` | done. Verified in GHDL: `COLOR 1`, `2`, `3` each with `LPRINT "A"` draw an upright blue, green and red A (`doc/example_colors.svg`) |
 | Paper feed and pen-change answers of the mechanics | not modeled (the ROM did not need them for `LPRINT "A"`) |
-| Cassette, tape tool | not started |
-| Sail reference | done for the printer: `sail5801 --ce150` (`src/c/ce150.c`). No cassette, because the Sail LH5810 has no serial block |
+| Cassette: relays, demodulator, encoder (`CE150_cmt`), host tool `nano/tools/ce150tape.py` | RTL and host tests pass. ROM round trip in GHDL: see the doc |
+| Sail reference | done: `sail5801 --ce150` (`src/c/ce150.c`): printer and cassette (`CSAVE`, `CLOAD`, tape file and WAV file). The CE-150 ROM times the cassette with PB2 and with the CL1 clock input (the serial clock looped back, MSK bit 7), see `sail5801/README.md` |
 
 With the stub, `LPRINT` still waits for a printer that never answers. The plotter model is the next step.
 
@@ -24,11 +24,13 @@ With the stub, `LPRINT` still waits for a printer that never answers. The plotte
 | `rtl/CE150.vhd` | The board: ROM decode, LH5810_core with its chip select, split data bus, INT |
 | `rtl/CE150_plotter.vhd` | Two stepper rings from OPC, position counters, home sensor on PB2 |
 | `rtl/CE150_link.vhd` | Packs step sums into 3 byte packets on the aux stream, takes the feed key and battery bytes |
+| `rtl/CE150_cmt.vhd` | Relays, tape output demodulator, tape input encoder with a 16 byte queue |
 | `rtl/CE150_rom.vhd` | 8 KB ROM, synchronous read (block RAM) |
 | `rtl/CE150_rom_pkg.vhd` | ROM contents of `CE-150_1.ROM`. Generated, do not edit |
 | `tb/tb_ce150_rtl.vhd` | Bus test |
 | `tb/tb_ce150_plotter.vhd` | Plotter unit test |
 | `tb/tb_ce150_link.vhd` | Link test (packet bytes, flush rules, host bytes) |
+| `tb/tb_ce150_cmt.vhd` | Cassette test (against `LH5810_core`) |
 | `doc/CE150_link.md` | The packet format |
 | `doc/CE150_connections.md` | What the RTL assumes, with a status for each fact |
 

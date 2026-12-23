@@ -20,7 +20,22 @@ When a packet leaves (the first condition that holds):
 
 So the rate is at most 300 B/s. The FPGA does not wait for the host. If the stream does not take a byte, the sums go on and saturate at 63. Steps are then lost, and the paper drifts.
 
-## Host to FPGA: 1 byte, bit 7 set
+## Tape packets, FPGA to host: 3 bytes
+
+The first byte is 81 or 82. Its low nibble is not 0, so a reader of plot packets skips them.
+
+| Packet | Meaning |
+|---|---|
+| `81 lo hi` | A byte that the PC-1500 recorded (CSAVE). `lo` is bits 6:0, `hi` is bit 7. |
+| `82 r f` | State. `r` is bit 1 = relay 1 on, bit 0 = relay 0 on. `f` is the number of bytes waiting in the play queue (0 to 16). It is sent when one of them changes. |
+
+## Host to FPGA: bit 7 starts a packet
+
+| Packet | Meaning |
+|---|---|
+| `C1 lo hi` | A byte for the tape player (CLOAD), 3 bytes. The board holds 16. The host should keep the queue under 10, and it must not send more when the queue is full (the byte is lost). |
+
+Single bytes:
 
 | Byte | Meaning |
 |---|---|
@@ -28,6 +43,8 @@ So the rate is at most 300 B/s. The FPGA does not wait for the host. If the stre
 | B1, B0 | Battery low, good (PB6 of the LH5811 is high when low) |
 
 Other bytes are ignored. Test: `nano_paper --send A1`.
+
+With the tape, one process must own the aux PTY, because two readers would split the stream. `nano/tools/ce150tape.py` reads it, passes the plot packets on to `nano_paper` through a second PTY (`<dir>/paper`), and does the tape.
 
 ## How the pen and the color are known
 
@@ -40,4 +57,6 @@ Other bytes are ignored. Test: `nano_paper --send A1`.
 ## Tests
 
 - `tb/tb_ce150_link.vhd`: 12 checks of the packet bytes, the saturation, the flush on a pen change and the host bytes.
+- `tb/tb_ce150_cmt.vhd`: 11 checks of the relays, the demodulator against the real `LH5810_core` (F = 63H, G = 17H), and the encoder through a second demodulator.
+- `nano/tools/test_tape.py`: bytes to `.wav` and back, the packets, the play feed.
 - `nano/tools/test_paper.py`: packets to `nano_paper`, the paths of the SVG and the PNG.

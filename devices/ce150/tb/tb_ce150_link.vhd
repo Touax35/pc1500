@@ -10,6 +10,10 @@ architecture sim of tb_ce150_link is
     signal reset : std_logic := '1';
     signal xs, xd, ys, yd, pen, txv, txr, rxv, rxr, key, bat : std_logic := '0';
     signal color : std_logic_vector(1 downto 0) := "00";
+    signal ttd, trd : std_logic_vector(7 downto 0) := (others => '0');
+    signal ttv, trv : std_logic := '0';
+    signal relay : std_logic_vector(1 downto 0) := "00";
+    signal fill : unsigned(4 downto 0) := (others => '0');
     signal txd, rxd : std_logic_vector(7 downto 0) := (others => '0');
     type bytes_t is array (0 to 63) of std_logic_vector(7 downto 0);
     signal got : bytes_t;
@@ -21,7 +25,9 @@ begin
         generic map (FLUSH_CLKS => 1000)
         port map (clk => clk, RESET => reset, X_STEP => xs, X_DIR => xd, Y_STEP => ys, Y_DIR => yd,
                   PEN => pen, COLOR => color, TX_DATA => txd, TX_VALID => txv, TX_READY => txr,
-                  RX_DATA => rxd, RX_VALID => rxv, RX_READY => rxr, FEED_KEY => key, LOWBAT => bat);
+                  RX_DATA => rxd, RX_VALID => rxv, RX_READY => rxr, FEED_KEY => key, LOWBAT => bat,
+                  TAPE_TX_DATA => ttd, TAPE_TX_VALID => ttv, TAPE_RX_DATA => trd, TAPE_RX_VALID => trv,
+                  RELAY => relay, FILL => fill);
 
     -- the stream takes a byte every second clock
     process (clk) begin
@@ -80,6 +86,21 @@ begin
         chk("host A0: feed key released", key = '0');
         rxd <= x"B1"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
         chk("host B1: battery low", bat = '1');
+        -- tape
+        base := n;
+        wait until rising_edge(clk); ttd <= x"A5"; ttv <= '1'; wait until rising_edge(clk); ttv <= '0';
+        wait for 3 us;
+        chk("tape byte packet 81 25 01", n = base + 3 and got(base) = x"81" and got(base + 1) = x"25" and got(base + 2) = x"01");
+        base := n;
+        relay <= "01"; wait for 3 us;
+        chk("state packet 82 01 00 on a relay change", n = base + 3 and got(base) = x"82" and got(base + 1) = x"01" and got(base + 2) = x"00");
+        base := n;
+        fill <= to_unsigned(9, 5); wait for 3 us;
+        chk("state packet 82 01 09 on a queue change", n = base + 3 and got(base + 1) = x"01" and got(base + 2) = x"09");
+        wait until rising_edge(clk); rxd <= x"C1"; rxv <= '1'; wait until rising_edge(clk); rxd <= x"25";
+        wait until rising_edge(clk); rxd <= x"01"; wait until rising_edge(clk); rxv <= '0';
+        wait for 100 ns;
+        chk("host C1 25 01: tape byte A5", trd = x"A5");
         if fails = 0 then report "ALL CHECKS PASSED (" & integer'image(checks) & ")";
         else report "CHECKS FAILED: " & integer'image(fails) severity error; end if;
         std.env.finish;

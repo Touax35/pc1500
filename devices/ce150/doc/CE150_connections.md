@@ -48,6 +48,17 @@ Board with this CE-150 (ROM and LH5811 only), `CE-150_1.ROM`, 10.4 MHz, `NEW0` t
 - `LPRINT "A"` ended with ERROR 78 (found, fixed). The error code is raised at B0F6H when the RAM byte 79F1H is not 0. The startup routine at A54BH clears 79F1H, then the battery test at A600H reads PB6 four times. Three or more reads of 1 mean low battery, so it sets 79F1H to FFH. The stub left PB6 on its pull-up, so every read gave C4H. The fix is the `LOWBAT` port of `CE150`, default 0, on PB6. With it, 79F1H stays 0 after startup (checked with `WRLOG=79F1-79F1`). A full `LPRINT` run after the fix is not done yet.
 - Homing at A66FH: the ROM steps motor A by +30 and -30 (A665H), switches the motors off (A773H), waits, and reads PB2 three times. It repeats up to 14 times until PB2 reads 1 at least two times (the ROM counts the reads of 0 and repeats while that count is 2 or more). `CE150_plotter` gives PB2 = 1 when X < 4. A first try with the opposite polarity failed 14 times, then the ROM set 79F1H and `LPRINT` gave ERROR 78 again. The `lhdump` listing names the branch codes 89 and 8B the wrong way round: 89 branches on a zero result. X starts at 0 and cannot go below 0. Unit test: `tb/tb_ce150_plotter.vhd`.
 
+## Cassette (RTL: `CE150_cmt.vhd`)
+
+| Item | Value | Status |
+|---|---|---|
+| Byte on the tape | start bit 0, 8 data bits LSB first, 2 stop bits 1 | read (Technical Reference page 68) |
+| Bit time | 4096 pOS periods (3.15 ms). The ROM sets G = 17H (internal clock, divide by 4096) and F = 63H | observed in the ROM (BCF9H, BC2AH) |
+| Tones | 1 = FX, divider bit 8, period 512 pOS (2.54 kHz). 0 = FY, divider bit 9, period 1024 pOS (1.27 kHz) | from the LH5810 model and a GHDL run (200 us half periods in the leader) |
+| Relay 0 | A pulse on PA1 turns it on, PA2 turns it off. Relay 1: PA3 on, PA4 off | observed in BF11H and BF43H. The pulse is about 2 ms |
+| CMT IN | PB2 of the PC-1500 LH5810. The ROM times the edges (BE02H). `pc1500_emu` drives it from the encoder. SD1 stays 1 | read, and from the ROM |
+| Leader | The encoder sends the 1 tone for 3000000 pOS (2.3 s) after the relay comes on, then the first byte. The real leader is about 3 s | inferred |
+
 ## Phase status
 
 | Phase | Status |
@@ -58,4 +69,5 @@ Board with this CE-150 (ROM and LH5811 only), `CE-150_1.ROM`, 10.4 MHz, `NEW0` t
 | 1 ROM and I/O chip | done: `tools/ce150_rtl.sh` (10 checks, synthesis clean). `nano/tools/test.sh 1500` still shows `NEW0?:CHECK` |
 | 2 plotter | `CE150_plotter` done and unit tested (8 checks). Step events are ports of `CE150` (X_POS, Y_POS, X_STEP, X_DIR, Y_STEP, Y_DIR). Pen up and down, color and paper feed answers are not modeled yet |
 | 3 link and paper | done: `CE150_link`, `nano_paper`, format in `CE150_link.md`. Pen from the PB0 and PB1 pulses, color from the revolver model of `CE150_plotter` (the first version snooped the write to 79F3H, removed). GHDL `LPRINT "A"` gives 23 packets and an upright A |
-| 4 to 6 | not started |
+| 4 cassette | RTL, link packets and `ce150tape.py` done and unit tested. ROM round trip: see below |
+| 5 to 6 | not started |

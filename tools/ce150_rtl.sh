@@ -10,13 +10,13 @@ B=${BUILD:-$ROOT/build/ce150_rtl}
 R=$ROOT/devices/ce150/rtl
 rm -rf "$B"; mkdir -p "$B"; cd "$B" || exit 2
 FILES=("$ROOT/components/rtl/LH5810_pkg.vhd" "$ROOT/components/rtl/LH5810.vhd"
-       "$R/CE150_rom_pkg.vhd" "$R/CE150_rom.vhd" "$R/CE150_plotter.vhd" "$R/CE150_link.vhd" "$R/CE150.vhd")
-for f in "${FILES[@]}" "$ROOT"/devices/ce150/tb/tb_ce150_{rtl,plotter,link}.vhd; do
+       "$R/CE150_rom_pkg.vhd" "$R/CE150_rom.vhd" "$R/CE150_plotter.vhd" "$R/CE150_link.vhd" "$R/CE150_cmt.vhd" "$R/CE150.vhd")
+for f in "${FILES[@]}" "$ROOT"/devices/ce150/tb/tb_ce150_{rtl,plotter,link,cmt}.vhd; do
   $GHDL -a --std=08 -frelaxed --workdir="$B" "$f" 2>&1 | grep -v 'ld: warning' && { echo "analyse failed: $f"; exit 2; }
 done
 fail=0
 echo "== simulation"
-for tb in tb_ce150_rtl tb_ce150_plotter tb_ce150_link; do
+for tb in tb_ce150_rtl tb_ce150_plotter tb_ce150_link tb_ce150_cmt; do
   log=$($GHDL --elab-run --std=08 -frelaxed --workdir="$B" $tb 2>&1 | grep -v 'ld: warning')
   echo "$log" > "$B/$tb.log"
   echo "$log" | grep -E 'FAIL|CHECKS FAILED|error'
@@ -25,7 +25,7 @@ for tb in tb_ce150_rtl tb_ce150_plotter tb_ce150_link; do
   else echo "$tb: FAIL (log: $B/$tb.log)"; fail=1; fi
 done
 echo "== synthesis"
-for top in CE150 CE150_link; do
+for top in CE150 CE150_link CE150_cmt; do
 if ! $GHDL --synth --std=08 -frelaxed --workdir="$B" --out=verilog $top > "$B/$top.v" 2> "$B/$top.err"; then
   echo "$top: GHDL synth FAIL"; head -3 "$B/$top.err"; exit 1
 fi

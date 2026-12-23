@@ -12,9 +12,15 @@
 -- changes. So the rate stays under 300 B/s at the default 10 ms.
 -- If the stream does not take a byte, the sums go on (they saturate at +-63): steps can be lost.
 --
--- Host to FPGA, 1 byte (bit 7 = 1):
+-- Tape packets, also 3 bytes, byte 0 = 81 or 82 (the low nibble is not 0, so a plot reader skips them):
+--   81 d d    a byte of the tape recorder output (CSAVE): byte 1 = bits 6:0, byte 2 = bit 7
+--   82 r f    state: byte 1 = relay 1 and relay 0 (bit 1, bit 0), byte 2 = bytes waiting in the play queue
+--             (0 to 16). Sent when one of them changes.
+--
+-- Host to FPGA (bit 7 = 1 starts a packet):
 --   A0 / A1  paper feed key released / pressed
 --   B0 / B1  battery good / low
+--   C1 d d   a byte for the tape player (CLOAD): byte 1 = bits 6:0, byte 2 = bit 7
 --   other    ignored
 library ieee;
 use ieee.std_logic_1164.all;
@@ -38,7 +44,14 @@ entity CE150_link is
         RX_VALID : in  std_logic;
         RX_READY : out std_logic;
         FEED_KEY : out std_logic;
-        LOWBAT   : out std_logic
+        LOWBAT   : out std_logic;
+        -- tape
+        TAPE_TX_DATA  : in  std_logic_vector(7 downto 0) := (others => '0');
+        TAPE_TX_VALID : in  std_logic := '0';
+        TAPE_RX_DATA  : out std_logic_vector(7 downto 0);
+        TAPE_RX_VALID : out std_logic;
+        RELAY    : in  std_logic_vector(1 downto 0) := "00";
+        FILL     : in  unsigned(4 downto 0) := (others => '0')
     );
 end entity;
 
@@ -50,6 +63,12 @@ architecture rtl of CE150_link is
     signal pkt        : std_logic_vector(23 downto 0);
     signal idx        : natural range 0 to 3 := 0;      -- 0 = idle, 1..3 = byte being sent
     signal key_r, bat_r : std_logic := '0';
+    signal tape_pkt   : std_logic_vector(23 downto 0);
+    signal tape_pend, stat_pend : std_logic := '0';
+    signal relay_q    : std_logic_vector(1 downto 0) := "00";
+    signal fill_q     : unsigned(4 downto 0) := (others => '0');
+    signal rx_n       : natural range 0 to 2 := 0;         -- payload bytes still to come
+    signal rx_lo      : std_logic_vector(6 downto 0);
 begin
     FEED_KEY <= key_r;
     LOWBAT   <= bat_r;
@@ -72,15 +91,32 @@ begin
     begin
         if rising_edge(clk) then
             -- host side
-            if RX_VALID = '1' and RX_DATA(7) = '1' then
-                case RX_DATA is
-                    when x"A0" => key_r <= '0';
-                    when x"A1" => key_r <= '1';
-                    when x"B0" => bat_r <= '0';
-                    when x"B1" => bat_r <= '1';
-                    when others => null;
-                end case;
+            TAPE_RX_VALID <= '0';
+            if RX_VALID = '1' then
+                if RX_DATA(7) = '1' then
+                    rx_n <= 0;
+                    case RX_DATA is
+                        when x"A0" => key_r <= '0';
+                        when x"A1" => key_r <= '1';
+                        when x"B0" => bat_r <= '0';
+                        when x"B1" => bat_r <= '1';
+                        when x"C1" => rx_n <= 2;
+                        when others => null;
+                    end case;
+                elsif rx_n = 2 then
+                    rx_lo <= RX_DATA(6 downto 0); rx_n <= 1;
+                elsif rx_n = 1 then
+                    TAPE_RX_DATA <= RX_DATA(0) & rx_lo; TAPE_RX_VALID <= '1'; rx_n <= 0;
+                end if;
             end if;
+
+            -- tape events wait for the sender
+            if TAPE_TX_VALID = '1' then
+                tape_pkt <= x"81" & '0' & TAPE_TX_DATA(6 downto 0) & "0000000" & TAPE_TX_DATA(7);
+                tape_pend <= '1';
+            end if;
+            relay_q <= RELAY; fill_q <= FILL;
+            if RELAY /= relay_q or FILL /= fill_q then stat_pend <= '1'; end if;
 
             -- sums with this clock's step
             nx := ax; ny := ay;
@@ -104,6 +140,11 @@ begin
                     if TX_READY = '1' then
                         if idx = 3 then idx <= 0; else idx <= idx + 1; end if;
                     end if;
+                elsif tape_pend = '1' then
+                    pkt <= tape_pkt; idx <= 1; tape_pend <= '0';
+                elsif stat_pend = '1' then
+                    pkt <= x"82" & "000000" & RELAY & "000" & std_logic_vector(FILL);
+                    idx <= 1; stat_pend <= '0';
                 else
                     flush := pend and (timer = FLUSH_CLKS or abs(nx) >= 60 or abs(ny) >= 60
                                        or PEN /= cur_pen or COLOR /= cur_color);
