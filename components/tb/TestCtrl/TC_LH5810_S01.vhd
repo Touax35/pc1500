@@ -643,53 +643,77 @@ begin
   end procedure test_116;
 
   -------------------------------------------------------------------------
-  -- TC-LH5810-117 : RS=0100 with R/W=0 resets the divider. After the reset,
-  -- the first CL0 toggle comes at the same time after the command whatever
-  -- the divider phase was before it. G = 12: divide by 128, CL0 enabled.
+  -- TC-LH5810-117 : RS=0100 with R/W=0 resets the divider. CL0 is the last
+  -- stage of the divider, so the reset also pulls it low. After the reset the
+  -- first CL0 rising edge comes after half a period, whatever the divider phase
+  -- and the CL0 level were before it. G = 12: divide by 128, CL0 enabled.
+  -- Each reset is done from a known CL0 level: Level, then Phase more clocks.
   -------------------------------------------------------------------------
-  procedure measure_next_toggle(
-    variable dt : out time;
-    variable ok : out boolean
+  procedure wait_cl0(
+    constant Level : in  std_logic;
+    variable ok    : out boolean
   ) is
-    variable n    : integer;
-    variable last : integer;
-    variable t0   : time;
+    variable v : std_logic_vector(7 downto 0);
   begin
-    -- Count CL0 transitions from now on. dt is measured from the call to the
-    -- transition time recorded by the pin VC, so it is exact to 1 ns.
-    PinControl(PinsRec, CTRL_CLEAR, 0);
-    t0 := now;
     ok := false;
-    for i in 1 to 200 loop
-      WaitForClock(CPURec, 1);
-      QueryCount(PinsRec, Q_CL0_TOGGLES, n);
-      if n > 0 then
+    for i in 1 to 300 loop
+      PinGet(PinsRec, PIN_CL0, v);
+      if to_x01(v(0)) = Level then
         ok := true;
         exit;
       end if;
+      WaitForClock(CPURec, 1);
     end loop;
+  end procedure wait_cl0;
+
+  procedure reset_and_measure(
+    constant id    : in  AlertLogIDType;
+    constant Level : in  std_logic;    -- CL0 level before the reset
+    constant Phase : in  positive;     -- clocks from the CL0 edge to the reset, less than 60
+    variable dt    : out time          -- from the end of the reset to the CL0 rising edge
+  ) is
+    variable v    : std_logic_vector(7 downto 0);
+    variable ok   : boolean;
+    variable last : integer;
+    variable t0   : time;
+    constant msg  : string := "TC-LH5810-117 CL0=" & to_string(Level) & " phase " & to_string(Phase) & ": ";
+  begin
+    wait_cl0(not Level, ok);
+    AffirmIf(id, ok, msg & "CL0 runs before the reset");
+    wait_cl0(Level, ok);
+    WaitForClock(CPURec, Phase);
+    PinGet(PinsRec, PIN_CL0, v);
+    AffirmIf(id, to_x01(v(0)) = Level, msg & "CL0 has the wanted level before the reset");
+
+    Write(CPURec, RS_RESET_DIV, x"00");
+    t0 := now;
+    PinGet(PinsRec, PIN_CL0, v);
+    AffirmIf(id, to_x01(v(0)) = '0', msg & "CL0 is low after the reset");
+    wait_cl0('1', ok);
+    AffirmIf(id, ok, msg & "CL0 rises after the reset");
     QueryCount(PinsRec, Q_CL0_LAST_NS, last);
     dt := last * 1 ns - t0;
-  end procedure measure_next_toggle;
+  end procedure reset_and_measure;
 
   procedure test_117(id : AlertLogIDType) is
-    variable dtA, dtB : time;
-    variable okA, okB : boolean;
+    type time_array is array (natural range <>) of time;
+    constant PHASES : integer_vector(0 to 2) := (3, 17, 41);
+    variable dt     : time_array(0 to 5);
   begin
     Write(CPURec, RS_G_REG, x"12");
 
-    WaitForClock(CPURec, 3);
-    Write(CPURec, RS_RESET_DIV, x"00");
-    measure_next_toggle(dtA, okA);
+    for i in PHASES'range loop
+      reset_and_measure(id, '0', PHASES(i), dt(2 * i));
+      reset_and_measure(id, '1', PHASES(i), dt(2 * i + 1));
+    end loop;
 
-    WaitForClock(CPURec, 17);
-    Write(CPURec, RS_RESET_DIV, x"00");
-    measure_next_toggle(dtB, okB);
-
-    AffirmIf(id, okA and okB, "TC-LH5810-117 CL0 toggles after the divider reset");
-    AffirmIf(id, dtA = dtB,
-             "TC-LH5810-117 first CL0 toggle after the reset is at the same time, whatever the divider phase before it");
-    AffirmIf(id, dtA <= 650 ns, "TC-LH5810-117 first toggle comes within 64 ΦOS cycles of the reset");
+    for i in 1 to dt'high loop
+      AffirmIf(id, dt(i) = dt(0),
+               "TC-LH5810-117 first CL0 rising edge after the reset is at the same time, whatever the CL0 level and phase before it"
+               & " (" & to_string(dt(i)) & ", first " & to_string(dt(0)) & ")");
+    end loop;
+    AffirmIf(id, dt(0) > 0 ns and dt(0) <= 650 ns,
+             "TC-LH5810-117 first rising edge comes within 64 ΦOS cycles of the reset");
 
     Write(CPURec, RS_G_REG, x"00");
   end procedure test_117;

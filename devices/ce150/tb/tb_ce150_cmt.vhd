@@ -98,7 +98,7 @@ begin
             wait until rising_edge(clk); rx_d <= DATA(i); rx_v <= '1'; wait until rising_edge(clk); rx_v <= '0'; wait for 100 ns;
         end loop;
         chk("play queue holds 6 bytes", a_fill = 6);
-        wait for 15 ms + 6 * 36 ms;
+        wait for 15 ms + 6 * 40 ms;
         chk("encoder to demodulator: 6 bytes", nb = 6);
         chk("encoder to demodulator: bytes", gb(0 to 5) = DATA(0 to 5));
         chk("play queue is empty", a_fill = 0);

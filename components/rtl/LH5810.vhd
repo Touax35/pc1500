@@ -430,6 +430,9 @@ begin
                         when "0100" =>   -- RS=0100: reset the divider
                             clk_div_cnt <= (others => '0');
                             ext_cnt     <= (others => '0');
+                            -- serial_clk is the last stage of the divider, so it is cleared too. The
+                            -- cassette read of the CE-150 ROM needs it: CL0 is low after the reset.
+                            serial_clk  <= '0';
                         when "0110" =>   -- RS=0110: write to L register
                             tx_shift  <= D_I;
                             IF_REG(3) <= '0';   -- reset TD

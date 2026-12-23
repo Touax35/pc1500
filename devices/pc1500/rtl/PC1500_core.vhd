@@ -25,6 +25,7 @@ entity PC1500_core is
         CLK_PER_POS : positive := 8;                      -- SYSCLK cycles per pOS period (LH5801)
         HA_DIV      : positive := 2560;                   -- pOS periods per HA period (LH5801)
         REG_READ    : boolean  := false;                  -- RAM read registered (block RAM in an FPGA)
+        PB_WAITS    : natural  := 16;                     -- pOS periods of wait in a read of F00FH, see wait_ins
         REG_DIN     : boolean  := false                   -- data bus to the CPU registered: breaks the logic loop of the cpu5801 M1 cycle
     );
     port (
@@ -108,6 +109,11 @@ architecture PC1500_arch of PC1500_core is
     signal ha        : std_logic;
     signal disp      : std_logic;                      -- CPU DISP (schematic DIS)
     signal wait_s    : std_logic;
+    signal wait_io   : std_logic;                      -- WAIT of the LH5810
+    signal wait_ins  : std_logic;                      -- wait states in a read of F00FH
+    signal pb_read   : std_logic;
+    signal pb_pos_q  : std_logic := '0';
+    signal pb_cnt    : natural range 0 to PB_WAITS := 0;
     signal nmi_s     : std_logic;
     signal int_out_s : std_logic;
     signal int_pin   : std_logic;   -- LH5810 INT pin level (high = interrupt request)
@@ -485,6 +491,26 @@ begin
     -- On the PC-1500 CS0 = AD12 and CS1 = AD13 (p.114 lists them the other way round for the
     -- CE-150); the decode is symmetrical, so it does not matter.
     -- =====================================================================
+    -- Wait states in a read of F00FH (port PB, ME1). The cpu5801 core uses fewer cycles than the
+    -- LH5801. The CE-150 ROM measures the cassette tones on PB2 with a loop of 38 pOS periods
+    -- (BE36H and BE53H), and the core runs it in 23. The loop reads F00FH once in each turn, so
+    -- 16 waits give 38 (they include the one wait of the LH5810). Other loops of the ROM stay too fast.
+    -- PB_WAITS = 0 removes the wait states.
+    pb_read  <= '1' when me1 = '1' and rwn = '1' and ad = x"F00F" else '0';
+    wait_ins <= '1' when pb_read = '1' and pb_cnt < PB_WAITS else '0';
+    wait_s   <= wait_io or wait_ins;
+    pb_wait : process (SYSCLK)
+    begin
+        if rising_edge(SYSCLK) then
+            pb_pos_q <= pos;
+            if pb_read = '0' then
+                pb_cnt <= 0;
+            elsif pos = '0' and pb_pos_q = '1' and pb_cnt < PB_WAITS then
+                pb_cnt <= pb_cnt + 1;
+            end if;
+        end if;
+    end process pb_wait;
+
     u_io : entity work.LH5810_core
         port map (
             PHI_OS   => pos,
@@ -511,7 +537,7 @@ begin
             DME1     => dme1,
             W0       => w0_s,
             W1       => w1_s,
-            WAIT_OUT => wait_s,
+            WAIT_OUT => wait_io,
             INT_OUT  => int_out_s,
             IRQ      => IRQ,
             CL0_I    => '0',                 -- CL0 is not connected: no external clock
@@ -526,7 +552,8 @@ begin
     w0_s  <= W0;
     w1_s  <= W1;
     lc_s  <= '0';                            -- TODO: LC is unused in this design
-    cl1_s <= '0';                            -- TODO: CL1 source
+    -- CL1 is tied to CL0 on the PC-1500: the ROM times the cassette pulses with it (CLOAD, F00AH bit 7).
+    cl1_s <= cl0_s when cl0_oe = '1' else '0';
 
     PC      <= pc_s;
     CMT_OUT <= sd0_s;

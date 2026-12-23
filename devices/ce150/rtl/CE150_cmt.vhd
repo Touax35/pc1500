@@ -64,7 +64,7 @@ architecture rtl of CE150_cmt is
     signal cnt         : unsigned(4 downto 0) := (others => '0');   -- queue fill
     signal fcnt        : unsigned(11 downto 0) := (others => '0');  -- free running, FX and FY
     signal e_t         : unsigned(15 downto 0) := (others => '0');
-    signal e_k         : natural range 0 to 10 := 0;
+    signal e_k         : natural range 0 to 11 := 0;
     signal e_busy      : std_logic := '0';
     signal e_sh        : std_logic_vector(7 downto 0) := (others => '0');
     signal e_bit       : std_logic := '1';
@@ -145,7 +145,7 @@ begin
                     if lead < to_unsigned(LEAD_POS, 24) then lead <= lead + 1; end if;
                     if e_t = to_unsigned(BIT_POS - 1, 16) then
                         e_t <= (others => '0');
-                        if e_busy = '1' and e_k < 10 then
+                        if e_busy = '1' and e_k < 11 then
                             e_k <= e_k + 1;
                             if e_k + 1 <= 8 then
                                 e_bit <= e_sh(0); e_sh <= '1' & e_sh(7 downto 1);
@@ -153,7 +153,7 @@ begin
                                 e_bit <= '1';
                             end if;
                         else
-                            -- idle, or the last stop bit has ended: next byte?
+                            -- idle, or the 12th slot (after the 2 stop bits, the TD slot of the LH5810) has ended: next byte?
                             if lead >= to_unsigned(LEAD_POS, 24) and (cnt /= 0) then
                                 e_sh <= fifo(to_integer(rp)); rp <= rp + 1; pop := true;
                                 e_busy <= '1'; e_k <= 0; e_bit <= '0';
