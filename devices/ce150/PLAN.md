@@ -127,3 +127,7 @@ One byte tag with the length, then the payload. FPGA to host: `P` plot event (pe
 - The part name of the CE-150 ROM on the schematic scan is hard to read. Confirm it before naming the VHDL entity.
 - The decode of B000H-BFFFH: the LH5811 may mirror over the whole 4 KB. The ROM uses B008H-B00FH only, so mirror it and note it as "inferred".
 - Not modeled: battery charge, adapter, motor torque, paper. `LOWBAT` is a port with a host flag.
+
+## Later (much later)
+
+- The REMOTE switch is not in the RTL. The Sail model has it (`sail5801/src/c/ce150.c`, option `--ce150-remote-off`). When it is OFF, the PC-1500 does not control the remote 0 relay (PA1 and PA2), so the tape runs for the data as if you played it by hand. The RTL always lets the PC-1500 control the relay. To do it: add an input `REMOTE_SW` to `CE150.vhd` and `CE150_cmt.vhd`, a host byte in `CE150_link.vhd` (A4 and A5 are free), and a test. Do not do it now.
