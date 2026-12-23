@@ -16,10 +16,11 @@ architecture sim of tb_ce150_link is
     signal relay : std_logic_vector(1 downto 0) := "00";
     signal fill : unsigned(4 downto 0) := (others => '0');
     signal txd, rxd : std_logic_vector(7 downto 0) := (others => '0');
-    type bytes_t is array (0 to 63) of std_logic_vector(7 downto 0);
+    type bytes_t is array (0 to 127) of std_logic_vector(7 downto 0);
     signal got : bytes_t;
     signal n : natural := 0;
     signal fails, checks : natural := 0;
+    signal stall : std_logic := '0';
 begin
     clk <= not clk after 5 ns;
     dut : entity work.CE150_link
@@ -33,7 +34,7 @@ begin
     -- the stream takes a byte every second clock
     process (clk) begin
         if rising_edge(clk) then
-            txr <= not txr;
+            txr <= not txr and not stall;
             if txv = '1' and txr = '1' then got(n) <= txd; n <= n + 1; end if;
         end if;
     end process;
@@ -81,6 +82,23 @@ begin
         base := n;
         step(-2, 0); wait for 15 us;
         chk("new packet has the new pen state", got(base) = x"C0" and got(base + 1) = x"7F");
+        -- corners: each straight run has its own packet
+        base := n;
+        for i in 1 to 3 loop step(1, 0); end loop;
+        for i in 1 to 3 loop step(0, 1); end loop;
+        wait for 15 us;
+        chk("a corner gives two packets", n = base + 6);
+        chk("the run before the corner is 3,0", got(base + 1) = x"03" and got(base + 2) = x"00");
+        chk("the run after the corner is 0,3", got(base + 4) = x"00" and got(base + 5) = x"03");
+        base := n;
+        stall <= '1';
+        for i in 1 to 5 loop step(1, 0); step(0, 1); end loop;
+        wait for 15 us;
+        stall <= '0';
+        wait for 3 us;
+        chk("runs wait in the queue while the stream stalls", n = base + 30);
+        chk("the queue keeps the order", got(base + 1) = x"01" and got(base + 5) = x"01"
+            and got(base + 28) = x"00" and got(base + 29) = x"01");
         rxd <= x"A1"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
         chk("host A1: feed key pressed", key = '1');
         rxd <= x"A0"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;

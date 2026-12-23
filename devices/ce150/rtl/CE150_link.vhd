@@ -7,10 +7,10 @@
 --                              2 green, 3 red), p = pen down, r = 0 (reserved)
 --   byte 1   0 x x x x x x x   dx, 7 bit two's complement: sum of the X steps (+1 right)
 --   byte 2   0 y y y y y y y   dy, the same for Y steps (+1 paper feed)
--- The deltas draw with the pen state of byte 0. A packet leaves when a step is waiting and one of
--- these holds: FLUSH_CLKS clocks passed since the first step, a sum reached 60, or the pen state
--- changes. So the rate stays under 300 B/s at the default 10 ms.
--- If the stream does not take a byte, the sums go on (they saturate at +-63): steps can be lost.
+-- The deltas draw with the pen state of byte 0. The host draws one straight line for a packet, so a
+-- packet holds a run of equal steps. A run ends before a step in another direction, after
+-- FLUSH_CLKS clocks, at 60 steps and on a pen change. Runs wait in a queue of FIFO_LEN - 1 packets.
+-- When the queue is full, the run goes on over the corners (the sums saturate at +-63).
 --
 -- Tape packets, also 3 bytes, byte 0 = 81 or 82 (the low nibble is not 0, so a plot reader skips them):
 --   81 d d    a byte of the tape recorder output (CSAVE): byte 1 = bits 6:0, byte 2 = bit 7
@@ -28,6 +28,7 @@ use ieee.numeric_std.all;
 
 entity CE150_link is
     generic (FLUSH_CLKS : positive := 270000);       -- 10 ms at 27 MHz
+        -- FIFO_LEN = 1024, one block RAM: it follows the width of wr and rd
     port (
         clk      : in  std_logic;
         RESET    : in  std_logic;
@@ -58,8 +59,21 @@ end entity;
 
 architecture rtl of CE150_link is
     signal ax, ay     : signed(7 downto 0) := (others => '0');
-    signal cur_pen    : std_logic := '0';
-    signal cur_color  : std_logic_vector(1 downto 0) := "00";
+    constant FIFO_LEN : natural := 1024;
+    type fifo_t is array (0 to FIFO_LEN - 1) of std_logic_vector(16 downto 0);   -- color, pen, dx, dy
+    signal fifo       : fifo_t;
+    -- Without these, Yosys builds the queue from LUT RAM, and the board is full. A read and a write of
+    -- the same word never happen while the word is used (head counts only when the queue is not empty).
+    attribute ram_style : string;
+    attribute ram_style of fifo : signal is "block";
+    attribute no_rw_check : boolean;
+    attribute no_rw_check of fifo : signal is true;
+    signal head       : std_logic_vector(16 downto 0);
+    signal wr, rd     : unsigned(9 downto 0) := (others => '0');
+    signal have       : boolean := false;             -- head holds the oldest run
+    signal dx, dy     : signed(1 downto 0) := "00";   -- the step of the run
+    signal run_pen    : std_logic := '0';
+    signal run_color  : std_logic_vector(1 downto 0) := "00";
     signal timer      : natural range 0 to FLUSH_CLKS := 0;
     signal pkt        : std_logic_vector(23 downto 0);
     signal idx        : natural range 0 to 3 := 0;      -- 0 = idle, 1..3 = byte being sent
@@ -84,7 +98,10 @@ begin
 
     process (clk)
         variable nx, ny : signed(7 downto 0);
-        variable pend, flush : boolean;
+        variable sx, sy : signed(1 downto 0);
+        variable step, pend, full, turn, flush : boolean;
+        variable push : std_logic;
+        variable word : std_logic_vector(16 downto 0);
         function sat (v : signed(7 downto 0)) return signed is
         begin
             if v > 63 then return to_signed(63, 8);
@@ -123,23 +140,53 @@ begin
             relay_q <= RELAY; fill_q <= FILL;
             if RELAY /= relay_q or FILL /= fill_q then stat_pend <= '1'; end if;
 
-            -- sums with this clock's step
-            nx := ax; ny := ay;
+            -- this clock's step, -1, 0 or +1 on each axis
+            sx := "00"; sy := "00";
             if X_STEP = '1' then
-                if X_DIR = '1' then nx := sat(ax + 1); else nx := sat(ax - 1); end if;
+                if X_DIR = '1' then sx := "01"; else sx := "11"; end if;
             end if;
             if Y_STEP = '1' then
-                if Y_DIR = '1' then ny := sat(ay + 1); else ny := sat(ay - 1); end if;
+                if Y_DIR = '1' then sy := "01"; else sy := "11"; end if;
             end if;
-            pend := (nx /= 0) or (ny /= 0);
+            step := X_STEP = '1' or Y_STEP = '1';
+            pend := (ax /= 0) or (ay /= 0);
+            full := wr - rd = FIFO_LEN - 1;
+
+            -- The run ends before a step that bends the line or draws with another pen. It also ends
+            -- on a timer (for a live picture), at 60 steps and on a pen change. With a full queue it
+            -- goes on instead: a corner is cut, but no step is lost.
+            turn  := step and (sx /= dx or sy /= dy or PEN /= run_pen or COLOR /= run_color);
+            flush := pend and not full and
+                     (turn or timer = FLUSH_CLKS or abs(ax) >= 60 or abs(ay) >= 60
+                      or PEN /= run_pen or COLOR /= run_color);
+
+            push := '0';
+            if flush then
+                push := '1';
+                word := run_color & run_pen & std_logic_vector(ax(6 downto 0)) & std_logic_vector(ay(6 downto 0));
+            end if;
+
+            if flush or not pend then
+                nx := resize(sx, 8); ny := resize(sy, 8);       -- a new run, empty without a step
+                timer <= 0;
+                dx <= sx; dy <= sy; run_pen <= PEN; run_color <= COLOR;
+            else
+                nx := sat(ax + resize(sx, 8)); ny := sat(ay + resize(sy, 8));
+                if timer < FLUSH_CLKS then timer <= timer + 1; end if;
+            end if;
+
+            -- the queue of runs, in block RAM
+            if push = '1' then fifo(to_integer(wr)) <= word; end if;
+            head <= fifo(to_integer(rd));
+            have <= wr /= rd;
 
             if RESET = '1' then
                 ax <= (others => '0'); ay <= (others => '0'); idx <= 0; timer <= 0;
-                cur_pen <= '0'; cur_color <= "00"; key_r <= '0'; bat_r <= '0';
+                wr <= (others => '0'); rd <= (others => '0'); have <= false;
+                run_pen <= '0'; run_color <= "00"; key_r <= '0'; bat_r <= '0';
             else
                 ax <= nx; ay <= ny;
-                if pend and timer < FLUSH_CLKS then timer <= timer + 1; end if;
-                if not pend then timer <= 0; end if;
+                if push = '1' then wr <= wr + 1; end if;
 
                 if idx /= 0 then
                     if TX_READY = '1' then
@@ -150,18 +197,9 @@ begin
                 elsif stat_pend = '1' then
                     pkt <= x"82" & "000000" & RELAY & "000" & std_logic_vector(FILL);
                     idx <= 1; stat_pend <= '0';
-                else
-                    flush := pend and (timer = FLUSH_CLKS or abs(nx) >= 60 or abs(ny) >= 60
-                                       or PEN /= cur_pen or COLOR /= cur_color);
-                    if flush then
-                        pkt <= '1' & cur_color & cur_pen & "0000"
-                               & '0' & std_logic_vector(nx(6 downto 0))
-                               & '0' & std_logic_vector(ny(6 downto 0));
-                        idx <= 1; ax <= (others => '0'); ay <= (others => '0'); timer <= 0;
-                        cur_pen <= PEN; cur_color <= COLOR;
-                    elsif not pend then
-                        cur_pen <= PEN; cur_color <= COLOR;
-                    end if;
+                elsif have then
+                    pkt <= '1' & head(16 downto 14) & "0000" & '0' & head(13 downto 7) & '0' & head(6 downto 0);
+                    idx <= 1; rd <= rd + 1; have <= false;
                 end if;
             end if;
         end if;

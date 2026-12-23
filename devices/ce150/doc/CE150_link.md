@@ -12,13 +12,14 @@ The CE-150 in the FPGA talks to the host on the aux channel of the KVM1500 bridg
 
 The deltas draw with the pen state of byte 0. Bytes 1 and 2 never have bit 7 set, so a reader that loses a byte finds the next start byte. A start byte inside a packet cancels the packet.
 
-When a packet leaves (the first condition that holds):
+The host draws one straight line for a packet. So a packet holds a run of equal steps. A run ends (the first condition that holds):
 
-- 10 ms (`FLUSH_CLKS`) have passed since the first waiting step.
+- A step goes in another direction.
+- 10 ms (`FLUSH_CLKS`) have passed since the first step of the run.
 - A sum reached 60 steps.
 - The pen or the color changes. The packet then holds the steps made before the change.
 
-So the rate is at most 300 B/s. The FPGA does not wait for the host. If the stream does not take a byte, the sums go on and saturate at 63. Steps are then lost, and the paper drifts.
+The FPGA does not wait for the host. Runs wait in a queue of 1023 packets (one block RAM). The stream moves about 200 packets each second. A long drawing with many corners can fill the queue. Then the run goes on over the corners: the picture loses corners, and it keeps the position until a sum saturates at 63.
 
 ## Tape packets, FPGA to host: 3 bytes
 
@@ -43,7 +44,7 @@ Single bytes:
 | B1, B0 | Battery low, good (PB6 of the LH5811 is high when low) |
 | A2, A3 | PRINT switch on the dot side (PA5 = 0), on the P side (PA5 = 1, the default). |
 
-Other bytes are ignored. Test: `nano_paper --send A1`.
+Other bytes are ignored. Test: `nano_paper --send A1`. The window of `nano_paper` sends A1 and A0 while the mouse is on FEED, and A2 or A3 when the PRINT switch is clicked. With the hub (`ce150tape.py`), the hub forwards those bytes from its paper PTY to the aux PTY.
 
 With the tape, one process must own the aux PTY, because two readers would split the stream. `nano/tools/ce150tape.py` reads it, passes the plot packets on to `nano_paper` through a second PTY (`<dir>/paper`), and does the tape.
 
@@ -57,7 +58,7 @@ With the tape, one process must own the aux PTY, because two readers would split
 
 ## Tests
 
-- `tb/tb_ce150_link.vhd`: 12 checks of the packet bytes, the saturation, the flush on a pen change and the host bytes.
+- `tb/tb_ce150_link.vhd`: checks of the packet bytes, the saturation, the flush on a pen change, the corners, the queue and the host bytes.
 - `tb/tb_ce150_cmt.vhd`: 11 checks of the relays, the demodulator against the real `LH5810_core` (F = 63H, G = 17H), and the encoder through a second demodulator.
 - `nano/tools/test_tape.py`: bytes to `.wav` and back, the packets, the play feed.
 - `nano/tools/test_paper.py`: packets to `nano_paper`, the paths of the SVG and the PNG.
