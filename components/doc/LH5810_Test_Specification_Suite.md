@@ -133,7 +133,7 @@
 - **Stimulus/Procedure:** Set G = 12H (Φ/128, CL0 enabled). Select CS2:CS0=011, RS3:RS0=0100, R/W=0 from three divider phases with CL0 low and three with CL0 high.
 - **Expected Result:** CL0 is low after the operation. The first CL0 rising edge comes at the same time after it in all six cases, within 64 ΦOS cycles.
 - **Verification Mechanism:** Check of the CL0 level, and comparison of the measured times.
-- **Note:** `lh5810.pdf` does not give the CL0 level after the operation. The RTL treats CL0 as the last stage of the divider, because the cassette read of the CE-150 ROM works only when CL0 goes low (`devices/ce150/doc/LH5810_RS4_reset_report.md`).
+- **Note:** `lh5810.pdf` does not give the CL0 level after the operation. The RTL treats CL0 as the last stage of the divider, because the cassette read of the CE-150 ROM works only when CL0 goes low.
 
 ---
 
