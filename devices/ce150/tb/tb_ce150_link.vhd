@@ -9,6 +9,7 @@ architecture sim of tb_ce150_link is
     signal clk : std_logic := '0';
     signal reset : std_logic := '1';
     signal xs, xd, ys, yd, pen, txv, txr, rxv, rxr, key, bat : std_logic := '0';
+    signal prt : std_logic;
     signal color : std_logic_vector(1 downto 0) := "00";
     signal ttd, trd : std_logic_vector(7 downto 0) := (others => '0');
     signal ttv, trv : std_logic := '0';
@@ -25,7 +26,7 @@ begin
         generic map (FLUSH_CLKS => 1000)
         port map (clk => clk, RESET => reset, X_STEP => xs, X_DIR => xd, Y_STEP => ys, Y_DIR => yd,
                   PEN => pen, COLOR => color, TX_DATA => txd, TX_VALID => txv, TX_READY => txr,
-                  RX_DATA => rxd, RX_VALID => rxv, RX_READY => rxr, FEED_KEY => key, LOWBAT => bat,
+                  RX_DATA => rxd, RX_VALID => rxv, RX_READY => rxr, FEED_KEY => key, PRINT_SW => prt, LOWBAT => bat,
                   TAPE_TX_DATA => ttd, TAPE_TX_VALID => ttv, TAPE_RX_DATA => trd, TAPE_RX_VALID => trv,
                   RELAY => relay, FILL => fill);
 
@@ -84,6 +85,11 @@ begin
         chk("host A1: feed key pressed", key = '1');
         rxd <= x"A0"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
         chk("host A0: feed key released", key = '0');
+        chk("PRINT switch starts in the P position", prt = '1');
+        rxd <= x"A2"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
+        chk("host A2: PRINT switch on the dot side", prt = '0');
+        rxd <= x"A3"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
+        chk("host A3: PRINT switch on the P side", prt = '1');
         rxd <= x"B1"; rxv <= '1'; wait for 10 ns; rxv <= '0'; wait for 20 ns;
         chk("host B1: battery low", bat = '1');
         -- tape

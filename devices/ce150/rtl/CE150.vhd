@@ -29,8 +29,9 @@ entity CE150 is
         INT_O   : out std_logic;                       -- '1' = pull the INT line up
         -- LH5811 pins that the mechanics and the host use
         PA_EXT  : in  std_logic_vector(7 downto 0) := (others => '1');
-        PB_EXT  : in  std_logic_vector(7 downto 0) := (others => '1');   -- bit 6 is ignored: see LOWBAT
-        FEED_KEY : in std_logic := '0';                -- '1' = paper feed key pressed (PB7 is low)
+        PB_EXT  : in  std_logic_vector(7 downto 0) := (others => '1');   -- bits 7 and 6 are ignored: see FEED_KEY, LOWBAT
+        FEED_KEY : in std_logic := '0';                -- '1' = paper feed key pressed (PB7 is high, 10K pull-down when released)
+        PRINT_SW : in std_logic := '1';                -- PRINT switch: '1' = P side (PA5 high), '0' = dot side (PA5 low)
         LOWBAT  : in  std_logic := '0';                -- '1' = battery low (PB6, high level = low battery)
         PA_PIN  : out std_logic_vector(7 downto 0);    -- pin values
         PB_PIN  : out std_logic_vector(7 downto 0);
@@ -52,7 +53,7 @@ architecture rtl of CE150 is
     signal rom_d, lh_do : std_logic_vector(7 downto 0);
     signal rom_sel, rom_sel_q, lh_oe : std_logic;
     signal lh_pa_o, lh_pa_oe, lh_pb_o, lh_pb_oe, pc : std_logic_vector(7 downto 0);
-    signal pa, pb, pb_in : std_logic_vector(7 downto 0);
+    signal pa, pb, pa_in, pb_in : std_logic_vector(7 downto 0);
     signal lh_int_n, ncs2 : std_logic;
 
     signal home_i : std_logic;
@@ -67,13 +68,17 @@ begin
     -- Inputs of PB: PB2 is the home sensor of the plotter, PB6 the battery detector.
     -- The others come from the ports. Every pin value is computed here: the LH5811 output
     -- when its direction bit is 1, else the input. No pull-up and no tri-state.
-    pb_in <= (PB_EXT(7) and not FEED_KEY) & LOWBAT & PB_EXT(5 downto 3) & home_i & PB_EXT(1 downto 0);
+    -- PB7 is the paper feed key: 10K pull-down, the key connects it to the supply (pressed = 1).
+    -- A rising edge sets IF1 of the LH5811 (LH5810_core does that when DDB7 = 0).
+    -- PA5 is the PRINT switch (service manual CE-150, circuit diagram): 1 in the P position.
+    pa_in <= PA_EXT(7 downto 6) & PRINT_SW & PA_EXT(4 downto 0);
+    pb_in <= FEED_KEY & LOWBAT & PB_EXT(5 downto 3) & home_i & PB_EXT(1 downto 0);
     u_plot : entity work.CE150_plotter
         port map (clk => clk, RESET => RESET, PC => pc, HOME   => home_i, COLOR => COLOR,
                   X_POS => X_POS, Y_POS => Y_POS, X_STEP => X_STEP, X_DIR => X_DIR,
                   Y_STEP => Y_STEP, Y_DIR => Y_DIR);
     PIN : for i in 0 to 7 generate
-        pa(i) <= lh_pa_o(i) when lh_pa_oe(i) = '1' else PA_EXT(i);
+        pa(i) <= lh_pa_o(i) when lh_pa_oe(i) = '1' else pa_in(i);
         pb(i) <= lh_pb_o(i) when lh_pb_oe(i) = '1' else pb_in(i);
     end generate;
     PA_PIN <= pa; PB_PIN <= pb; PC_PIN <= pc;

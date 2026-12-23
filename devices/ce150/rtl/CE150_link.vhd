@@ -44,6 +44,7 @@ entity CE150_link is
         RX_VALID : in  std_logic;
         RX_READY : out std_logic;
         FEED_KEY : out std_logic;
+        PRINT_SW : out std_logic;
         LOWBAT   : out std_logic;
         -- tape
         TAPE_TX_DATA  : in  std_logic_vector(7 downto 0) := (others => '0');
@@ -63,6 +64,7 @@ architecture rtl of CE150_link is
     signal pkt        : std_logic_vector(23 downto 0);
     signal idx        : natural range 0 to 3 := 0;      -- 0 = idle, 1..3 = byte being sent
     signal key_r, bat_r : std_logic := '0';
+    signal prt_r      : std_logic := '1';
     signal tape_pkt   : std_logic_vector(23 downto 0);
     signal tape_pend, stat_pend : std_logic := '0';
     signal relay_q    : std_logic_vector(1 downto 0) := "00";
@@ -71,6 +73,7 @@ architecture rtl of CE150_link is
     signal rx_lo      : std_logic_vector(6 downto 0);
 begin
     FEED_KEY <= key_r;
+    PRINT_SW <= prt_r;
     LOWBAT   <= bat_r;
     RX_READY <= '1';
 
@@ -98,6 +101,8 @@ begin
                     case RX_DATA is
                         when x"A0" => key_r <= '0';
                         when x"A1" => key_r <= '1';
+                        when x"A2" => prt_r <= '0';
+                        when x"A3" => prt_r <= '1';
                         when x"B0" => bat_r <= '0';
                         when x"B1" => bat_r <= '1';
                         when x"C1" => rx_n <= 2;

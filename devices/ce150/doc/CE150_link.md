@@ -39,8 +39,9 @@ Single bytes:
 
 | Byte | Meaning |
 |---|---|
-| A1, A0 | Paper feed key pressed, released (PB7 of the LH5811 goes low while pressed). The polarity is inferred. |
+| A1, A0 | Paper feed key pressed, released. On the real printer PB7 of the LH5811 is 1 while the key is pressed (Sharp service manual, circuit diagram). The RTL has this polarity. |
 | B1, B0 | Battery low, good (PB6 of the LH5811 is high when low) |
+| A2, A3 | PRINT switch on the dot side (PA5 = 0), on the P side (PA5 = 1, the default). |
 
 Other bytes are ignored. Test: `nano_paper --send A1`.
 

@@ -23,10 +23,10 @@ This page lists what the RTL of the CE-150 (`devices/ce150/rtl`) assumes, and ho
 | PB0, PB1 | Pen mechanism signals | read, protocol open |
 | PB2 | Sensor read only by the homing test at A66FH. Modeled as the home sensor of motor A: 1 when X < 4 | inferred. The real meaning (color detection in the pin table) may differ |
 | PB6 | Low battery. The ROM test at A600H reads it 4 times. 3 or more reads of 1 mean low battery (sets 79F1H, error 80). So 0 = battery good | observed in a GHDL run |
-| PB7 | Paper feed key | read, polarity open |
+| PB7 | Paper feed key. 10K pull-down to ground, the key connects the pin to the supply: 0 when released, 1 when pressed. A rising edge sets IF1 of the LH5811. The INT output goes to the IRQ input of the LH5810 of the PC-1500 | read (Sharp service manual CE-150, circuit diagram, page 11). `CE150.vhd` has this polarity (input `FEED_KEY`, pressed = 1). `LH5810_core` sets IF1 on the rising edge. In `nano`, `INT_O` goes to the IRQ pin of the LH5810 of the PC-1500, as on the schematic. The ROM reads PB7 only through bit 5 of MSK (A734H). A test with the opposite polarity in the Sail model made the ROM feed paper without a key |
 | PA1-PA2 | Remote 0 relay | read |
 | PA3-PA4 | Remote 1 relay | read |
-| PA5 | Manual print mode | read |
+| PA5 | PRINT switch. 10K pull-down to ground, the switch connects it to the supply through 10K in position P: 1 in position P, 0 on the dot side. On the dot side the manual calculation is not printed. LPRINT, LLIST and LINE print in both positions | read (same page). The Sail model and the RTL (input `PRINT_SW`, host byte A2 or A3) have it |
 
 ## Cassette
 
