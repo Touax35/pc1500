@@ -1,0 +1,43 @@
+# CE-150 link: the aux stream
+
+The CE-150 in the FPGA talks to the host on the aux channel of the KVM1500 bridge. On the host it is the file `<dir>/aux` of `kvm1500d.py`. The bridge moves 32 bytes each way in each 50 ms cycle (640 B/s). The link is `rtl/CE150_link.vhd`. The host end is `nano/host/nano_paper.c`.
+
+## FPGA to host: plotter packet, 3 bytes
+
+| Byte | Bits | Meaning |
+|---|---|---|
+| 0 | `1 c c p r r r r` | Bit 7 is 1: start of a packet. `cc` is the pen color (0 black, 1 blue, 2 green, 3 red). `p` is 1 when the pen is down. `rrrr` is 0 (reserved). |
+| 1 | `0 x x x x x x x` | dx: sum of X steps, 7 bit two's complement (-64 to 63). Plus is to the right. |
+| 2 | `0 y y y y y y y` | dy: the same for the steps of motor B. Plus is a count up of the ring, which moves the paper back. The ROM feeds the paper forward with minus. The host draws with the sign changed. |
+
+The deltas draw with the pen state of byte 0. Bytes 1 and 2 never have bit 7 set, so a reader that loses a byte finds the next start byte. A start byte inside a packet cancels the packet.
+
+When a packet leaves (the first condition that holds):
+
+- 10 ms (`FLUSH_CLKS`) have passed since the first waiting step.
+- A sum reached 60 steps.
+- The pen or the color changes. The packet then holds the steps made before the change.
+
+So the rate is at most 300 B/s. The FPGA does not wait for the host. If the stream does not take a byte, the sums go on and saturate at 63. Steps are then lost, and the paper drifts.
+
+## Host to FPGA: 1 byte, bit 7 set
+
+| Byte | Meaning |
+|---|---|
+| A1, A0 | Paper feed key pressed, released (PB7 of the LH5811 goes low while pressed). The polarity is inferred. |
+| B1, B0 | Battery low, good (PB6 of the LH5811 is high when low) |
+
+Other bytes are ignored. Test: `nano_paper --send A1`.
+
+## How the pen and the color are known
+
+| Item | Source |
+|---|---|
+| Pen down | The ROM pulses PB1 of the LH5811 (B00FH bit 1) to lower the pen, PB0 to raise it (routine AB14H). The model keeps the last pulse. |
+| Color | The pen revolver in `CE150_plotter`: a ratchet that advances by half a step for each round trip of 25 to 35 steps out of the home zone. The first one after a reset (the homing wiggle) does not count. Color = half steps / 2, modulo 4. The ROM does not read the color back. It adds 1 to its own byte 79F3H after two wiggles (routine A629H). So the model must count the wiggles. |
+| Steps | `CE150_plotter`: one valid step of the 4-phase ring of PC0-PC3 (X) or PC4-PC7 (Y) |
+
+## Tests
+
+- `tb/tb_ce150_link.vhd`: 12 checks of the packet bytes, the saturation, the flush on a pen change and the host bytes.
+- `nano/tools/test_paper.py`: packets to `nano_paper`, the paths of the SVG and the PNG.
