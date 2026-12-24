@@ -5,7 +5,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
 /* PC-1500 key codes: (PA << 4) | IN. The PC1500_* lines of
-   sail-lh5801/src/c/cpu_main.h, without its emulator state. */
+   sail5801/src/c/cpu_main.h, without its emulator state. */
 
 #ifndef PC1500_KEYCODES_H
 #define PC1500_KEYCODES_H

@@ -6,10 +6,10 @@ keyboard. GHDL calls it through VHPIDIRECT, from the glass model
 (devices/pc1500/sdl/LF8082GE_sdl.vhd) and from the keyboard model
 (devices/pc1500/sdl/KEYBOARD_sdl.vhd).
 
-The window is the window of the Sail emulator (sail-lh5801):
+The window is the window of the Sail emulator (sail5801):
   - pc1500_view.c draws the case, the LCD and the keyboard;
   - pc1500_keys.c holds the key state and the tap queue;
-  - the host key map below is the one of sail-lh5801/src/c/cpu_main.c.
+  - the host key map below is the one of sail5801/src/c/cpu_main.c.
 So the look and the keys are the same as in Sail.
 
 Keys: the host keys of Sail. Letters, keypad digits, arrows, F1-F11,
@@ -53,7 +53,7 @@ Both files are also written at exit, with the last picture.
 
 #define IMAGE_BYTES 160
 
-/* ---- Host keys: the map of sail-lh5801/src/c/cpu_main.c ---- */
+/* ---- Host keys: the map of sail5801/src/c/cpu_main.c ---- */
 
 enum key_action { KA_HELD, KA_TAP, KA_ON, KA_RESET };
 

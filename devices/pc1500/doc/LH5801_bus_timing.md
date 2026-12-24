@@ -11,7 +11,7 @@ This document gives the bus cycle of the LH5801 CPU, as the LH5810 timing charts
 | IMG_4667 | LH5810 register access: ΦOS, CS0, CS1, CS2, RS0 to RS3, ME0, WAIT, R/W and D0 to D7 in write mode and in read mode, PA, PB and PC outputs |
 | IMG_4668 | LH5810 PΦ input, D0 to D7 latched into OPC, PC outputs, serial lines CL0, SD0, CL1 and SD1 |
 | IMG_4669 | Wait control with W0 and W1: ME0, ME1, WAIT, DME0 and DME1, with and without an external wait |
-| `Technical_Reference_Manuals/Chapter_2_LH5801_Complete.md` | ΦOS is 1.3 MHz with the 2.6 MHz crystal. A machine cycle is 1536 ns. The WA flip-flop samples WAIT on the falling edge of ΦOS |
+| `datasheets/Chapter_2_LH5801_Complete.md` | ΦOS is 1.3 MHz with the 2.6 MHz crystal. A machine cycle is 1536 ns. The WA flip-flop samples WAIT on the falling edge of ΦOS |
 
 The photographs are pages of the LH5810 chapter of the Sharp data book. The charts give the names of the timing parameters (tD, tF, tWS, tZM and others) but no values. This document uses the names only.
 

@@ -1,7 +1,7 @@
 # uPD4990A / uPD4990AC — simulation model
 
 **Source:** `components/sim/uPD4990AC.vhd` (entity `uPD4990AC`, architecture `rtl`)
-**Datasheet:** NEC µPD4990A, document IC-1755 (1st edition, March 1997). Two copies in the repository, same text: `Technical_Reference_Manuals/datasheet/NEC-uPD4990A-timer.pdf` (text layer, 20 pages) and `Technical_Reference_Manuals/datasheet/upd4990ac.pdf` (text layer, 20 pages).
+**Datasheet:** NEC µPD4990A, document IC-1755 (1st edition, March 1997). Two copies in the repository, same text: `datasheets/NEC-uPD4990A-timer.pdf` (text layer, 20 pages) and `datasheets/upd4990ac.pdf` (text layer, 20 pages).
 **Testbench:** `components/tb/tb_upd4990ac.vhd`
 **Previous version:** replaced in this change; still in git history.
 
@@ -180,7 +180,7 @@ The datasheet gives no power-on values. The model uses:
 
 ## Tests
 
-`tb/tb_upd4990ac.vhd` checks, by reading the chip's own serial output:
+`components/tb/tb_upd4990ac.vhd` checks, by reading the chip's own serial output:
 
 1. Power-on time.
 2. DATA OUT in REGISTER HOLD toggles every 0.5 s (1 Hz).

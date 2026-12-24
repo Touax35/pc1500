@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- LF8082GE, architecture sdl: the glass model of LF8082GE.vhd, drawn in an
 -- SDL3 window by devices/pc1500/sdl/lcd_view.c. The look is the LCD of the Sail
--- emulator (sail-lh5801/src/c/pc1500_view.c).
+-- emulator (sail5801/src/c/pc1500_view.c).
 --
 -- Analyse LF8082GE.vhd first, then this file. Link with lcd_view.c and SDL3
 -- (tools/pc1500_sdl.sh does both). A closed window ends the simulation.

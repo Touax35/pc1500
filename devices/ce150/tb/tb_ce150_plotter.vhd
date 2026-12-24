@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
+-- Testbench of CE150_plotter: motor steps, position, home sensor and pen color.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

@@ -13,10 +13,10 @@ The comparison has two parts. The static part reads each VHDL file against the d
 | Source | Location | Use |
 |---|---|---|
 | PC-1500 Technical Reference Manual (OCR) | `Technical_Reference_Manuals/Sharp_PC-1500_Tech_Ref_Manual_ocred.pdf` | Memory map, I/O port address range (p.97), pin tables (p.114) |
-| PC-1500 Service Manual | `Technical_Reference_Manuals/Sharp_PC-1500_Service_Manual.md` and `.pdf` | Chip select circuit, display chip pairs, Schmitt circuit on PB7 |
-| Schematic, page 154 | `Technical_Reference_Manuals/Schematics.pdf` and photographs `IMG_4636` to `IMG_4649` (superproject, not committed) | Netlist |
+| PC-1500 Service Manual | `manuals/pc1500/Sharp_PC-1500_Service_Manual.md` and `.pdf` | Chip select circuit, display chip pairs, Schmitt circuit on PB7 |
+| Schematic, page 154 | `manuals/pc1500/Schematics.pdf` and photographs `IMG_4636` to `IMG_4649` (superproject, not committed) | Netlist |
 | Data sheets | `Technical_Reference_Manuals/datasheet/` (HM6116, TC5514P, TC40H000P, TC40H138P, TC40H139, TC50H001F, uPD4990A) and `lh5810.pdf` | Chip behavior and pin order |
-| LH5801 manual chapter | `Technical_Reference_Manuals/Chapter_2_LH5801_Complete.md` | CPU pins, NMI and MI behavior |
+| LH5801 manual chapter | `datasheets/Chapter_2_LH5801_Complete.md` | CPU pins, NMI and MI behavior |
 | PC-1500 ROM image | `lhconf/rom/pc1500/PC-1500.ROM` (16 KB) | Program for the dynamic comparison |
 | Sail LH5801 model | `sail5801/src/sail/` and the strict C build `build/strict/model/cpu_sail.c` | Reference CPU, and its own board model `pc1500_bus.sail`, `pc1500_lh5810.sail` |
 | PockEmul | `vendor/PockEmul/src/machine/sharp/pc1500.cpp` | Independent emulator: LH5810 port wiring, memory mirrors |

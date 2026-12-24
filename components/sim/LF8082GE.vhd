@@ -7,7 +7,7 @@
 -- phase p, and a dot shows the level its segment had in that phase.
 --
 -- The glass keeps its picture in the layout of the display RAM, the layout
--- of the display buffer in the Sail emulator (sail-lh5801/src/c/pc1500_view.c):
+-- of the display buffer in the Sail emulator (sail5801/src/c/pc1500_view.c):
 --   byte  0 to  79: page 7600H, chips 1 (low nibble) and 3 (high nibble)
 --   byte 80 to 159: page 7700H, chips 2 (low nibble) and 4 (high nibble)
 -- Segment k (S(k + 1), k = 0 to 39) in phase p is byte 2 * k + p / 4 of the

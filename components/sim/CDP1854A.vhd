@@ -4,7 +4,7 @@
 -- File                : components/sim/CDP1854A.vhd
 -- Purpose             : SIMULATION MODEL of the Intersil/RCA CDP1854A UART,
 --                       Mode 1 (MODE pin = VDD, CDP1800-series interface).
--- Source              : Technical_Reference_Manuals/datasheet/CDP1854A.PDF
+-- Source              : datasheets/CDP1854A.PDF
 --                       (pinout p.2, functions p.6-7, Tables 1-4, Figures 3-5)
 -- Documentation       : devices/ce158/doc/CE158_connections.md
 --

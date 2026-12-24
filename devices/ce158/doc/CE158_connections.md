@@ -3,8 +3,8 @@
 This document is the netlist of `devices/ce158/sim/CE158.vhd`. The CE-158 is the Sharp RS-232C and parallel interface for the PC-1500. There are three sources:
 
 - The CE-158 schematic, read from sixteen photographs (`IMG_4651` to `IMG_4666` in `ce158/`, not committed).
-- The CE-158 service manual (`Technical_Reference_Manuals/CE158 Service manual.pdf`). Page numbers in this document are the printed page numbers. The circuit diagram is on page 21. Pages 7 and 8 have simplified drawings of the clock, the chip selects, TPB and INT.
-- The MC14569B data sheet (`Technical_Reference_Manuals/datasheet/MC14569B-D.pdf`, onsemi, Rev. 9). The HD14569B is the Hitachi part of the same type.
+- The CE-158 service manual (`manuals/ce158/CE158 Service manual.pdf`). Page numbers in this document are the printed page numbers. The circuit diagram is on page 21. Pages 7 and 8 have simplified drawings of the clock, the chip selects, TPB and INT.
+- The MC14569B data sheet (`datasheets/MC14569B-D.pdf`, onsemi, Rev. 9). The HD14569B is the Hitachi part of the same type.
 
 Bundles of wires run side by side over long distances on the drawing, so each net has a status:
 
@@ -176,7 +176,7 @@ An open BUSY line reads as busy (PB7 = 0). The firmware then does not send.
 
 ## Analog part
 
-The simulation models the analog circuits with VHDL `real` signals in volts (`devices/ce158/sim/CE158_analog.vhd`, `../../rtl/SN75188.vhd`, `../../rtl/SN75189A.vhd`). Each model is first order. A value that the schematic does not print is a generic, and the table gives the reason for its default.
+The simulation models the analog circuits with VHDL `real` signals in volts (`devices/ce158/sim/CE158_analog.vhd`, `components/sim/SN75188.vhd`, `components/sim/SN75189A.vhd`). Each model is first order. A value that the schematic does not print is a generic, and the table gives the reason for its default.
 
 ### Power supply
 

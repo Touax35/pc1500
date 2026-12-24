@@ -81,6 +81,8 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 
 ## Documents
 
+- [doc/project/](doc/project/README.md): requirements, specification, design, user guide, application manual, test plan and report, maintenance
+- [CHANGELOG.md](CHANGELOG.md): changes
 - [PLAN.md](PLAN.md): how the suite was built, phase by phase, with the decisions taken
 - [doc/SYNTHESIS.md](doc/SYNTHESIS.md): which sources are simulation models, which are synthesisable, how to check them, and the last results
 - [BUILD.md](BUILD.md): build details, fault-injection results, known limits

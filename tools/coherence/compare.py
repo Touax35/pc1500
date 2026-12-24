@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Compares the visible bus accesses of the Sail model and of the VHDL board (see run.sh).
 import sys
 def load(p):
     L=[l.split() for l in open(p)]

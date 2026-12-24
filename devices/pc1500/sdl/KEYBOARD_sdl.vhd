@@ -2,7 +2,7 @@
 -- KEYBOARD_sdl.vhd : the PC-1500 keyboard, worked from the host keyboard and
 -- mouse of the SDL window (devices/pc1500/sdl/lcd_view.c). SIMULATION MODEL (not RTL).
 --
--- Behaviour is the keyboard of the Sail emulator (sail-lh5801/src/c/
+-- Behaviour is the keyboard of the Sail emulator (sail5801/src/c/
 -- pc1500_keys.c, cpu_rts.c, pc1500_main.sail):
 --   - Key matrix: 8 columns on LH5810 PA0-PA7, 8 returns on the CPU IN port.
 --     A PA line that the LH5810 drives (strong '0' or '1') selects its

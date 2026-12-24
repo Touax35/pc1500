@@ -1,7 +1,7 @@
 # LCD and keyboard: SC882G, LF8082GE and the SDL3 window
 
 Sources: `components/sim/SC882G.vhd`, `components/sim/LF8082GE.vhd`, `devices/pc1500/sdl/LF8082GE_sdl.vhd`, `devices/pc1500/sdl/KEYBOARD_sdl.vhd`, `devices/pc1500/sdl/lcd_view.c`, the Sail files in `devices/pc1500/sdl/`, and `components/rtl/SC882G.vhd`.
-Testbenches: `tb/tb_rtl.vhd` (SC882G section) and `tb/tb_pc1500_sdl.vhd` (the board with its LCD and keyboard).
+Testbenches: `components/tb/tb_rtl.vhd` (SC882G section) and `devices/pc1500/sdl/tb_pc1500_sdl.vhd` (the board with its LCD and keyboard).
 
 > These are simulation models, not RTL. The LCD drive is digital: the multi-level voltages VA, VB, VM and VDIS are not modelled.
 

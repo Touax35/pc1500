@@ -1,6 +1,6 @@
 # CE-158 simulation model and RTL
 
-This folder holds a VHDL simulation model of the Sharp CE-158, the RS-232C and parallel interface for the PC-1500. The model is a reconstruction from the schematic photographs, the CE-158 service manual (`Technical_Reference_Manuals/CE158 Service manual.pdf`) and the MC14569B data sheet. The netlist, the status of each net and the open points are in [doc/CE158_connections.md](doc/CE158_connections.md).
+This folder holds a VHDL simulation model of the Sharp CE-158, the RS-232C and parallel interface for the PC-1500. The model is a reconstruction from the schematic photographs, the CE-158 service manual (`manuals/ce158/CE158 Service manual.pdf`) and the MC14569B data sheet. The netlist, the status of each net and the open points are in [doc/CE158_connections.md](doc/CE158_connections.md).
 
 The model has digital parts and analog parts. The analog parts use VHDL `real` signals in volts: the battery and charger, the DC-DC converter, the 5 V regulator, the low-battery detector, the power-on reset, the RS-232 line drivers and receivers, and the STROBE one-shot.
 
@@ -33,8 +33,8 @@ The script exits with 0 when the run prints `ALL CHECKS PASSED` and no `FAIL`. T
 | Path | Contents |
 |---|---|
 | `sim/CE158.vhd` | The board: netlist of all parts |
-| `../../components/sim/CDP1854A.vhd` | UART, Mode 1, from `Technical_Reference_Manuals/datasheet/CDP1854A.PDF` |
-| `../../components/sim/HD14569B.vhd` | Programmable divide-by-N counter (baud rate), from `Technical_Reference_Manuals/datasheet/MC14569B-D.pdf` |
+| `../../components/sim/CDP1854A.vhd` | UART, Mode 1, from `datasheets/CDP1854A.PDF` |
+| `../../components/sim/HD14569B.vhd` | Programmable divide-by-N counter (baud rate), from `datasheets/MC14569B-D.pdf` |
 | `../../components/rtl/TC40H010.vhd`, `TC40H027.vhd`, `TC40H074.vhd`, `TC40H368.vhd`, `SN74LS04.vhd` | Logic chips (plain RTL, used by the model as well) |
 | `../../components/sim/SN75188.vhd`, `SN75189A.vhd` | RS-232 driver and receiver (analog simulation models) |
 | `sim/CE158_analog.vhd` | Power supply, power-on reset, oscillator, STROBE one-shot (analog) |

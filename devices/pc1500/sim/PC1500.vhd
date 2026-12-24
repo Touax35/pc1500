@@ -2,7 +2,7 @@
 -- =============================================================================
 -- PC1500.vhd : PC-1500 main board, structural top level
 --
--- Netlist reconstructed from Technical_Reference_Manuals/Schematics.pdf,
+-- Netlist reconstructed from manuals/pc1500/Schematics.pdf,
 -- page 154 ("5-1 PC-1500"), and cross-checked against the wiki memory map.
 --
 -- Memory map (from schematic decode):

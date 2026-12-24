@@ -9,7 +9,7 @@
 --     byte at offset o of a display page (7600H, 7700H) is segment o / 2,
 --     half o mod 2, and the ROM's offsets 00H to 4FH are the 80 words. This
 --     is the layout of the display buffer in the Sail emulator
---     (sail-lh5801/src/c/pc1500_view.c): two bytes per dot column, the low
+--     (sail5801/src/c/pc1500_view.c): two bytes per dot column, the low
 --     nibbles for one chip and the high nibbles for the other.
 --   * A word with k >= 40 does not exist. A write there is ignored (with a
 --     warning), a read leaves DIO undriven.

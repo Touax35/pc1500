@@ -4,7 +4,7 @@
 -- File                : components/rtl/CDP1854A.vhd
 -- Purpose             : Synthesisable version of components/sim/CDP1854A.vhd, the
 --                       Intersil/RCA CDP1854A UART in Mode 1 (MODE pin = VDD).
--- Source              : Technical_Reference_Manuals/datasheet/CDP1854A.PDF
+-- Source              : datasheets/CDP1854A.PDF
 --
 -- The behaviour is the behaviour of the simulation model (see its header):
 -- Table 3 register selection, Table 1 interrupts, 16 clocks per bit, a start

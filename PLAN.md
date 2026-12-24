@@ -15,7 +15,7 @@ The suite defines **130 test cases** in 15 sections. The work is done when all o
 
 ## 2. Rules for the work
 
-- **Source of truth.** Where the suite, the requirements, the specification and `Technical_Reference_Manuals/lh5810.pdf` disagree, the PDF wins. Record each such case in the specification's "Open points" section, then align the test.
+- **Source of truth.** Where the suite, the requirements, the specification and `datasheets/lh5810.pdf` disagree, the PDF wins. Record each such case in the specification's "Open points" section, then align the test.
 - **Test first.** Write the test from the suite and the specification, run it, and only then change the RTL. A test that fails is evidence of a gap; a reading of the RTL is not.
 - **No unspecified behaviour in tests.** A test checks only what the PDF or a recorded decision defines.
 - **Mutation check.** Before a test is counted as done, run it against a broken RTL copy and confirm it fails.

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
+-- Testbench of CE150_link: packet bytes, flush rules and the bytes from the host.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
