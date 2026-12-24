@@ -10,7 +10,7 @@ Each requirement has a number and a source.
 |---|---|
 | M | The TRAMsoft manuals say it. The page label follows, for example `M PI-4`. `UG` is the Users Guide |
 | R | The ROM images in `lhconf/rom` show it. The address follows, for example `R E4A8` |
-| V | [VC1541-SPECIFICATION.md](VC1541-SPECIFICATION.md), the specification of the drive with its own sources. The requirement follows, for example `V VC-31` |
+| V | VC1541-SPECIFICATION.md (not part of this repository), the specification of the drive with its own sources. The requirement follows, for example `V VC-31` |
 | D | Derived from M, R and V facts. The reason is given |
 | X | General knowledge about the R65C21, which the manuals describe. No document in this workspace was used, so compare it with the data sheet before you rely on it. The new design copies its control register, see section 4.2 |
 | P | A proposal of this document. The original is not known. Section 10 lists these as decisions |

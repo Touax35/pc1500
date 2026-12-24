@@ -1,10 +1,19 @@
 # PC1500
 
-VHDL model of the **Sharp LH5810** I/O controller, the companion chip of the LH5801 CPU in the Sharp PC-1500, with a self-checking [OSVVM](https://github.com/OSVVM/OsvvmLibraries) testbench.
+VHDL models of the chips and boards of the Sharp PC-1500 pocket computer, and of modules that plug into it.
+
+The repository holds:
+
+- the chips of the machine, as simulation models and as synthesisable versions,
+- the PC-1500 board,
+- the CE-150 printer and cassette interface, the CE-155 RAM module and the CE-158 RS-232C interface,
+- a microSD interface (not a Sharp product) and an extended RAM for development.
+
+The chip with the most complete verification is the **Sharp LH5810** I/O controller, the companion chip of the LH5801 CPU. It has a self-checking [OSVVM](https://github.com/OSVVM/OsvvmLibraries) testbench.
 
 The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface with optional cassette modulation, a clock divider, a WAIT controller for slow memory, and an interrupt controller. `components/rtl/LH5810.vhd` models all of it. The file has two entities. `LH5810_core` has all the logic and no tri-state: each bidirectional pin is split into `_I`, `_O` and `_OE`. `LH5810` has the real pins and only tri-state buffers around `LH5810_core`. The tests use `LH5810`; synthesis for an FPGA uses `LH5810_core`. The source of truth is `components/doc/lh5810.pdf`; where other documents disagree, the PDF wins.
 
-## Status
+## Status of the LH5810
 
 - 130 test cases in 15 sections, each reporting under its own ID (`TC-LH5810-nnn`). 129 pass; TC-1112 is informational and has no verdict.
 - The OSVVM coverage models of section 15 reach 100 %.
@@ -12,6 +21,8 @@ The LH5810 gives the PC-1500 its parallel ports A, B and C, a serial interface w
 - All 145 normative requirements are linked to passing test cases ([traceability](components/doc/LH5810_traceability.md)).
 
 ## Run the regression
+
+This is the regression of the LH5810. [doc/SYNTHESIS.md](doc/SYNTHESIS.md) has the checks of the other parts.
 
 You need [GHDL](https://github.com/ghdl/ghdl) (built and checked with 6.0.0, `--std=08`) and this repository. The regression needs only two parts of OSVVM: its `osvvm` and `Common` libraries. Do not use `--recursive`, which would fetch all twelve OSVVM libraries:
 
@@ -46,6 +57,9 @@ devices/                  the machines and modules
   pc1500/  rtl/ sim/ tb/ doc/ sdl/   PC-1500 board; sdl/ is the SDL3 window
   ce155/   rtl/ sim/ tb/ doc/    CE-155 RAM module
   ce158/   rtl/ sim/ tb/ doc/ host/   CE-158 RS-232C / parallel interface; host/ is the pseudo-terminal
+  ce150/   rtl/ tb/ doc/         CE-150 printer and cassette interface
+  microsd1500/ rtl/ tb/ doc/     microSD interface
+  pc1500_xram/ rtl/ tb/          extended RAM, a development device
 tools/                    regression, synthesis checks, mutation sweep, traceability
 doc/                      documents about the whole repository (SYNTHESIS.md)
 vendor/OsvvmLibraries     OSVVM, as a submodule
@@ -60,6 +74,9 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 | [devices/pc1500/](devices/pc1500/README.md) | The board: `rtl/` (`PC1500_core`, `PC1500`), `sim/`, `sdl/` (the SDL3 window: LCD, keyboard, CE-158 pseudo-terminal; `tools/pc1500_sdl.sh` runs it), `tb/`, `doc/` |
 | [devices/ce155/](devices/ce155/README.md) | The CE-155 RAM module. It uses the TC40H138 and HM6116 of `components/` and has no copy of them |
 | [devices/ce158/](devices/ce158/README.md) | The CE-158 interface, with analog parts (`tools/ce158_sim.sh`) and a synthesisable version (`tools/ce158_rtl.sh`). `rtl/RS232_STREAM.vhd` gives its serial port as a byte stream for an FPGA (`tools/ce158_stream.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector |
+| [devices/ce150/](devices/ce150/README.md) | The CE-150 printer and cassette interface: ROM, LH5811, plotter model, packet link to the host (`tools/ce150_rtl.sh`) |
+| [devices/microsd1500/](devices/microsd1500/README.md) | A microSD card with floppy commands in BASIC: ROM, LH5810, RAM, SPI port (`tools/microsd1500_rtl.sh`) |
+| [devices/pc1500_xram/](devices/pc1500_xram/README.md) | The extended RAM of `sail5801` (`XRAM=1`) in VHDL (`tools/xram_rtl.sh`) |
 | [doc/SYNTHESIS.md](doc/SYNTHESIS.md) | Which parts are synthesisable, how to check them, last results |
 
 ## Documents

@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Testbench of the simulation models TC40H000F, TC50H001F, TC40H138,
+-- TC40H139 and TC5514 (components/sim/).
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;

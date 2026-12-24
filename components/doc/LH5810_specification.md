@@ -65,7 +65,7 @@ In the PDF (p. 69) the SDO waveform for one frame is shown as: normal serial dat
 The I/O port controller consists of eleven internal registers, a wait controller, a serial controller, and an interrupt controller. Each internal register can be accessed as one memory location from the CPU.
 
 **I/O port controller system block diagram**
-![system block diagram](./LH5810.drawio.svg)
+The diagram is in [others/LH5810.drawio](others/LH5810.drawio). Open it with draw.io.
 
 
 The controller contains the following functional blocks:

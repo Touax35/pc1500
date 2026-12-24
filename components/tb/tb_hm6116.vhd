@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Testbench of the HM6116 simulation model (components/sim/HM6116.vhd):
+-- write, read, released bus, undefined address.
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;

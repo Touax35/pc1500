@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 ----------------------------------------------------------------------------------
 -- Testbench : tb_upd4990ac
 -- File      : components/tb/tb_upd4990ac.vhd

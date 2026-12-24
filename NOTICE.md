@@ -10,7 +10,11 @@ PC1500 is licensed under the **GNU General Public License, version 3 or later** 
 | `devices/pc1500/sdl/pc1500_keys.c`, `devices/pc1500/sdl/pc1500_keys.h` | Copied from sail5801 (`src/c/`). Added at the end: `keys_peek` and `keys_tapping`, marked "PC1500" | GPL-3.0-or-later |
 | `devices/pc1500/sdl/pc1500_keycodes.h` | The `PC1500_*` key codes of sail5801 `src/c/cpu_main.h` | GPL-3.0-or-later |
 | `devices/pc1500/sdl/stb_truetype.h` | stb_truetype v1.26 by Sean Barrett, copied unchanged from sail5801 | Public domain or MIT, at your choice (notice at the end of the file) |
-| `*.md`, `doc/*.md`, `components/doc/others/`, `components/doc/audio_cassette_transfer.*` | New for this project | GPL-3.0-or-later |
+| `*.md` (except the files of the rows below), `components/doc/others/`, `components/doc/audio_cassette_transfer.*` | New for this project | GPL-3.0-or-later |
 | `components/doc/lh5810.pdf` | Sharp documentation, reference only | Not covered by the GPL; the rights stay with their owners |
+| `datasheets/` | Data sheets of the chip makers, and transcriptions of Sharp manuals (`*.md`) | Not covered by the GPL; the rights stay with their owners |
+| `manuals/` | Sharp and Tandy (TRS-80) manuals, schematics and photographs | Not covered by the GPL; the rights stay with their owners |
+| `devices/PC-1600_Accessories 1.pdf` | Third-party documentation | Not covered by the GPL; the rights stay with their owners |
+| `devices/microsd1500/doc/TRAMsoft-Parallel-Floppy-Interface_*` | TRAMsoft manuals, and their English translations (`*.en.md`) | Not covered by the GPL; the rights stay with their owners |
 | `vendor/OsvvmLibraries` | OSVVM, a git submodule, not part of this repository | Apache-2.0, as set by the OSVVM project |
 
