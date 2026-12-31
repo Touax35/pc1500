@@ -76,6 +76,7 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 | [devices/ce158/](devices/ce158/README.md) | The CE-158 interface, with analog parts (`tools/ce158_sim.sh`) and a synthesisable version (`tools/ce158_rtl.sh`). `rtl/RS232_STREAM.vhd` gives its serial port as a byte stream for an FPGA (`tools/ce158_stream.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector |
 | [devices/ce150/](devices/ce150/README.md) | The CE-150 printer and cassette interface: ROM, LH5811, plotter model, packet link to the host (`tools/ce150_rtl.sh`) |
 | [devices/microsd1500/](devices/microsd1500/README.md) | A microSD card with floppy commands in BASIC: ROM, LH5810, RAM, SPI port (`tools/microsd1500_rtl.sh`) |
+| [devices/iws/](devices/iws/doc/SPECIFICATION.md) | The IWS Video Interface: the card for its original ROM (`tools/iws_rtl.sh`). The picture on HDMI is in `nano` |
 | [devices/pc1500_xram/](devices/pc1500_xram/README.md) | The extended RAM of `sail5801` (`XRAM=1`) in VHDL (`tools/xram_rtl.sh`) |
 | [doc/SYNTHESIS.md](doc/SYNTHESIS.md) | Which parts are synthesisable, how to check them, last results |
 
