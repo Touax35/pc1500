@@ -51,7 +51,7 @@ The testbenches of the CE-158 in `../devices/ce158/tb/` test these chips on the 
 
 ## Copies
 
-These files of `doc/` are copies with the name of the chip. The contents are the same, byte for byte. Change the original first, then copy it again.
+These files of `doc/` are copies with the name of the chip. The contents are the same, byte for byte. Change the original first, then copy it again. `tools/check_copies.py` compares them.
 
 | File in `doc/` | Original |
 |---|---|

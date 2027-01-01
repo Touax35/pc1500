@@ -1,6 +1,6 @@
 # microSD interface for the PC-1500: specification
 
-This document says what the interface must do. The BASIC commands follow the floppy commands of the TRAMsoft Parallel/Floppy Interface, without drives: there is one microSD card, and no command has a drive number. The TRAMsoft manuals and [TRAMsoft-SPECIFICATION.md](TRAMsoft-SPECIFICATION.md) are the source. A requirement of that document is written `T FW-40`. Section 12 lists all differences.
+This document says what the interface must do. The BASIC commands follow the floppy commands of the TRAMsoft Parallel/Floppy Interface, without drives: there is one microSD card, and no command has a drive number. The TRAMsoft manuals in [manual/](manual/) and [TRAMsoft-SPECIFICATION.md](TRAMsoft-SPECIFICATION.md) are the source. A requirement of that document is written `T FW-40`. Section 12 lists all differences.
 
 `microsd1500-documentation.pdf` describes the earlier design, which this one replaces.
 

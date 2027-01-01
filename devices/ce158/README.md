@@ -1,10 +1,10 @@
 # CE-158 simulation model and RTL
 
-This folder holds a VHDL simulation model of the Sharp CE-158, the RS-232C and parallel interface for the PC-1500. The model is a reconstruction from the schematic photographs, the CE-158 service manual (`manuals/ce158/CE158 Service manual.pdf`) and the MC14569B data sheet. The netlist, the status of each net and the open points are in [doc/CE158_connections.md](doc/CE158_connections.md).
+This folder holds a VHDL simulation model of the Sharp CE-158, the RS-232C and parallel interface for the PC-1500. The model is a reconstruction from the schematic photographs, the CE-158 service manual (`doc/manual/CE158_Service_Manual.pdf`) and the MC14569B data sheet. The netlist, the status of each net and the open points are in [doc/CE158_connections.md](doc/CE158_connections.md).
 
 The model has digital parts and analog parts. The analog parts use VHDL `real` signals in volts: the battery and charger, the DC-DC converter, the 5 V regulator, the low-battery detector, the power-on reset, the RS-232 line drivers and receivers, and the STROBE one-shot.
 
-The folder also holds a synthesisable version (the RTL) in `rtl/`; see [components/rtl/README.md](../../components/rtl/README.md). The RTL is the CE-158 that the PC-1500 simulation uses on its connector.
+The folder also holds a synthesisable version (the RTL) in `rtl/`; see [rtl/README.md](rtl/README.md). The RTL is the CE-158 that the PC-1500 simulation uses on its connector.
 
 ## Run the testbench
 
@@ -39,8 +39,9 @@ The script exits with 0 when the run prints `ALL CHECKS PASSED` and no `FAIL`. T
 | `../../components/sim/SN75188.vhd`, `SN75189A.vhd` | RS-232 driver and receiver (analog simulation models) |
 | `sim/CE158_analog.vhd` | Power supply, power-on reset, oscillator, STROBE one-shot (analog) |
 | `../../components/sim/SC613128A07.vhd`, `SC613128A07_pkg.vhd` | ROM and its contents |
+| `doc/manual/` | The service manual, the schematic and the owner's manual of the TRS-80 version. The photographs of the schematic are in `manuals/ce158/` |
 | `tb/tb_ce158.vhd` | Self-checking testbench |
-| `rtl/` | The synthesizable CE-158, see [components/rtl/README.md](../../components/rtl/README.md) |
+| `rtl/` | The synthesizable CE-158, see [rtl/README.md](rtl/README.md) |
 | `tb/tb_ce158_stream.vhd` | The RTL with `rtl/RS232_STREAM.vhd`, at 27 MHz (`tools/ce158_stream.sh`) |
 | `tb/tb_ce158_rtl.vhd` | The RTL against the simulation model (`tools/ce158_rtl.sh`) |
 | `host/RS232_PTY.vhd` | The far end of the RS-232 cable, joined to a pseudo-terminal of the host |

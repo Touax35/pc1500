@@ -1,6 +1,6 @@
 # PC-1500 board connections
 
-The netlist of `PC1500.vhd` and `devices/pc1500/rtl/PC1500_core.vhd`, as read from page 154 of the schematic: `manuals/pc1500/Schematics.pdf` (page 2) and thirteen photographs of the same page (`IMG_4636` to `IMG_4648`, in the repository root of the superproject, not committed here). The photographs are sharper than the PDF, but the address and data bundles still run side by side over long distances, so a net is marked **read** only where a label or a short wire shows it. **Inferred** means from the service manual text or from the behaviour of the chips, **open** means not settled.
+The netlist of `PC1500.vhd` and `devices/pc1500/rtl/PC1500_core.vhd`, as read from page 154 of the schematic: `manual/PC1500_Schematics.pdf` (page 2) and thirteen photographs of the same page (`IMG_4636` to `IMG_4648`, in the repository root of the superproject, not committed here). The photographs are sharper than the PDF, but the address and data bundles still run side by side over long distances, so a net is marked **read** only where a label or a short wire shows it. **Inferred** means from the service manual text or from the behaviour of the chips, **open** means not settled.
 
 ## Chip select and decode
 

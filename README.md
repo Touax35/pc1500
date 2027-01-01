@@ -53,7 +53,7 @@ components/               the chips (README.md is the index)
   sim/                    simulation models of the chips, and the analog RS-232 chips
   tb/                     chip testbenches; LH5810/, TestCtrl/ and VC/ hold the LH5810 OSVVM suite
   doc/                    LH5810 one note and one data sheet per chip, where they exist; the LH5810 documents
-devices/                  the machines and modules
+devices/                  the machines and modules (README.md is the index)
   pc1500/  rtl/ sim/ tb/ doc/ sdl/   PC-1500 board; sdl/ is the SDL3 window
   ce155/   rtl/ sim/ tb/ doc/    CE-155 RAM module
   ce158/   rtl/ sim/ tb/ doc/ host/   CE-158 RS-232C / parallel interface; host/ is the pseudo-terminal
@@ -72,12 +72,13 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 | `components/sim/` | The datasheet-level models: bidirectional buses, delays, assertions, `'X'` outputs. Includes the `real`-valued SN75188 and SN75189A |
 | `components/tb/` | `tb_chips`, `tb_hm6116`, `tb_lh5801`, `tb_rtl` and `tb_upd4990ac`, and the LH5810 verification environment (`LH5810/`, `TestCtrl/`, `VC/`) |
 | `components/doc/` | Requirements, specification, test suite, verification plan, traceability, mutation report and datasheet of the LH5810, and one note per chip |
+| [devices/](devices/README.md) | Index of the devices: models, testbenches, scripts and documents of each one |
 | [devices/pc1500/](devices/pc1500/README.md) | The board: `rtl/` (`PC1500_core`, `PC1500`), `sim/`, `sdl/` (the SDL3 window: LCD, keyboard, CE-158 pseudo-terminal; `tools/pc1500_sdl.sh` runs it), `tb/`, `doc/` |
 | [devices/ce155/](devices/ce155/README.md) | The CE-155 RAM module. It uses the TC40H138 and HM6116 of `components/` and has no copy of them |
 | [devices/ce158/](devices/ce158/README.md) | The CE-158 interface, with analog parts (`tools/ce158_sim.sh`) and a synthesisable version (`tools/ce158_rtl.sh`). `rtl/RS232_STREAM.vhd` gives its serial port as a byte stream for an FPGA (`tools/ce158_stream.sh`). `CE158=1 tools/pc1500_sdl.sh` runs the PC-1500 with the CE-158 on its connector |
 | [devices/ce150/](devices/ce150/README.md) | The CE-150 printer and cassette interface: ROM, LH5811, plotter model, packet link to the host (`tools/ce150_rtl.sh`) |
 | [devices/microsd1500/](devices/microsd1500/README.md) | A microSD card with floppy commands in BASIC: ROM, LH5810, RAM, SPI port (`tools/microsd1500_rtl.sh`) |
-| [devices/iws/](devices/iws/doc/SPECIFICATION.md) | The IWS Video Interface: the card for its original ROM (`tools/iws_rtl.sh`). The picture on HDMI is in `nano` |
+| [devices/iws/](devices/iws/README.md) | The IWS Video Interface: the card for its original ROM (`tools/iws_rtl.sh`). The picture on HDMI is in `nano` |
 | [devices/pc1500_xram/](devices/pc1500_xram/README.md) | The extended RAM of `sail5801` (`XRAM=1`) in VHDL (`tools/xram_rtl.sh`) |
 | [doc/SYNTHESIS.md](doc/SYNTHESIS.md) | Which parts are synthesisable, how to check them, last results |
 

@@ -31,6 +31,8 @@ With the stub, `LPRINT` still waits for a printer that never answers. The plotte
 | `tb/tb_ce150_plotter.vhd` | Plotter unit test |
 | `tb/tb_ce150_link.vhd` | Link test (packet bytes, flush rules, host bytes) |
 | `tb/tb_ce150_cmt.vhd` | Cassette test (against `LH5810_core`) |
+| `doc/manual/` | The service manuals, and the manuals of the TRS-80 version |
+| `doc/CE150_top.jpeg` | Photograph of the printer from above |
 | `doc/CE150_link.md` | The packet format |
 | `doc/CE150_connections.md` | What the RTL assumes, with a status for each fact |
 

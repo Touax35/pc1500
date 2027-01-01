@@ -36,7 +36,8 @@ It works with a CE-150 and a CE-158. It does not work with the TRAMsoft module o
 | `tb/tb_microsd1500.vhd` | Bus test of the address decode |
 | `tb/tb_rom.vhd` | The LH5801 (`cpu5801`), the interface and the card model run the ROM |
 | `tb/sd_card_model.vhd` | A card in SPI mode (SDHC, SDSC v1 and v2) with faults |
-| `doc/` | The specification and the TRAMsoft manuals |
+| `doc/` | The specification, and the specification of the TRAMsoft interface |
+| `doc/manual/` | The TRAMsoft manuals and their English translations |
 
 ## The LH5810 pins
 
