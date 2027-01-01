@@ -48,7 +48,7 @@ architecture rtl of microsd1500 is
     signal phi_q : std_logic := '0';
     signal rom_a : std_logic_vector(13 downto 0);
     signal pa, pb, lh_pa_o, lh_pa_oe, lh_pb_o, lh_pb_oe, pc, rx : std_logic_vector(7 downto 0);
-    signal pc_q : std_logic_vector(3 downto 0) := (others => '0');
+    signal pc_q : std_logic_vector(4 downto 0) := (others => '0');
     signal ready, crc_ok : std_logic;
 
     -- a component, so that a design without IMAGES does not need the file sd_image_port.vhd
@@ -59,6 +59,7 @@ architecture rtl of microsd1500 is
             pb      : in  std_logic_vector(7 downto 0);
             pa      : out std_logic_vector(7 downto 0);
             pc      : in  std_logic_vector(3 downto 0);
+            plain   : in  std_logic;
             ready   : out std_logic;
             crc_ok  : out std_logic;
             sd_cs_n : out std_logic;
@@ -89,7 +90,7 @@ begin
             ram_d <= ram(to_integer(unsigned(AD(10 downto 0))));
             if ROM_ON then rom_sel_q <= rom_sel; else rom_sel_q <= '0'; end if;
             ram_sel_q <= ram_sel and RW;
-            pc_q <= pc(3 downto 0);                    -- PC comes from the PHI_OS side
+            pc_q <= pc(4 downto 0);                    -- PC comes from the PHI_OS side
         end if;
     end process;
 
@@ -117,12 +118,12 @@ begin
 
     g_spi : if not IMAGES generate
         u_spi : entity work.sd_spi_port
-            port map (clk => clk, pb => pb, pa => rx, pc => pc_q, ready => ready, crc_ok => crc_ok,
+            port map (clk => clk, pb => pb, pa => rx, pc => pc_q(3 downto 0), ready => ready, crc_ok => crc_ok,
                       sd_cs_n => sd_cs_n, sd_sclk => sd_clk, sd_mosi => sd_mosi, sd_miso => sd_miso);
     end generate g_spi;
     g_img : if IMAGES generate
         u_img : sd_image_port
-            port map (clk => clk, pb => pb, pa => rx, pc => pc_q, ready => ready, crc_ok => crc_ok,
+            port map (clk => clk, pb => pb, pa => rx, pc => pc_q(3 downto 0), plain => pc_q(4), ready => ready, crc_ok => crc_ok,
                       sd_cs_n => sd_cs_n, sd_sclk => sd_clk, sd_mosi => sd_mosi, sd_miso => sd_miso,
                       status => open);
     end generate g_img;

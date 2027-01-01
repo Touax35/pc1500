@@ -51,6 +51,7 @@ It works with a CE-150 and a CE-158. It does not work with the TRAMsoft module o
 | PC1 | 1 is high speed (clk/2), 0 is start-up speed (clk/128) |
 | PC2 | Each change transfers one byte |
 | PC3 | 1 clears the CRC |
+| PC4 | 1 turns the disk images off (only with the generic `IMAGES`, see [doc/sd_image_port.md](doc/sd_image_port.md)) |
 | IRQ | 1 is ready (bit 4 of MSK) |
 | CL1 | 1 is CRC good (bit 7 of MSK) |
 

@@ -17,6 +17,7 @@ entity tb_rom is
         FAULT   : natural := 0;
         SKIP    : natural := 0;
         SECTORS : positive := 2048;
+        IMAGES  : boolean := false;                  -- the board with sd_image_port
         CPP     : positive := 4;                     -- clk cycles per pOS period
         ROM     : string := "rom.txt";
         IMAGE   : string := "image.txt";
@@ -78,6 +79,7 @@ begin
                   HALT => open, REG => open);
 
     dut : entity work.microsd1500
+        generic map (IMAGES => IMAGES)
         port map (clk => clk, RESET => reset, PHI_OS => pos, AD => ad, DI => d_out,
                   DO => mod_do, DOE => mod_oe, ME1 => me1, RW => rwn, DME0 => me0,
                   PV => pv, PU => pu, INT_O => open,

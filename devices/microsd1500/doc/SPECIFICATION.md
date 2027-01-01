@@ -26,6 +26,7 @@ The LH5810 pins:
 | PC1 | 1 is high speed (clk/2), 0 is start-up speed (clk/128) |
 | PC2 | Each change transfers one byte |
 | PC3 | 1 clears the CRC |
+| PC4 | 1 turns the disk images off. The ROM sets it. It has no effect without `sd_image_port` |
 | IRQ | 1 is ready (bit 4 of MSK) |
 | CL1 | 1 is CRC good (bit 7 of MSK) |
 

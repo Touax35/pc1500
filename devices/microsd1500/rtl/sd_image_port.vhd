@@ -4,7 +4,7 @@
 --
 --   LH5810  <->  sd_image_port  <->  sd_spi_port  <->  microSD pins
 --
--- It has the ports of sd_spi_port and replaces it. The program keeps its view
+-- It has the ports of sd_spi_port, and PLAIN, and replaces it. The program keeps its view
 -- of a card without a file system: it starts the card and reads and writes
 -- blocks with CMD17 and CMD24. All bytes pass unchanged, except the address of
 -- these two commands. The block number chooses the image file (WINDOWS below):
@@ -31,6 +31,9 @@
 --   04  a command that could change or read the card outside the files (CMD18,
 --       CMD25, CMD32, CMD38...)
 --
+-- PLAIN = 1 turns the translation off: all commands go to the card unchanged. The
+-- ROM of microsd1500 uses it (PC4), because it reads FAT32 itself.
+--
 -- RAW: a card whose block 0 has no 55AA signature has no file system. It works
 -- as before, without translation.
 -- ============================================================
@@ -47,6 +50,7 @@ entity sd_image_port is
         pb      : in  std_logic_vector(7 downto 0);
         pa      : out std_logic_vector(7 downto 0);
         pc      : in  std_logic_vector(3 downto 0);
+        plain   : in  std_logic := '0';               -- '1' = no translation
         ready   : out std_logic;
         crc_ok  : out std_logic;
         sd_cs_n : out std_logic;
@@ -331,7 +335,7 @@ begin
                             tcnt <= tcnt + 1;
                             case track is
                                 when T_CMD =>
-                                    if b(7 downto 6) = "01" then
+                                    if b(7 downto 6) = "01" and plain = '0' then
                                         cmd  <= b(5 downto 0);
                                         tcnt <= to_unsigned(1, tcnt'length);
                                         case to_integer(unsigned(b(5 downto 0))) is

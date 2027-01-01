@@ -6,7 +6,7 @@
 LH5810 -- sd_image_port -- sd_spi_port -- microSD card
 ```
 
-It has the ports of `sd_spi_port`. The generic `IMAGES` of `microsd1500` puts it in. The default is `false`, and then nothing changes. The PC-1500 build must keep `false`: its ROM already reads FAT32 itself.
+It has the ports of `sd_spi_port`, and the input `plain`. The generic `IMAGES` of `microsd1500` puts it in. The default is `false`, and then nothing changes.
 
 ## Disk selection
 
@@ -21,6 +21,19 @@ The block number of CMD17 and CMD24 chooses the file. These are the areas that t
 
 The table is the constant `WINDOWS`. To add a disk, add a line there, make the tables of files larger, and give the disk to the BIOS.
 
+## The switch for the ROM
+
+PC4 of the LH5810 is the input `plain`. A reset clears it.
+
+| PC4 | Commands | Used by |
+|---|---|---|
+| 0 | CMD17 and CMD24 go to the image files | CP/M, which does not know the switch |
+| 1 | All commands go to the card unchanged | The ROM of `microsd1500`, which reads FAT32 itself |
+
+The ROM sets PC4 each time it starts the card. A ROM without this change cannot mount a card on a board with `IMAGES`. The new ROM also works on a board without `IMAGES`.
+
+A program that changes PC4 must start the card again with CMD0. With PC4 = 1, writes can reach every block of the card.
+
 ## How it works
 
 1. All bytes pass to the card, except the commands CMD17 and CMD24. The state machine keeps their six bytes.
@@ -30,6 +43,8 @@ The table is the constant `WINDOWS`. To add a disk, add a line there, make the t
 The first CMD17 or CMD24 after a CMD0 reads the partition table, the boot sector and the root folder. For each file, the state machine keeps one run of consecutive clusters. For a file in one piece, it reads each FAT sector once.
 
 ## Safety
+
+With PC4 = 0:
 
 - It sends no write command of its own. The FAT and the folders do not change.
 - A write goes to the card only when its block is in the file and its cluster number is valid.
@@ -48,6 +63,6 @@ The first CMD17 or CMD24 after a CMD0 reads the partition table, the boot sector
 
 ## Tests
 
-`tb/test_image.py` needs GHDL, `dosfstools` and `mtools`. It makes 13 cards (clusters of 1 to 128 sectors, with and without MBR, one or two FATs, files in pieces, missing and short files, an old card, a damaged chain, a read error). It reads and writes through the port, then checks that only the blocks of the files changed. `nano1500/tools/test_cpm.sh` boots CP/M from such a card.
+`tb/test_image.py` needs GHDL, `dosfstools` and `mtools`. It makes 13 cards (clusters of 1 to 128 sectors, with and without MBR, one or two FATs, files in pieces, missing and short files, an old card, a damaged chain, a read error). It reads and writes through the port, then checks that only the blocks of the files changed. `nano1500/tools/test_cpm.sh` boots CP/M from such a card. The cases `images_on` and `images_on_files` of `microsd1500/tools/test_fat32.py` run the ROM on a board with `IMAGES`.
 
 It was not tested on a real card.
