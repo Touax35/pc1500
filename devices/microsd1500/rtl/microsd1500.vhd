@@ -15,7 +15,8 @@ use ieee.numeric_std.all;
 
 entity microsd1500 is
     generic (
-        ROM_ON  : boolean := true                      -- false: no ROM (nano1500/rtl/cpm, ME0 is all RAM)
+        ROM_ON  : boolean := true;                     -- false: no ROM (nano1500/rtl/cpm, ME0 is all RAM)
+        IMAGES  : boolean := false                     -- true: the blocks are in the files A.IMG to D.IMG (sd_image_port)
     );
     port (
         clk     : in  std_logic;
@@ -49,6 +50,24 @@ architecture rtl of microsd1500 is
     signal pa, pb, lh_pa_o, lh_pa_oe, lh_pb_o, lh_pb_oe, pc, rx : std_logic_vector(7 downto 0);
     signal pc_q : std_logic_vector(3 downto 0) := (others => '0');
     signal ready, crc_ok : std_logic;
+
+    -- a component, so that a design without IMAGES does not need the file sd_image_port.vhd
+    component sd_image_port is
+        generic (RAW : boolean := true);
+        port (
+            clk     : in  std_logic;
+            pb      : in  std_logic_vector(7 downto 0);
+            pa      : out std_logic_vector(7 downto 0);
+            pc      : in  std_logic_vector(3 downto 0);
+            ready   : out std_logic;
+            crc_ok  : out std_logic;
+            sd_cs_n : out std_logic;
+            sd_sclk : out std_logic;
+            sd_mosi : out std_logic;
+            sd_miso : in  std_logic;
+            status  : out std_logic_vector(5 downto 0)
+        );
+    end component;
 begin
     rom_sel <= '1' when AD(15 downto 13) = "100" and ME1 = '0' and PV = '0' and DME0 = '1' and RW = '1' else '0';
     rom_a <= PU & AD(12 downto 0);
@@ -96,9 +115,17 @@ begin
                   CL1 => crc_ok, SD1 => '1', LC => '0');
     INT_O <= '1' when lh_int_n = '0' else '0';
 
-    u_spi : entity work.sd_spi_port
-        port map (clk => clk, pb => pb, pa => rx, pc => pc_q, ready => ready, crc_ok => crc_ok,
-                  sd_cs_n => sd_cs_n, sd_sclk => sd_clk, sd_mosi => sd_mosi, sd_miso => sd_miso);
+    g_spi : if not IMAGES generate
+        u_spi : entity work.sd_spi_port
+            port map (clk => clk, pb => pb, pa => rx, pc => pc_q, ready => ready, crc_ok => crc_ok,
+                      sd_cs_n => sd_cs_n, sd_sclk => sd_clk, sd_mosi => sd_mosi, sd_miso => sd_miso);
+    end generate g_spi;
+    g_img : if IMAGES generate
+        u_img : sd_image_port
+            port map (clk => clk, pb => pb, pa => rx, pc => pc_q, ready => ready, crc_ok => crc_ok,
+                      sd_cs_n => sd_cs_n, sd_sclk => sd_clk, sd_mosi => sd_mosi, sd_miso => sd_miso,
+                      status => open);
+    end generate g_img;
 
     DO  <= rom_d when rom_sel_q = '1' else ram_d when ram_sel_q = '1' else lh_do;
     DOE <= rom_sel_q or ram_sel_q or lh_oe;
