@@ -26,6 +26,7 @@ entity PC1500_core is
         HA_DIV      : positive := 2560;                   -- pOS periods per HA period (LH5801)
         REG_READ    : boolean  := false;                  -- RAM read registered (block RAM in an FPGA)
         PB_WAITS    : natural  := 16;                     -- pOS periods of wait in a read of F00FH, see wait_ins
+        LCD_SEG     : boolean  := true;                   -- segment outputs of the SC882G. false: LCD not driven, display RAM in LUT RAM, see SC882G.vhd
         REG_DIN     : boolean  := false                   -- data bus to the CPU registered: breaks the logic loop of the cpu5801 M1 cycle
     );
     port (
@@ -362,6 +363,7 @@ begin
     -- chips 1 and 2 take D0-D3, chips 3 and 4 take D4-D7 (open point).
     -- =====================================================================
     u_lcd1 : entity work.SC882G
+        generic map (SEG_OUT => LCD_SEG)
         port map (
             clk => SYSCLK,
             S   => seg1,
@@ -380,6 +382,7 @@ begin
         );
 
     u_lcd2 : entity work.SC882G
+        generic map (SEG_OUT => LCD_SEG)
         port map (
             clk => SYSCLK,
             S   => seg2,
@@ -398,6 +401,7 @@ begin
         );
 
     u_lcd3 : entity work.SC882G
+        generic map (SEG_OUT => LCD_SEG)
         port map (
             clk => SYSCLK,
             S   => seg3,
@@ -416,6 +420,7 @@ begin
         );
 
     u_lcd4 : entity work.SC882G
+        generic map (SEG_OUT => LCD_SEG)
         port map (
             clk => SYSCLK,
             S   => seg4,

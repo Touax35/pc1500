@@ -22,6 +22,9 @@
 --     steps one clk after a rising edge of HA.
 --   * The bidirectional DIO bus is split: DI, DO, DOE (DOE = '1' when CE = '0'
 --     and RW = '1').
+--   * SEG_OUT = false leaves out the segment outputs (S stays '0'). They read all the words at
+--     the same time, so with them the display RAM must be flip-flops. Without them it maps to
+--     LUT RAM. A board that shows the picture through RD_B and RD_Q does not need S.
 --   * RD_B and RD_Q are a second, read-only port (see the port comment).
 --   * A word that does not exist (segment >= 40) is ignored on write and
 --     reads as 0. The simulation model leaves DIO undriven there.
@@ -32,6 +35,9 @@ use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
 entity SC882G is
+    generic (
+        SEG_OUT : boolean := true                  -- false: no segment outputs, see above
+    );
     port (
         clk : in  std_logic;                       -- model clock (not a chip pin)
         S   : out std_logic_vector(40 downto 1);   -- segment outputs
@@ -88,8 +94,13 @@ begin
     DOE <= '1' when (CE = '0' and RW = '1') else '0';
 
     -- phase(2) picks the nibble of the segment, phase(1 downto 0) the bit in it.
-    gen_s : for k in 0 to SEGMENTS - 1 generate
-        S(k + 1) <= RAM(2 * k + to_integer(phase(2 downto 2)))(to_integer(phase(1 downto 0)))
-                    when DIS = '1' else '0';
-    end generate gen_s;
+    gen_seg : if SEG_OUT generate
+        gen_s : for k in 0 to SEGMENTS - 1 generate
+            S(k + 1) <= RAM(2 * k + to_integer(phase(2 downto 2)))(to_integer(phase(1 downto 0)))
+                        when DIS = '1' else '0';
+        end generate gen_s;
+    end generate gen_seg;
+    gen_no_seg : if not SEG_OUT generate
+        S <= (others => '0');
+    end generate gen_no_seg;
 end architecture rtl;

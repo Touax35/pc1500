@@ -18,7 +18,7 @@ Verify `CDP1854A` and `HD14569B` with `tools/ce158_rtl.sh`: they need the CE-158
 | `TC40H000F.vhd`, `TC50H001F.vhd` | same name | None. The models were pure logic. |
 | `TC40H138.vhd`, `TC40H139.vhd` | same name | Same ports. No assertion, no 'X'. |
 | `HM6116.vhd`, `TC5514.vhd` | same name | `clk`; split bus; synchronous write, asynchronous read (distributed RAM). |
-| `SC882G.vhd` | same name | `clk`; split bus; addresses 40 and up are ignored on write and read as 0. `S` shows the RAM bit selected by the HA scan phase (see the file header). |
+| `SC882G.vhd` | same name | `clk`; split bus; addresses 40 and up are ignored on write and read as 0. `S` shows the RAM bit selected by the HA scan phase (see the file header). With `SEG_OUT = false` there is no `S`, and the RAM maps to LUT RAM and not to flip-flops. `PC1500_core` sets it with its generic `LCD_SEG`. |
 | `SC613128F.vhd` | `sc613128f.vhd` | `clk`; synchronous read, so one `clk` of latency (block RAM); `DOE`. The contents are in `SC613128F_pkg.vhd` (below), which is already synthesisable. |
 | `uPD4990AC_core.vhd`, `uPD4990AC.vhd` | `uPD4990AC.vhd` | All inputs go through two-stage synchronisers. `uPD4990AC_core` gives `DOUT_OE` and `TP_OE` (`'1'` = pull the pin low). `uPD4990AC` has the same ports as the model: `DOUT` and `TP` are open drain (`'0'` or `'Z'`). |
 | `CDP1854A.vhd` | `components/sim/CDP1854A.vhd` | `clk`. TPB, TCLOCK, RCLOCK, PSI and CTS are sampled on `clk`, so an edge is seen one or two `clk` late. A write takes the data bus as it was one `clk` before the TPB trailing edge. CLEAR is synchronous. `RBUS_OE` is a new port. `MON_CR` gives the control register. |

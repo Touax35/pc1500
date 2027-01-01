@@ -39,6 +39,9 @@ architecture sim of tb_rtl is
   signal lS : std_logic_vector(40 downto 1);
   signal lDI, lDO : std_logic_vector(4 downto 1) := (others => '0');
   signal lDOE : std_logic;
+  signal lS2 : std_logic_vector(40 downto 1);
+  signal lDO2, lQ2 : std_logic_vector(4 downto 1);
+  signal lDOE2 : std_logic;
   signal lRW, lCE : std_logic := '1';
   signal lDIS, lHA : std_logic := '0';
   -- expected S3, S6 and S40 for phases 0 to 7 (see the SC882G checks)
@@ -67,6 +70,16 @@ begin
                                       CSn => tCSn, RW => tRW);
   ulcd : entity work.SC882G port map (clk => clk, S => lS, VA => '0', VB => '0', DIS => lDIS, HA => lHA,
                                       DI => lDI, DO => lDO, DOE => lDOE, RW => lRW, CE => lCE, B => lB);
+  -- The same chip without the segment outputs: both read ports must agree with the first one.
+  ulcd_ram : entity work.SC882G generic map (SEG_OUT => false)
+    port map (clk => clk, S => lS2, VA => '0', VB => '0', DIS => lDIS, HA => lHA,
+              DI => lDI, DO => lDO2, DOE => lDOE2, RW => lRW, CE => lCE, B => lB, RD_B => lB, RD_Q => lQ2);
+  process (clk) begin
+    if falling_edge(clk) then
+      assert lDO2 = lDO and lQ2 = lDO and lDOE2 = lDOE and lS2 = (lS2'range => '0')
+        report "FAIL: SC882G without segment outputs" severity failure;
+    end if;
+  end process;
   urom : entity work.SC613128F port map (clk => clk, nOE0 => rOE0, nOE1 => rOE1, A => rA, D => rD, DOE => rDOE);
 
   stim : process
