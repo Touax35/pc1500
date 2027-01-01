@@ -14,6 +14,9 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 entity microsd1500 is
+    generic (
+        ROM_ON  : boolean := true                      -- false: no ROM (nano/rtl/cpm, ME0 is all RAM)
+    );
     port (
         clk     : in  std_logic;
         RESET   : in  std_logic;                       -- '1' = reset
@@ -49,7 +52,12 @@ architecture rtl of microsd1500 is
 begin
     rom_sel <= '1' when AD(15 downto 13) = "100" and ME1 = '0' and PV = '0' and DME0 = '1' and RW = '1' else '0';
     rom_a <= PU & AD(12 downto 0);
-    u_rom : entity work.microsd1500_rom port map (clk => clk, A => rom_a, D => rom_d);
+    g_rom : if ROM_ON generate
+        u_rom : entity work.microsd1500_rom port map (clk => clk, A => rom_a, D => rom_d);
+    end generate g_rom;
+    g_no_rom : if not ROM_ON generate
+        rom_d <= (others => '0');
+    end generate g_no_rom;
 
     -- The RAM writes on the rising edge of PHI_OS, as the LH5810 takes its registers.
     ram_sel <= '1' when AD(15 downto 11) = "10011" and ME1 = '1' else '0';
@@ -60,7 +68,7 @@ begin
                 ram(to_integer(unsigned(AD(10 downto 0)))) <= DI;
             end if;
             ram_d <= ram(to_integer(unsigned(AD(10 downto 0))));
-            rom_sel_q <= rom_sel;
+            if ROM_ON then rom_sel_q <= rom_sel; else rom_sel_q <= '0'; end if;
             ram_sel_q <= ram_sel and RW;
             pc_q <= pc(3 downto 0);                    -- PC comes from the PHI_OS side
         end if;

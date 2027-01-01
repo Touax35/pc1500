@@ -22,7 +22,9 @@ use work.iws_rom_pkg.all;
 entity iws_video is
     generic (
         H_BACK    : positive := 220;                   -- back porch of the HDMI mode, see MC6845
-        BLINK_BIT : natural range 0 to 3 := 3
+        BLINK_BIT : natural range 0 to 3 := 3;
+        ROM_ON    : boolean := true;                   -- false: no ROM (nano/rtl/cpm, ME0 is all RAM)
+        ASCII     : boolean := false                   -- true: ASCII shapes for ' [ \ ] and ` in the font
     );
     port (
         clk     : in  std_logic;
@@ -79,8 +81,31 @@ architecture rtl of iws_video is
     signal crtc_oe, crtc_csn : std_logic;
 
     signal mode_r : std_logic_vector(2 downto 0) := (others => '0');
+
+    -- The card shows the PC-1500 characters at 27H and 5BH to 5DH, and nothing at 60H.
+    function font_for(ascii_on : boolean) return iws_rom_t is
+        type shape_t is array (0 to 6) of std_logic_vector(7 downto 0);     -- scan lines 1 to 7
+        variable f : iws_rom_t := IWS_FONT;
+        procedure put(code : natural; s : shape_t) is
+        begin
+            for set in 0 to 1 loop
+                for i in 0 to 15 loop f(set * 4096 + code * 16 + i) := x"00"; end loop;
+                for i in s'range loop f(set * 4096 + code * 16 + 1 + i) := s(i); end loop;
+            end loop;
+        end procedure;
+    begin
+        if ascii_on then
+            put(16#27#, (x"04", x"04", x"08", x"00", x"00", x"00", x"00"));
+            put(16#5B#, (x"1C", x"10", x"10", x"10", x"10", x"10", x"1C"));
+            put(16#5C#, (x"00", x"20", x"10", x"08", x"04", x"02", x"00"));
+            put(16#5D#, (x"1C", x"04", x"04", x"04", x"04", x"04", x"1C"));
+            put(16#60#, (x"10", x"10", x"08", x"00", x"00", x"00", x"00"));
+        end if;
+        return f;
+    end function;
+    constant FONT : iws_rom_t := font_for(ASCII);
 begin
-    rom_sel   <= '1' when AD(15 downto 13) = "100" and ME1 = '0' and PV = '0' and DME0 = '1' and RW = '1' else '0';
+    rom_sel   <= '1' when ROM_ON and AD(15 downto 13) = "100" and ME1 = '0' and PV = '0' and DME0 = '1' and RW = '1' else '0';
     user_sel  <= '1' when ME1 = '1' and AD(15 downto 12) = "0101" else '0';
     color_sel <= '1' when ME1 = '1' and AD(15 downto 11) = "01100" else '0';
     graph_sel <= '1' when ME1 = '1' and AD(15 downto 11) = "01101" else '0';
@@ -120,9 +145,14 @@ begin
             else user_q <= user_ram(to_integer(unsigned(AD(11 downto 0)))); end if;
         end if;
     end process;
-    process (clk) begin
-        if rising_edge(clk) then rom_q <= IWS_ROM(to_integer(unsigned(AD(12 downto 0)))); end if;
-    end process;
+    g_rom : if ROM_ON generate
+        process (clk) begin
+            if rising_edge(clk) then rom_q <= IWS_ROM(to_integer(unsigned(AD(12 downto 0)))); end if;
+        end process;
+    end generate g_rom;
+    g_no_rom : if not ROM_ON generate
+        rom_q <= (others => '0');
+    end generate g_no_rom;
 
     -- display port of the memories
     process (vclk) begin
@@ -130,7 +160,7 @@ begin
             v_text   <= text_ram(to_integer(unsigned(v_cell)));
             v_color  <= color_ram(to_integer(unsigned(v_cell)));
             v_graph  <= graph_ram(to_integer(unsigned(v_cell)));
-            v_font_d <= IWS_FONT(to_integer(unsigned(v_font_a)));
+            v_font_d <= FONT(to_integer(unsigned(v_font_a)));
             v_user_d <= user_ram(to_integer(unsigned(v_user_a)));
         end if;
     end process;

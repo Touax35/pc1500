@@ -90,6 +90,10 @@ A reset clears the mode register and turns the cursor off. An MC6845 alone keeps
 | Keyboard connector | `KEY ON` needs an external keyboard |
 | Composite video, sound, grey levels | The output is HDMI, video only |
 
+## Use in another machine
+
+The CP/M computer of `nano` (`nano/rtl/cpm`) has this card on its bus. Two generics of `iws_video` are for it. `ROM_ON => false` leaves the ROM out. `ASCII => true` puts ASCII shapes in the font at 27H, 5BH, 5CH, 5DH and 60H. The defaults give the card of the PC-1500.
+
 ## Limits of the ROM
 
 The ROM is not changed, so these stay.
