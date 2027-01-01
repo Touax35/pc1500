@@ -12,6 +12,7 @@ PC1500 is licensed under the **GNU General Public License, version 3 or later** 
 | `devices/pc1500/sdl/stb_truetype.h` | stb_truetype v1.26 by Sean Barrett, copied unchanged from sail5801 | Public domain or MIT, at your choice (notice at the end of the file) |
 | `*.md` (except the files of the rows below), `components/doc/others/`, `components/doc/audio_cassette_transfer.*` | New for this project | GPL-3.0-or-later |
 | `components/doc/lh5810.pdf` | Sharp documentation, reference only | Not covered by the GPL; the rights stay with their owners |
+| `components/doc/6845.pdf` | Motorola MC6845 data sheet, reference only | Not covered by the GPL; the rights stay with their owners |
 | `datasheets/` | Data sheets of the chip makers, and transcriptions of Sharp manuals (`*.md`) | Not covered by the GPL; the rights stay with their owners |
 | `manuals/` | Sharp and Tandy (TRS-80) manuals, schematics and photographs | Not covered by the GPL; the rights stay with their owners |
 | `devices/iws/doc/manual/` | Manual of the IWS Video Interface (1985, W. Speidel), its correction sheet, an English translation and notes on it | Not covered by the GPL; the rights stay with their owners |

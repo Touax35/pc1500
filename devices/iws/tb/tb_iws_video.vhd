@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- The bus side of iws_video: address decode, the memories on both ports, the CRT
--- controller registers and the mode register.
+-- controller on its addresses and the mode register. components/tb/tb_mc6845.vhd tests the
+-- CRT controller itself.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -22,9 +23,11 @@ architecture sim of tb_iws_video is
     signal vt, vc, vg, vf, vu : std_logic_vector(7 downto 0);
     signal mode : std_logic_vector(2 downto 0);
     signal r1 : std_logic_vector(7 downto 0);
-    signal r6, r10 : std_logic_vector(6 downto 0);
-    signal r9, r11 : std_logic_vector(4 downto 0);
-    signal start, cursor : std_logic_vector(13 downto 0);
+    signal r10 : std_logic_vector(6 downto 0);
+    signal cursor, ma : std_logic_vector(13 downto 0);
+    signal ra : std_logic_vector(4 downto 0);
+    signal dot : std_logic_vector(2 downto 0);
+    signal tde, cur, hde, tick : std_logic;
 begin
     clk <= not clk after 18 ns;
     vclk <= not vclk after 7 ns;
@@ -33,10 +36,11 @@ begin
     dut : entity work.iws_video
         port map (clk => clk, RESET => reset, PHI_OS => phi, AD => ad, DI => di, DO => do, DOE => doe,
                   ME1 => me1, RW => rw, DME0 => dme0, PV => pv,
-                  vclk => vclk, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
+                  vclk => vclk, vrst => reset, v_cell => cell, v_text => vt, v_color => vc, v_graph => vg,
                   v_font_a => fa, v_font_d => vf, v_user_a => ua, v_user_d => vu,
-                  mode => mode, crtc_r1 => r1, crtc_r6 => r6, crtc_r9 => r9, crtc_r10 => r10,
-                  crtc_r11 => r11, crtc_start => start, crtc_cursor => cursor);
+                  mode => mode, v_ma => ma, v_ra => ra, v_dot => dot, v_de => tde, v_cursor => cur,
+                  v_hs => open, v_vs => open, v_hde => hde, v_frame => tick,
+                  crtc_r1 => r1, crtc_r10 => r10, crtc_cursor => cursor);
 
     process
         variable fails : natural := 0;
@@ -116,11 +120,18 @@ begin
         check(mode = "101", "mode register");
         crtc(1, x"28"); crtc(6, x"19"); crtc(9, x"0A"); crtc(10, x"C0"); crtc(11, x"07");
         crtc(12, x"70"); crtc(13, x"00"); crtc(14, x"72"); crtc(15, x"34");
-        check(r1 = x"28" and r6 = "0011001" and r9 = "01010", "CRTC R1, R6, R9");
-        check(r10 = "1000000" and r11 = "00111", "CRTC R10, R11");
-        check(start = "110000" & x"00" and cursor = "110010" & x"34", "CRTC R12-R15");
+        check(r1 = x"28" and r10 = "1000000" and cursor = "110010" & x"34", "CRTC R1, R10, R14, R15");
         write(x"7800", x"0E"); read(x"7801", '1', x"32", "CRTC R14 read back");
         write(x"7800", x"10"); read(x"7801", '1', x"00", "light pen reads 0");
+
+        -- the CRT controller runs on the display side: 40 columns of 4 pixels a dot
+        write(x"7FFE", x"0E"); write(x"7FFF", x"30");      -- the pair repeats up to 7FFF
+        check(cursor = "110000" & x"34", "CRTC at 7FFE and 7FFF");
+        wait until rising_edge(vclk) and tick = '1';
+        wait until rising_edge(vclk) and tde = '1';
+        check(ma = "110000" & x"00" and ra = "00000", "first cell at the start address");
+        for i in 1 to 32 loop wait until rising_edge(vclk); end loop;
+        check(ma = "110000" & x"01", "40 columns: the next cell after 32 pixels");
 
         reset <= '1'; wait for 1 us; reset <= '0'; wait for 1 us;
         check(mode = "000" and r10 = "0100000", "reset: mode 0, cursor off");

@@ -61,6 +61,7 @@ driver, no undriven wire, no tri-state buffer outside a pin wrapper).
 | CE-158 serial stream | `RS232_STREAM` | not counted |
 | CE-150 | `CE150`, `CE150_link`, `CE150_cmt` | about 14,300, 55,600 and 1,100 |
 | microSD | `microsd1500` with its ROM and SPI port | about 56,300 |
+| IWS Video Interface | `iws_video` with its ROM, font and RAMs, and `MC6845` | about 367,100 and 1,000 |
 | Extended RAM | `pc1500_xram` | see `tools/xram_rtl.sh` |
 
 Cell counts come from Yosys without a memory target, so memories and ROMs
