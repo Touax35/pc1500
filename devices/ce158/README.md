@@ -33,8 +33,8 @@ The script exits with 0 when the run prints `ALL CHECKS PASSED` and no `FAIL`. T
 | Path | Contents |
 |---|---|
 | `sim/CE158.vhd` | The board: netlist of all parts |
-| `../../components/sim/CDP1854A.vhd` | UART, Mode 1, from `datasheets/CDP1854A.PDF` |
-| `../../components/sim/HD14569B.vhd` | Programmable divide-by-N counter (baud rate), from `datasheets/MC14569B-D.pdf` |
+| `../../components/sim/CDP1854A.vhd` | UART, Mode 1, from `components/doc/CDP1854A.pdf` |
+| `../../components/sim/HD14569B.vhd` | Programmable divide-by-N counter (baud rate), from `components/doc/HD14569B.pdf` |
 | `../../components/rtl/TC40H010.vhd`, `TC40H027.vhd`, `TC40H074.vhd`, `TC40H368.vhd`, `SN74LS04.vhd` | Logic chips (plain RTL, used by the model as well) |
 | `../../components/sim/SN75188.vhd`, `SN75189A.vhd` | RS-232 driver and receiver (analog simulation models) |
 | `sim/CE158_analog.vhd` | Power supply, power-on reset, oscillator, STROBE one-shot (analog) |

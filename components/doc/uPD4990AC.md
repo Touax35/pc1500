@@ -1,7 +1,7 @@
 # uPD4990A / uPD4990AC — simulation model
 
 **Source:** `components/sim/uPD4990AC.vhd` (entity `uPD4990AC`, architecture `rtl`)
-**Datasheet:** NEC µPD4990A, document IC-1755 (1st edition, March 1997). Two copies in the repository, same text: `datasheets/NEC-uPD4990A-timer.pdf` (text layer, 20 pages) and `datasheets/upd4990ac.pdf` (text layer, 20 pages).
+**Datasheet:** NEC µPD4990A, document IC-1755 (1st edition, March 1997). `components/doc/uPD4990AC.pdf` (text layer, 20 pages). `datasheets/NEC-uPD4990A-timer.pdf` is another file with the same text.
 **Testbench:** `components/tb/tb_upd4990ac.vhd`
 **Previous version:** replaced in this change; still in git history.
 

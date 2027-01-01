@@ -6,7 +6,7 @@
 --                       programmable divide-by-N dual 4-bit binary/BCD down counter.
 -- Documentation       : devices/ce158/doc/CE158_connections.md
 -- Source              : onsemi MC14569B data sheet, Rev. 9
---                       (datasheets/MC14569B-D.pdf)
+--                       (components/doc/HD14569B.pdf)
 --
 -- Pin names: HD14569B (CE-158 service manual) = MC14569B (data sheet).
 --   PE OUT (1) = Zero Detect, CTL A (2) = CTL1, DP A1..A4 (3..6) = P0..P3,

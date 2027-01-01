@@ -4,7 +4,7 @@
 -- File                : components/rtl/HD14569B.vhd
 -- Purpose             : Synthesisable version of components/sim/HD14569B.vhd, the Hitachi
 --                       HD14569B (MC14569B type) programmable divide-by-N counter.
--- Source              : datasheets/MC14569B-D.pdf
+-- Source              : components/doc/HD14569B.pdf
 --
 -- The behaviour is the behaviour of the simulation model (see its header):
 -- N = DP_B * W_A + DP_A, binary or BCD stages, N = 0 gives the full count,

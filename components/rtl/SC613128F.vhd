@@ -5,7 +5,7 @@
 -- Purpose             : Synthesisable model of the Sharp SC613128F mask ROM,
 --                       16K x 8 bits. The contents come from SC613128F_pkg.vhd
 --                       (generated from the ROM image, already synthesisable).
--- Reference model     : components/sim/sc613128f.vhd
+-- Reference model     : components/sim/SC613128F.vhd
 --
 -- Differences from the simulation model:
 --   * clk is a new port: the read is synchronous, so the ROM maps to block

@@ -13,6 +13,7 @@ PC1500 is licensed under the **GNU General Public License, version 3 or later** 
 | `*.md` (except the files of the rows below), `components/doc/others/`, `components/doc/audio_cassette_transfer.*` | New for this project | GPL-3.0-or-later |
 | `components/doc/lh5810.pdf` | Sharp documentation, reference only | Not covered by the GPL; the rights stay with their owners |
 | `components/doc/6845.pdf` | Motorola MC6845 data sheet, reference only | Not covered by the GPL; the rights stay with their owners |
+| The other `components/doc/*.pdf`, `components/doc/LH5801_Chapter_2.md` and `components/doc/LH5801_Technical_Reference.md` | Copies of files in `datasheets/`, under the name of the chip (see `components/README.md`), reference only | Not covered by the GPL; the rights stay with their owners |
 | `datasheets/` | Data sheets of the chip makers, and transcriptions of Sharp manuals (`*.md`) | Not covered by the GPL; the rights stay with their owners |
 | `manuals/` | Sharp and Tandy (TRS-80) manuals, schematics and photographs | Not covered by the GPL; the rights stay with their owners |
 | `devices/iws/doc/manual/` | Manual of the IWS Video Interface (1985, W. Speidel), its correction sheet, an English translation and notes on it | Not covered by the GPL; the rights stay with their owners |

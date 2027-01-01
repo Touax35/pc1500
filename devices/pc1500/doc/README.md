@@ -4,15 +4,15 @@ Documentation for the simulation board in `../sim/` and the notes on the chip mo
 
 ## Models
 
-| Document | Source | Chip | Datasheet in `Technical_Reference_Manuals/datasheet/` |
+| Document | Source | Chip | Datasheet in `components/doc/` |
 |----------|--------|------|-------------------------------------------------------|
-| [HM6116.md](../../../components/doc/HM6116.md) | `HM6116.vhd` | Hitachi HM6116, 2K × 8 SRAM | `HM6116.PDF` |
-| [TC5514.md](../../../components/doc/TC5514.md) | `TC5514.vhd` | Toshiba TC5514, 1K × 4 SRAM | `TC5514P.pdf` |
-| [TC40H000F.md](../../../components/doc/TC40H000F.md) | `TC40H000F.vhd` | Toshiba TC40H000, quad 2-input NAND | `TC40H000P.PDF` |
-| [TC40H138.md](../../../components/doc/TC40H138.md) | `TC40H138.vhd` | Toshiba TC40H138, 3-to-8 decoder | `TC40H138P.pdf` |
-| [TC40H139.md](../../../components/doc/TC40H139.md) | `TC40H139.vhd` | Toshiba TC40H139, dual 2-to-4 decoder | `TC40H139.PDF` |
+| [HM6116.md](../../../components/doc/HM6116.md) | `HM6116.vhd` | Hitachi HM6116, 2K × 8 SRAM | `HM6116.pdf` |
+| [TC5514.md](../../../components/doc/TC5514.md) | `TC5514.vhd` | Toshiba TC5514, 1K × 4 SRAM | `TC5514.pdf` |
+| [TC40H000F.md](../../../components/doc/TC40H000F.md) | `TC40H000F.vhd` | Toshiba TC40H000, quad 2-input NAND | `TC40H000F.pdf` |
+| [TC40H138.md](../../../components/doc/TC40H138.md) | `TC40H138.vhd` | Toshiba TC40H138, 3-to-8 decoder | `TC40H138.pdf` |
+| [TC40H139.md](../../../components/doc/TC40H139.md) | `TC40H139.vhd` | Toshiba TC40H139, dual 2-to-4 decoder | `TC40H139.pdf` |
 | [TC50H001F.md](../../../components/doc/TC50H001F.md) | `TC50H001F.vhd` | Toshiba TC50H001, hex buffer (noninverting) | `TC50H001F.pdf` |
-| [uPD4990AC.md](../../../components/doc/uPD4990AC.md) | `uPD4990AC.vhd` | NEC uPD4990A / uPD4990AC serial calendar clock | `NEC-uPD4990A-timer.pdf`, `upd4990ac.pdf` |
+| [uPD4990AC.md](../../../components/doc/uPD4990AC.md) | `uPD4990AC.vhd` | NEC uPD4990A / uPD4990AC serial calendar clock | `uPD4990AC.pdf` |
 | [LCD.md](LCD.md) | `SC882G.vhd`, `LF8082GE.vhd`, `LF8082GE_sdl.vhd`, `KEYBOARD_sdl.vhd`, `devices/pc1500/sdl/` | Sharp SC882G LCD driver and LF8082GE glass, the keyboard, and the SDL3 window | none in repo; map from the Sail emulator |
 
 ## Models without documentation yet
@@ -20,7 +20,7 @@ Documentation for the simulation board in `../sim/` and the notes on the chip mo
 These files are in `../../../components/sim/` and `../sim/` but have no document here:
 
 - `PC1500.vhd` — top-level. It has no `library`/`use` clauses, so it does not analyse on its own (this was already the case in the committed version).
-- `LH5801.vhd`, `sc613128f.vhd`, `SC613128F_pkg.vhd` — no datasheet in the repository was checked against these.
+- `LH5801.vhd`, `SC613128F.vhd`, `SC613128F_pkg.vhd` — no datasheet in the repository was checked against these.
 
 ## Testbenches
 

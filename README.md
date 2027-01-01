@@ -48,11 +48,11 @@ Other tools:
 The repository has two axes. The **kind** of file: `rtl` (synthesisable), `sim` (simulation model, not synthesisable), `tb` (testbench) and `doc` (specification and notes). The **level**: `components` (one chip each, shared by several devices) and `devices` (a whole machine or module built from components).
 
 ```
-components/               the chips
+components/               the chips (README.md is the index)
   rtl/                    synthesisable chips (LH5810, LH5801, RAMs, ROM, decoders, UART, ...)
   sim/                    simulation models of the chips, and the analog RS-232 chips
   tb/                     chip testbenches; LH5810/, TestCtrl/ and VC/ hold the LH5810 OSVVM suite
-  doc/                    LH5810 requirements, specification, test suite, datasheet; one note per chip
+  doc/                    LH5810 one note and one data sheet per chip, where they exist; the LH5810 documents
 devices/                  the machines and modules
   pc1500/  rtl/ sim/ tb/ doc/ sdl/   PC-1500 board; sdl/ is the SDL3 window
   ce155/   rtl/ sim/ tb/ doc/    CE-155 RAM module
@@ -67,6 +67,7 @@ vendor/OsvvmLibraries     OSVVM, as a submodule
 
 | Path | Contents |
 |------|----------|
+| [components/](components/README.md) | Index of the chips: models, testbenches, notes and data sheets of each one |
 | [components/rtl/](components/rtl/README.md) | One synthesisable file per chip, with `clk`, split buses (`DI`/`DO`/`DOE`) and no delays. The LH5810 here is the DUT of the regression |
 | `components/sim/` | The datasheet-level models: bidirectional buses, delays, assertions, `'X'` outputs. Includes the `real`-valued SN75188 and SN75189A |
 | `components/tb/` | `tb_chips`, `tb_hm6116`, `tb_lh5801`, `tb_rtl` and `tb_upd4990ac`, and the LH5810 verification environment (`LH5810/`, `TestCtrl/`, `VC/`) |
