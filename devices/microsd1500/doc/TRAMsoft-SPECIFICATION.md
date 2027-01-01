@@ -200,7 +200,7 @@ HW-11. The ROM must be 8 KB at 8000H to 9FFFH in ME0, and it must answer only wh
 
 HW-12. The LH5811 must be at 9000H to 900FH in ME1 and TRAMCTL at 9010H to 9013H, both repeated through 97FFH (P, decision Q2). The decoder is the one of the CE-150 (AD15 high, AD14 low, one inverter for AD13), so it needs no new part. The range 8000H to 8FFFH stays free, because the place of the Wagner memory expansion in ME1 is not known and it can overlap there. The address is one constant in the ROM, in the RTL and in the emulator, so it can change.
 
-HW-13. The module cannot be used with the `--xram` option of the emulator or `XRAM=1` of `nano`, because both put RAM at 8000H (D).
+HW-13. The module cannot be used with the `--xram` option of the emulator or `XRAM=1` of `nano1500`, because both put RAM at 8000H (D).
 
 HW-14. The ROM start routine must write fixed safe values to G (the fastest access, as in the CE-150) and 0 to MSK, so that PB7 gives no interrupt (P).
 
@@ -515,12 +515,12 @@ Each package can be tested alone. They are in the order of their dependencies.
 | W3 | ROM with the two tables, the start routine and an error for each command that does not exist yet | ROM source, built with `as5801` or `sdcc-pc1500` | T-2 and T-3 pass |
 | W4 | Commands of section 6 | ROM source | T-4 passes |
 | W5 | Commands of section 7 | ROM source | T-5 passes |
-| W6 | Two VC 1541 drives in RTL on the serial bus lines, with D64 images on the microSD card of the Tang Nano 20K (V section 9) | `pc1500/devices/vc1541/`, `nano/` | V-1 to V-8 of the drive specification pass in GHDL and on the board |
+| W6 | Two VC 1541 drives in RTL on the serial bus lines, with D64 images on the microSD card of the Tang Nano 20K (V section 9) | `pc1500/devices/vc1541/`, `nano1500/` | V-1 to V-8 of the drive specification pass in GHDL and on the board |
 | W7 | Serial bus routines and the commands of 8.1 to 8.4 | ROM source | T-6 and T-7 pass in GHDL or on the board, with W6 and W10 |
 | W8 | Commands of 8.5 and `BACKUP` | ROM source | T-8 and T-9 pass on the board, with W6 and W10 |
 | W9 | Section 9 | ROM source | T-10 passes |
 | W10 | LH5811, TRAMCTL and the module in VHDL, on the 60-pin connector (P2.2, P2.3) | `pc1500/devices/tram/rtl/TRAM.vhd`, `TRAMCTL.vhd`. Use `devices/ce158/` and `devices/ce150/` as the pattern | The register test T-1 and the glue test T-11 give the same result in GHDL and in the emulator |
-| W11 | Module in the FPGA of `nano` with the `VC1541` drives (P6). A real printer and a real drive are out of scope | `nano/rtl/` | T-5 and T-7 pass in the BASIC sessions through the bridge |
+| W11 | Module in the FPGA of `nano1500` with the `VC1541` drives (P6). A real printer and a real drive are out of scope | `nano1500/rtl/` | T-5 and T-7 pass in the BASIC sessions through the bridge |
 
 W4, W5 and W9 need only W3, so they can run at the same time. W10 needs only W1. The detailed packages P0 to P7 are in the plan of this work. W7 and W8 first run against the C drive of W2, and then against W6 and W10 in GHDL.
 

@@ -92,7 +92,7 @@ A reset clears the mode register and turns the cursor off. An MC6845 alone keeps
 
 ## Use in another machine
 
-The CP/M computer of `nano` (`nano/rtl/cpm`) has this card on its bus. Two generics of `iws_video` are for it. `ROM_ON => false` leaves the ROM out. `ASCII => true` puts ASCII shapes in the font at 27H, 5BH, 5CH, 5DH and 60H. The defaults give the card of the PC-1500.
+The CP/M computer of `nano1500` (`nano1500/rtl/cpm`) has this card on its bus. Two generics of `iws_video` are for it. `ROM_ON => false` leaves the ROM out. `ASCII => true` puts ASCII shapes in the font at 27H, 5BH, 5CH, 5DH and 60H. The defaults give the card of the PC-1500.
 
 ## Limits of the ROM
 
@@ -117,8 +117,8 @@ It emulates less than this card. It is monochrome, it has no graphics layer, no 
 | `rtl/iws_display.vhd` | Character generator: the pixels, from the addresses of the CRT controller |
 | `tb/tb_iws_video.vhd` | Bus test |
 | `tb/tb_iws_display.vhd` | Two frames of the picture |
-| `doc/iws_demo.bas` | BASIC demo program. A copy from `nano` |
+| `doc/iws_demo.bas` | BASIC demo program. A copy from `nano1500` |
 | `../../components/rtl/MC6845.vhd` | CRT controller: registers, cell addresses, cursor, HDMI sync |
 | `../../components/tb/tb_mc6845.vhd` | Test of the CRT controller: registers, whole frames, cursor modes |
 
-`nano/rtl/video/iws/` has the HDMI output of the Tang Nano 20K. `nano/tools/test_iws_display.py` checks the pixels. `pc1500/tools/iws_rtl.sh` runs the two tests. The test with the ROM on the CPU is `nano/tools/test_iws.py`.
+`nano1500/rtl/video/iws/` has the HDMI output of the Tang Nano 20K. `nano1500/tools/test_iws_display.py` checks the pixels. `pc1500/tools/iws_rtl.sh` runs the two tests. The test with the ROM on the CPU is `nano1500/tools/test_iws.py`.

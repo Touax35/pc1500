@@ -10,11 +10,11 @@ Copyright (C) 2026 Lionel Tchernatinsky
 | `components/rtl/LH5810*` | `tools/run_tests.sh`, `tools/mutation_sweep.py`, `tools/gen_traceability.py`, then the module scripts that use `LH5810_core` |
 | Another file in `components/` | `tools/pc1500_rtl.sh` and the scripts of the modules that use it |
 | `devices/NAME/` | `tools/NAME_rtl.sh` |
-| The board | `tools/pc1500_rtl.sh`, `nano/tools/test.sh 1500` |
+| The board | `tools/pc1500_rtl.sh`, `nano1500/tools/test.sh 1500` |
 | A ROM image in `lhconf/rom` | The generator of its package (see [design.md](design.md)), then the module script |
 | `sail5801/test/cases*` | Copy them into `components/tb/lht/`, then `tools/lh5801_lht.sh` |
 
-`nano` builds with these sources. A change of a port needs a change there.
+`nano1500` builds with these sources. A change of a port needs a change there.
 
 ## Release
 

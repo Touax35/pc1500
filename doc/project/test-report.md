@@ -21,14 +21,14 @@ The commands of `pc1500` use the sources of commit bd114b2, on macOS (Apple sili
 | `tools/xram_rtl.sh` | pass | |
 | `tb_chips`, `tb_hm6116` (by hand) | pass | |
 
-The commands of `nano` ran before commit bd114b2. That commit changes only comments in the VHDL files that `nano` uses.
+The commands of `nano1500` ran before commit bd114b2. That commit changes only comments in the VHDL files that `nano1500` uses.
 
 | Command | Result | Detail |
 |---|---|---|
-| `nano/tools/test.sh 1500` | pass | The picture shows `NEW0?:CHECK` |
-| `nano/tools/test_ce158.py` | pass | about 18 minutes |
-| `nano/tools/synth.sh` | pass | |
-| `make -C nano/board` | pass | Timing passes at 27 MHz. LUT4 87 %, BSRAM 44 of 46 |
+| `nano1500/tools/test.sh 1500` | pass | The picture shows `NEW0?:CHECK` |
+| `nano1500/tools/test_ce158.py` | pass | about 18 minutes |
+| `nano1500/tools/synth.sh` | pass | |
+| `make -C nano1500/board` | pass | Timing passes at 27 MHz. LUT4 87 %, BSRAM 44 of 46 |
 
 Not run: `tools/mutation_sweep.py` (the LH5810 RTL did not change since its last sweep), `tools/coherence/run.sh`, `microsd1500/tools/test_fat32.py` (long), and any test on a board.
 
@@ -46,4 +46,4 @@ Not run: `tools/mutation_sweep.py` (the LH5810 RTL did not change since its last
 ## Limits of the evidence
 
 - A simulation shows the behavior of the sources, not of a real PC-1500.
-- The synthesis checks use generic logic. Only `nano` shows the result on an FPGA.
+- The synthesis checks use generic logic. Only `nano1500` shows the result on an FPGA.

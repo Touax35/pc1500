@@ -11,7 +11,7 @@ The column "Verified by" names the evidence. "none" means that no test in this r
 
 ## Scope
 
-`pc1500` holds VHDL models of the chips of the Sharp PC-1500, of its board and of modules that plug into it. It does not hold the CPU core (repository `cpu5801`), the CPU reference model (`sail5801`), the ROM of the microSD interface (`microsd1500`) or an FPGA project (`nano`).
+`pc1500` holds VHDL models of the chips of the Sharp PC-1500, of its board and of modules that plug into it. It does not hold the CPU core (repository `cpu5801`), the CPU reference model (`sail5801`), the ROM of the microSD interface (`microsd1500`) or an FPGA project (`nano1500`).
 
 ## Sources
 
@@ -35,7 +35,7 @@ The column "Verified by" names the evidence. "none" means that no test in this r
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| BRD-01 | The PC-1500 board must run the system ROM from reset to the message `NEW0?:CHECK`. | manual: `nano/tools/test.sh 1500` |
+| BRD-01 | The PC-1500 board must run the system ROM from reset to the message `NEW0?:CHECK`. | manual: `nano1500/tools/test.sh 1500` |
 | BRD-02 | The bus accesses of the simulation board must agree with the Sail model. | manual: `tools/coherence/run.sh`, with fixes that are not all in the repository |
 | XRM-01 | `pc1500_xram` must answer in 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH of ME0, and nowhere else. | `tools/xram_rtl.sh` |
 | E155-01 | The CE-155 RTL must give the same bus values as its model, for banks 0 to 3. | `tools/ce155_rtl.sh` |

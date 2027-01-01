@@ -21,7 +21,7 @@ It works with a CE-150 and a CE-158. It does not work with the TRAMsoft module o
 | ROM: the `P` (program module) and `V` (variables) forms of `DSAVE`, `DLOAD` and `DVERIFY` | not done |
 | ROM: data files (`OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS`, `DSHOW$`) | not done |
 | RTL | done: `rtl/microsd1500.vhd`, checked in GHDL and Yosys |
-| Plugged into `nano/rtl/pc1500_emu.vhd` (generic `MICROSD_ON`) | done |
+| Plugged into `nano1500/rtl/pc1500_emu.vhd` (generic `MICROSD_ON`) | done |
 | Test with a real card on the board | not done |
 
 ## Files
@@ -72,4 +72,4 @@ Run the second command from the workspace directory.
 
 ## On the Tang Nano 20K
 
-The card slot of the board is on pins 81 to 85 (`nano/board/nano.cst`): CS (DAT3) 81, MOSI (CMD) 82, SCLK 83, MISO (DAT0) 84.
+The card slot of the board is on pins 81 to 85 (`nano1500/board/nano.cst`): CS (DAT3) 81, MOSI (CMD) 82, SCLK 83, MISO (DAT0) 84.

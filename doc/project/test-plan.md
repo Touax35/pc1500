@@ -33,9 +33,9 @@ In other repositories, which use this one:
 | Command | Covers |
 |---|---|
 | `microsd1500/tools/test_fat32.py` | microSD ROM on the CPU with a card model (long) |
-| `nano/tools/test.sh 1500` | The board boots to `NEW0?:CHECK` |
-| `nano/tools/test_ce158.py` | BASIC sessions with the CE-158, compared with Sail |
-| `nano/tools/synth.sh`, `make -C nano/board` | The FPGA build and its timing |
+| `nano1500/tools/test.sh 1500` | The board boots to `NEW0?:CHECK` |
+| `nano1500/tools/test_ce158.py` | BASIC sessions with the CE-158, compared with Sail |
+| `nano1500/tools/synth.sh`, `make -C nano1500/board` | The FPGA build and its timing |
 
 ## Run by hand
 

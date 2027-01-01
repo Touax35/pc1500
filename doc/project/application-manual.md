@@ -3,7 +3,7 @@
 SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky
 
-This manual is for a person who uses a chip or a module of this repository in another design. The repository `nano` does this.
+This manual is for a person who uses a chip or a module of this repository in another design. The repository `nano1500` does this.
 
 ## Rules
 
@@ -38,7 +38,7 @@ Connect the module to the `MOD_*` ports:
 
 With more than one module, give `MOD_DI` the OR of the data of the modules that drive, and `MOD_DIE` the OR of their `DOE`. Do not connect two modules that use the same addresses. [specification.md](specification.md) has the address maps.
 
-`nano/rtl/pc1500_emu.vhd` is a complete example with all the modules.
+`nano1500/rtl/pc1500_emu.vhd` is a complete example with all the modules.
 
 ## Write a new module
 

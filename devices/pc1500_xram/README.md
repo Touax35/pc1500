@@ -37,7 +37,7 @@ The total is 42 KB. These areas stay on the board: the user RAM at 4000H-47FFH (
 | `DI` | `MOD_DO` (the board data bus) |
 | `DO`, `DOE` | `MOD_DI`, `MOD_DIE` |
 
-The connector of the board has no S1 to S5 lines, so the device decodes 4800H-6FFFH from `AD`. `nano/rtl/pc1500_xram_emu.vhd` shows the connection.
+The connector of the board has no S1 to S5 lines, so the device decodes 4800H-6FFFH from `AD`. `nano1500/rtl/pc1500_xram_emu.vhd` shows the connection.
 
 ## S0_SHADOW
 
@@ -64,8 +64,8 @@ The RAM can start with a program in it. The generic `INIT_FILE` names a file. Th
 
    | Tool | How |
    |---|---|
-   | `nano/tools/synth.sh` | `XRAM=1 XRAM_INIT=/abs/path/forthsh.hex tools/synth.sh` |
-   | `nano/tools/test.sh` | `XRAM=1 XRAM_INIT=/abs/path/forthsh.hex tools/test.sh 1500` |
+   | `nano1500/tools/synth.sh` | `XRAM=1 XRAM_INIT=/abs/path/forthsh.hex tools/synth.sh` |
+   | `nano1500/tools/test.sh` | `XRAM=1 XRAM_INIT=/abs/path/forthsh.hex tools/test.sh 1500` |
    | GHDL by hand | `-gINIT_FILE=/abs/path/forthsh.hex` (testbench), `-gXRAM_INIT=...` (`nano_top`) |
 
 4. Load the bitstream. The file is not needed at run time: the bytes are in the bitstream.

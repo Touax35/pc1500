@@ -15,7 +15,7 @@ use ieee.numeric_std.all;
 
 entity microsd1500 is
     generic (
-        ROM_ON  : boolean := true                      -- false: no ROM (nano/rtl/cpm, ME0 is all RAM)
+        ROM_ON  : boolean := true                      -- false: no ROM (nano1500/rtl/cpm, ME0 is all RAM)
     );
     port (
         clk     : in  std_logic;

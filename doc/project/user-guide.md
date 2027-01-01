@@ -20,7 +20,7 @@ Close the window to stop. You need GHDL with the LLVM or GCC back end.
 
 After a start the machine shows `NEW0?:CHECK`. Press ON, then DEL, then type `NEW0`.
 
-The simulation is much slower than the real machine. For daily work use the emulator of `sail5801`, or the FPGA board of `nano`.
+The simulation is much slower than the real machine. For daily work use the emulator of `sail5801`, or the FPGA board of `nano1500`.
 
 The keys and the display are described in [LCD.md](../../devices/pc1500/doc/LCD.md). The serial line of the CE-158 is described in [devices/ce158](../../devices/ce158/README.md).
 

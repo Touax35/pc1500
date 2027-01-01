@@ -13,7 +13,7 @@ Copyright (C) 2026 Lionel Tchernatinsky
  components/ (chips) ----------> devices/pc1500 (board) <-- MOD_* --> ce150, ce155, ce158,
      LH5810, RAM, ROM, LCD, ...                                       microsd1500, pc1500_xram
                                      |
-                          nano (FPGA project, other repository)
+                          nano1500 (FPGA project, other repository)
 ```
 
 ## Organization

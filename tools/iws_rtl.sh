@@ -3,8 +3,8 @@
 # Checks the MC6845 (components/rtl/) and the IWS Video Interface RTL in
 # devices/iws/rtl/, which uses it: both testbenches in simulation, then GHDL --synth and Yosys
 # "check -assert" (no latch, no multiple driver, no tri-state). The ROM on the
-# CPU is tested by ../nano/tools/test_iws.py (a long run), and the pixels by
-# ../nano/tools/test_iws_display.py.
+# CPU is tested by ../nano1500/tools/test_iws.py (a long run), and the pixels by
+# ../nano1500/tools/test_iws_display.py.
 # usage: tools/iws_rtl.sh     environment: GHDL, BUILD (default build/iws_rtl)
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

@@ -23,7 +23,7 @@ This page lists what the RTL of the CE-150 (`devices/ce150/rtl`) assumes, and ho
 | PB0, PB1 | Pen mechanism signals | read, protocol open |
 | PB2 | Sensor read only by the homing test at A66FH. Modeled as the home sensor of motor A: 1 when X < 4 | inferred. The real meaning (color detection in the pin table) may differ |
 | PB6 | Low battery. The ROM test at A600H reads it 4 times. 3 or more reads of 1 mean low battery (sets 79F1H, error 80). So 0 = battery good | observed in a GHDL run |
-| PB7 | Paper feed key. 10K pull-down to ground, the key connects the pin to the supply: 0 when released, 1 when pressed. A rising edge sets IF1 of the LH5811. The INT output goes to the IRQ input of the LH5810 of the PC-1500 | read (Sharp service manual CE-150, circuit diagram, page 11). `CE150.vhd` has this polarity (input `FEED_KEY`, pressed = 1). `LH5810_core` sets IF1 on the rising edge. In `nano`, `INT_O` goes to the IRQ pin of the LH5810 of the PC-1500, as on the schematic. The ROM reads PB7 only through bit 5 of MSK (A734H). A test with the opposite polarity in the Sail model made the ROM feed paper without a key |
+| PB7 | Paper feed key. 10K pull-down to ground, the key connects the pin to the supply: 0 when released, 1 when pressed. A rising edge sets IF1 of the LH5811. The INT output goes to the IRQ input of the LH5810 of the PC-1500 | read (Sharp service manual CE-150, circuit diagram, page 11). `CE150.vhd` has this polarity (input `FEED_KEY`, pressed = 1). `LH5810_core` sets IF1 on the rising edge. In `nano1500`, `INT_O` goes to the IRQ pin of the LH5810 of the PC-1500, as on the schematic. The ROM reads PB7 only through bit 5 of MSK (A734H). A test with the opposite polarity in the Sail model made the ROM feed paper without a key |
 | PA1-PA2 | Remote 0 relay | read |
 | PA3-PA4 | Remote 1 relay | read |
 | PA5 | PRINT switch. 10K pull-down to ground, the switch connects it to the supply through 10K in position P: 1 in position P, 0 on the dot side. On the dot side the manual calculation is not printed. LPRINT, LLIST and LINE print in both positions | read (same page). The Sail model and the RTL (input `PRINT_SW`, host byte A2 or A3) have it |
@@ -66,7 +66,7 @@ Board with this CE-150 (ROM and LH5811 only), `CE-150_1.ROM`, 10.4 MHz, `NEW0` t
 | 0 budget | done: `nano_top` with the stub needs 4303 LUT4, 1672 ALU and 28 of 46 BSRAM (Yosys `synth_gowin`, CE-158, CE-155 and CE-150 in). The baseline without the CE-150 was not measured again |
 | 0 protocol of the pen | open. The `lhdump` listing is hard to follow. ERROR 78 comes first |
 | 0 CMT IN | done: PB2 of the PC-1500 LH5810, SD1 high. `PC1500_core` needs no change, and `pc1500_emu` already ties `CMT_IN` high |
-| 1 ROM and I/O chip | done: `tools/ce150_rtl.sh` (10 checks, synthesis clean). `nano/tools/test.sh 1500` still shows `NEW0?:CHECK` |
+| 1 ROM and I/O chip | done: `tools/ce150_rtl.sh` (10 checks, synthesis clean). `nano1500/tools/test.sh 1500` still shows `NEW0?:CHECK` |
 | 2 plotter | `CE150_plotter` done and unit tested (8 checks). Step events are ports of `CE150` (X_POS, Y_POS, X_STEP, X_DIR, Y_STEP, Y_DIR). Pen up and down, color and paper feed answers are not modeled yet |
 | 3 link and paper | done: `CE150_link`, `nano_paper`, format in `CE150_link.md`. Pen from the PB0 and PB1 pulses, color from the revolver model of `CE150_plotter` (the first version snooped the write to 79F3H, removed). GHDL `LPRINT "A"` gives 23 packets and an upright A |
 | 4 cassette | RTL, link packets and `ce150tape.py` done and unit tested. ROM round trip: see below |

@@ -52,7 +52,7 @@ entity SC882G is
         CE  : in  std_logic;                       -- chip enable, active low
         B   : in  std_logic_vector(8 downto 1);    -- address pins, see RAM map
         -- Not a chip pin: a second, read-only port to the display RAM, for a host that shows the
-        -- picture (nano/). RD_B has the same meaning as B. RD_Q is the word, with no latency.
+        -- picture (nano1500/). RD_B has the same meaning as B. RD_Q is the word, with no latency.
         RD_B : in  std_logic_vector(8 downto 1) := (others => '0');
         RD_Q : out std_logic_vector(4 downto 1)
     );

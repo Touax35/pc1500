@@ -37,7 +37,7 @@ tools/ce155_rtl.sh --wave    # also write build/ce155_rtl/tb_ce155_rtl.ghw
 
 - **Clock.** The RTL has a new port `clk`. The write of the RAM is synchronous (see `../../components/rtl/HM6116.vhd`).
 - **Data bus.** `CE155_core` splits `D` into `DI` (write data), `DO` (read data) and `DOE` (`'1'` means that a bank drives the bus). `CE155` puts the real bidirectional pin `D` around it.
-- **Block RAM.** `CE155_core` has the generic `REG_READ`. When it is true, the read is registered and the RAM maps to block RAM. `nano` uses it.
+- **Block RAM.** `CE155_core` has the generic `REG_READ`. When it is true, the read is registered and the RAM maps to block RAM. `nano1500` uses it.
 - **Two banks at the same time.** The model gives `'X'` on the bus. The RTL gives the OR of the data of the two banks. The testbench does not test this case.
 
 ## Memory map

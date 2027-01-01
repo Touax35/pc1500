@@ -23,7 +23,7 @@ entity iws_video is
     generic (
         H_BACK    : positive := 220;                   -- back porch of the HDMI mode, see MC6845
         BLINK_BIT : natural range 0 to 3 := 3;
-        ROM_ON    : boolean := true;                   -- false: no ROM (nano/rtl/cpm, ME0 is all RAM)
+        ROM_ON    : boolean := true;                   -- false: no ROM (nano1500/rtl/cpm, ME0 is all RAM)
         ASCII     : boolean := false                   -- true: ASCII shapes for ' [ \ ] and ` in the font
     );
     port (

@@ -8,11 +8,11 @@ The Sharp CE-150 is the color graphic printer with the built-in cassette interfa
 |---|---|
 | ROM at A000H-BFFFH (ME0, PV low) | done |
 | LH5811 at B000H (ME1) | done |
-| Plugged into `nano/rtl/pc1500_emu.vhd` (generic `CE150_ON`) | done |
+| Plugged into `nano1500/rtl/pc1500_emu.vhd` (generic `CE150_ON`) | done |
 | Plotter model (steppers, home sensor on PB2) | done, unit tested |
-| Pen tracking, color revolver in `CE150_plotter` (no snoop), packet link `CE150_link`, paper window `nano/host/nano_paper` | done. Verified in GHDL: `COLOR 1`, `2`, `3` each with `LPRINT "A"` draw an upright blue, green and red A (`doc/example_colors.svg`) |
+| Pen tracking, color revolver in `CE150_plotter` (no snoop), packet link `CE150_link`, paper window `nano1500/host/nano_paper` | done. Verified in GHDL: `COLOR 1`, `2`, `3` each with `LPRINT "A"` draw an upright blue, green and red A (`doc/example_colors.svg`) |
 | Paper feed and pen-change answers of the mechanics | not modeled (the ROM did not need them for `LPRINT "A"`) |
-| Cassette: relays, demodulator, encoder (`CE150_cmt`), host tool `nano/tools/ce150tape.py` | RTL and host tests pass. ROM round trip in GHDL: see the doc |
+| Cassette: relays, demodulator, encoder (`CE150_cmt`), host tool `nano1500/tools/ce150tape.py` | RTL and host tests pass. ROM round trip in GHDL: see the doc |
 | Sail reference | done: `sail5801 --ce150` (`src/c/ce150.c`): printer and cassette (`CSAVE`, `CLOAD`, tape file and WAV file). The CE-150 ROM times the cassette with PB2 and with the CL1 clock input (the serial clock looped back, MSK bit 7), see `sail5801/README.md` |
 
 With the stub, `LPRINT` still waits for a printer that never answers. The plotter model is the next step.

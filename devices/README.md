@@ -45,12 +45,12 @@ The contents of these files are the same as the originals, byte for byte. Change
 | `pc1500/doc/manual/PC1500_Schematics.pdf` | `manuals/pc1500/Schematics.pdf` |
 | `pc1500/doc/manual/PC1500_Service_Manual.pdf` | `manuals/pc1500/Sharp_PC-1500_Service_Manual.pdf` |
 | `pc1500/doc/manual/PC1500_Service_Manual.md` | `manuals/pc1500/Sharp_PC-1500_Service_Manual.md` |
-| `iws/doc/iws_demo.bas` | `../nano/doc/iws_demo.bas` |
+| `iws/doc/iws_demo.bas` | `../nano1500/doc/iws_demo.bas` |
 
 ## Files that stay elsewhere
 
 - The photographs of the schematics are in `../manuals/`.
 - The ROM images are in `lhconf/rom/`, and the source of the microSD ROM is in the repository `microsd1500`.
-- The host programs and the FPGA build are in `nano`. The models of the Sail emulator are in `sail5801/src/c/`.
+- The host programs and the FPGA build are in `nano1500`. The models of the Sail emulator are in `sail5801/src/c/`.
 - The user manuals of the PC-1500, PC-1500A and PC-2 are in `www.pc1500.com/docs/`. They are large and do not describe the hardware.
 - The TRAMsoft 32 KB RAM/ROM module has a manual in `TRAMsoft/`, but no model.

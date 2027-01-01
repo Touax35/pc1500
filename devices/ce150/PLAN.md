@@ -1,8 +1,8 @@
-# Plan: the CE-150 inside the FPGA of `nano`
+# Plan: the CE-150 inside the FPGA of `nano1500`
 
 ## Context
 
-The `nano` board runs a PC-1500 in the Tang Nano 20K, with a CE-158 (serial) and a CE-155 (RAM) on its 60-pin connector. The CE-150 is missing. It is the color graphic printer with the built-in cassette interface, the most common PC-1500 peripheral. Without it, `LPRINT`, `LLIST`, `GRAPH`, `LINE`, `COLOR`, `CSAVE`, `CLOAD` and `PRINT#` do not work.
+The `nano1500` board runs a PC-1500 in the Tang Nano 20K, with a CE-158 (serial) and a CE-155 (RAM) on its 60-pin connector. The CE-150 is missing. It is the color graphic printer with the built-in cassette interface, the most common PC-1500 peripheral. Without it, `LPRINT`, `LLIST`, `GRAPH`, `LINE`, `COLOR`, `CSAVE`, `CLOAD` and `PRINT#` do not work.
 
 Decisions made with the user:
 - Printer output: a live paper window on the host, plus SVG and PNG files.
@@ -38,7 +38,7 @@ Entry points of the ROM that the tests use: color A519H, motor off A769H, print 
 ## Architecture
 
 ```
-PC-1500 core (PC1500_core)            nano/rtl/pc1500_emu.vhd
+PC-1500 core (PC1500_core)            nano1500/rtl/pc1500_emu.vhd
   60-pin bus  ----------------------+---------------+---------------+
   CMT_OUT (SD0, FX/FY) ----+        |               |               |
   PB2 (CMT IN) <---+       |      CE-158           CE-155          CE-150  (new, CE150_ON)
@@ -76,20 +76,20 @@ Do not copy chips. Use `components/rtl/LH5810.vhd` and the shared ROM style.
 
 One byte tag with the length, then the payload. FPGA to host: `P` plot event (pen, color, delta or absolute X and Y), `T` tape-out bytes, `R` relay and sensor state change. Host to FPGA: `t` tape-in bytes, `k` paper feed key, `b` battery flag. Plot events are sent only when the direction, the pen or the color changes, or after a step limit, so a worst case stays under 400 B/s. The tape rate is about 100 to 130 B/s (measure it in phase 4).
 
-### Host side, in `nano/host/` and `nano/tools/`
+### Host side, in `nano1500/host/` and `nano1500/tools/`
 
 - `nano_paper` (C, SDL3, like `nano_view.c`): reads the aux PTY, draws the paper (scrolling, 4 pen colors, text and graphics), saves SVG and PNG on a key.
 - `ce150tape.py`: aux stream to and from `.wav` (FSK at the audio rate of the CE-152) and raw tape files. It can play a `.wav` into the PC-1500 and record `CSAVE` to a `.wav`. It starts and stops with the relay state.
-- Keep the rule of `CLAUDE.md`: `nano` copies `kvm1500_top.vhd`. If the aux framing needs a bridge change, change `kvm1500` and then the copy `nano/rtl/nano_top.vhd`.
+- Keep the rule of `CLAUDE.md`: `nano1500` copies `kvm1500_top.vhd`. If the aux framing needs a bridge change, change `kvm1500` and then the copy `nano1500/rtl/nano_top.vhd`.
 
-### Changes to `nano`
+### Changes to `nano1500`
 
-- `nano/rtl/pc1500_emu.vhd`: generic `CE150_ON`. Add `d150`/`oe150` to the `mod_di` OR. Make `ce_int` a wired-OR of the CE-158 and CE-150 INT outputs, and feed the line back to both `INT_I`. Connect `CMT_OUT`, drive `pb_i(2)` from the tape encoder, tie SD1 high. Connect the aux channel `c2_*` to `CE150_link` (loopback stays when `CE150_ON` is false).
-- `nano/rtl/nano_top.vhd`: generic `CE150_ON`.
-- `nano/tools/synth.sh`: variable `CE150=1` (default 1), like `CE158` and `CE155`. Not with `XRAM=1`.
-- `nano/tools/test.sh`: pass the ROM and the generic.
+- `nano1500/rtl/pc1500_emu.vhd`: generic `CE150_ON`. Add `d150`/`oe150` to the `mod_di` OR. Make `ce_int` a wired-OR of the CE-158 and CE-150 INT outputs, and feed the line back to both `INT_I`. Connect `CMT_OUT`, drive `pb_i(2)` from the tape encoder, tie SD1 high. Connect the aux channel `c2_*` to `CE150_link` (loopback stays when `CE150_ON` is false).
+- `nano1500/rtl/nano_top.vhd`: generic `CE150_ON`.
+- `nano1500/tools/synth.sh`: variable `CE150=1` (default 1), like `CE158` and `CE155`. Not with `XRAM=1`.
+- `nano1500/tools/test.sh`: pass the ROM and the generic.
 - `nano.sh`: start `nano_paper` and `ce150tape.py` as options (`--paper`, `--tape FILE`).
-- Update `CLAUDE.md` (new row in the facts section, the CE-150 ROM and entry points), `nano/README.md`, `pc1500/README.md`, `docs/features.md`, `docs/reference.md`, `lhconf/rom/README.md` (who reads the CE-150 ROM now). Follow `SimpleEnglish`.
+- Update `CLAUDE.md` (new row in the facts section, the CE-150 ROM and entry points), `nano1500/README.md`, `pc1500/README.md`, `docs/features.md`, `docs/reference.md`, `lhconf/rom/README.md` (who reads the CE-150 ROM now). Follow `SimpleEnglish`.
 
 ## Phases
 
@@ -108,16 +108,16 @@ One byte tag with the length, then the payload. FPGA to host: `P` plot event (pe
 4. Cassette.
    - Demodulator and encoder in a loop in the testbench: `CSAVE "X"` then `CLOAD "X"` must give the same program. Check the header, the 2 stop bits and the checksum bytes. Then the tape tool with `.wav` files, remote relay start and stop.
 5. Integration and hardware.
-   - Build the bitstream, with seeds if place and route fails (the notes in `nano/README.md` apply: seed 1 failed before). Run `hw_ce150.py` on the board. Check the CE-158 `TERMINAL` and `LPRINT` still work with both modules in.
+   - Build the bitstream, with seeds if place and route fails (the notes in `nano1500/README.md` apply: seed 1 failed before). Run `hw_ce150.py` on the board. Check the CE-158 `TERMINAL` and `LPRINT` still work with both modules in.
 6. Optional: Sail reference.
-   - Add the LH5810 serial block, the CE-150 ROM, B000H registers and a plot and tape log to `sail5801` (`--ce150`). Then compare VHDL and Sail in lockstep sessions like `nano/tools/test_ce158.py`. Only after phases 1 to 5 work. Sail is the source of truth for the CPU only, so this is a cross-check.
+   - Add the LH5810 serial block, the CE-150 ROM, B000H registers and a plot and tape log to `sail5801` (`--ce150`). Then compare VHDL and Sail in lockstep sessions like `nano1500/tools/test_ce158.py`. Only after phases 1 to 5 work. Sail is the source of truth for the CPU only, so this is a cross-check.
 
 ## Verification
 
 - `pc1500/tools/ce150_rtl.sh` (new, modeled on `ce158_rtl.sh`): bus tests, unit tests, then GHDL `--synth` and Yosys `check -assert` (no latch, no tri-state).
-- `nano/tools/test_ce150.py` (new, modeled on `test_ce158.py`), with `CE-150_1.ROM`: `LPRINT "HELLO"`, `LLIST`, `GRAPH`, `LINE`, `COLOR 1` to `COLOR 3`, `CSAVE` then `CLOAD`. Compare the plot events with a rendering of the expected text and lines.
-- Regression: `nano/tools/test.sh 1500` still shows `NEW0?:CHECK`. `tools/test_ce158.py` still passes with the CE-150 in. `pc1500/tools/run_tests.sh` and `pc1500_rtl.sh` still pass.
-- Board: `hw_ce150.py` prints on the paper window and round-trips a tape file. Record the LUT4 and BSRAM use and the seed in `nano/README.md`.
+- `nano1500/tools/test_ce150.py` (new, modeled on `test_ce158.py`), with `CE-150_1.ROM`: `LPRINT "HELLO"`, `LLIST`, `GRAPH`, `LINE`, `COLOR 1` to `COLOR 3`, `CSAVE` then `CLOAD`. Compare the plot events with a rendering of the expected text and lines.
+- Regression: `nano1500/tools/test.sh 1500` still shows `NEW0?:CHECK`. `tools/test_ce158.py` still passes with the CE-150 in. `pc1500/tools/run_tests.sh` and `pc1500_rtl.sh` still pass.
+- Board: `hw_ce150.py` prints on the paper window and round-trips a tape file. Record the LUT4 and BSRAM use and the seed in `nano1500/README.md`.
 
 ## Risks and open points
 

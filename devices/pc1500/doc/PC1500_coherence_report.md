@@ -124,7 +124,7 @@ The board connects the LH5810 input PΦ to pOS, with the comment "TODO: confirm 
 
 The fix `pphi` ties PΦ to '0'. In the first runs the fix had no visible effect when `posphase` was applied. The LH5810 samples PΦ on the rising edges of ΦOS. With pOS on both pins, that sample is always '1', so the LH5810 never detects a falling edge. The fix is still necessary, because the hardware has PΦ at GND.
 
-The FPGA build of `nano` showed the fault. There the LH5810 samples pOS as data on an edge of pOS, which is a race. Some samples are '0', so OPC takes the bus value at random. The RTC lines on PC0-PC5 then get random values, and `TIME` prints wrong digits and does not count. Both board files now tie PΦ to '0'.
+The FPGA build of `nano1500` showed the fault. There the LH5810 samples pOS as data on an edge of pOS, which is a race. Some samples are '0', so OPC takes the bus value at random. The RTC lines on PC0-PC5 then get random values, and `TIME` prints wrong digits and does not count. Both board files now tie PΦ to '0'.
 
 ### F5. Open bus
 

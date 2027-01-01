@@ -1,6 +1,6 @@
 # CE-150 link: the aux stream
 
-The CE-150 in the FPGA talks to the host on the aux channel of the KVM1500 bridge. On the host it is the file `<dir>/aux` of `kvm1500d.py`. The bridge moves 32 bytes each way in each 50 ms cycle (640 B/s). The link is `rtl/CE150_link.vhd`. The host end is `nano/host/nano_paper.c`.
+The CE-150 in the FPGA talks to the host on the aux channel of the KVM1500 bridge. On the host it is the file `<dir>/aux` of `kvm1500d.py`. The bridge moves 32 bytes each way in each 50 ms cycle (640 B/s). The link is `rtl/CE150_link.vhd`. The host end is `nano1500/host/nano_paper.c`.
 
 ## FPGA to host: plotter packet, 3 bytes
 
@@ -46,7 +46,7 @@ Single bytes:
 
 Other bytes are ignored. Test: `nano_paper --send A1`. The window of `nano_paper` sends A1 and A0 while the mouse is on FEED, and A2 or A3 when the PRINT switch is clicked. With the hub (`ce150tape.py`), the hub forwards those bytes from its paper PTY to the aux PTY.
 
-With the tape, one process must own the aux PTY, because two readers would split the stream. `nano/tools/ce150tape.py` reads it, passes the plot packets on to `nano_paper` through a second PTY (`<dir>/paper`), and does the tape.
+With the tape, one process must own the aux PTY, because two readers would split the stream. `nano1500/tools/ce150tape.py` reads it, passes the plot packets on to `nano_paper` through a second PTY (`<dir>/paper`), and does the tape.
 
 ## How the pen and the color are known
 
@@ -60,5 +60,5 @@ With the tape, one process must own the aux PTY, because two readers would split
 
 - `tb/tb_ce150_link.vhd`: checks of the packet bytes, the saturation, the flush on a pen change, the corners, the queue and the host bytes.
 - `tb/tb_ce150_cmt.vhd`: 11 checks of the relays, the demodulator against the real `LH5810_core` (F = 63H, G = 17H), and the encoder through a second demodulator.
-- `nano/tools/test_tape.py`: bytes to `.wav` and back, the packets, the play feed.
-- `nano/tools/test_paper.py`: packets to `nano_paper`, the paths of the SVG and the PNG.
+- `nano1500/tools/test_tape.py`: bytes to `.wav` and back, the packets, the play feed.
+- `nano1500/tools/test_paper.py`: packets to `nano_paper`, the paths of the SVG and the PNG.

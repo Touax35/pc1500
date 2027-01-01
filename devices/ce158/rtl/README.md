@@ -6,7 +6,7 @@ Compile these files into their own library, for example `ce158`. Do not compile 
 
 ## RS232_STREAM
 
-`RS232_STREAM.vhd` is the far end of the RS-232 cable as two byte streams, for an FPGA. It is the synthesisable version of `../host/RS232_PTY.vhd`. It takes the baud rate and the format from `MON_UARTCLK` and `MON_UART_CR`, so it follows `SETCOM`. The `nano` repository uses it.
+`RS232_STREAM.vhd` is the far end of the RS-232 cable as two byte streams, for an FPGA. It is the synthesisable version of `../host/RS232_PTY.vhd`. It takes the baud rate and the format from `MON_UARTCLK` and `MON_UART_CR`, so it follows `SETCOM`. The `nano1500` repository uses it.
 
 ## Verify
 

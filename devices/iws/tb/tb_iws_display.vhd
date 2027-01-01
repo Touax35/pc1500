@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Frames of the IWS video: iws_video filled over its bus, iws_display, one PPM
--- file a frame (iws_80.ppm, iws_40.ppm) in the run directory. nano/tools/test_iws_display.py
+-- file a frame (iws_80.ppm, iws_40.ppm) in the run directory. nano1500/tools/test_iws_display.py
 -- checks the pixels.
 library ieee;
 use ieee.std_logic_1164.all;

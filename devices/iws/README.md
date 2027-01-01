@@ -12,15 +12,15 @@ The IWS Video Interface (Ing. Büro W. Speidel, 1985) shows a text screen of 80 
 | `tb/tb_iws_video.vhd` | Bus test |
 | `tb/tb_iws_display.vhd` | Writes two frames of the picture to files |
 | `doc/SPECIFICATION.md` | The hardware specification |
-| `doc/iws_demo.bas` | BASIC demo program. A copy of the file in `nano/doc/` |
+| `doc/iws_demo.bas` | BASIC demo program. A copy of the file in `nano1500/doc/` |
 | `doc/manual/` | The manual of the card, its correction sheet, an English translation and notes |
 
-`nano` builds the card from these files and adds the HDMI output of the Tang Nano 20K (`nano/rtl/video/iws/iws_hdmi.vhd`). That output uses parts of the Gowin FPGA, so it is not here.
+`nano1500` builds the card from these files and adds the HDMI output of the Tang Nano 20K (`nano1500/rtl/video/iws/iws_hdmi.vhd`). That output uses parts of the Gowin FPGA, so it is not here.
 
 ## Verify
 
 | Command | What it does |
 |---|---|
 | `tools/iws_rtl.sh` | The bus test and the test of the MC6845, then synthesis checks of `MC6845`, `iws_video` and `iws_display` |
-| `tools/test_iws_display.py` in `nano` | Compares each pixel of the two frames with a model |
-| `tools/test_iws.py` in `nano` | A BASIC session with the ROM of the card. A long run |
+| `tools/test_iws_display.py` in `nano1500` | Compares each pixel of the two frames with a model |
+| `tools/test_iws.py` in `nano1500` | A BASIC session with the ROM of the card. A long run |
