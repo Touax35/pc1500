@@ -11,7 +11,7 @@ The IWS Video Interface (Ing. Büro W. Speidel, Göppingen, 1985) shows a text s
 | manual | IWS manual and its correction sheet (archive.org items `iws-manual` and `iws-manual-correction`). The page numbers are PDF pages. |
 | PockEmul | PockEmul 2.11.0 (`pockemul.com`), device `iwsvideo`, read from the compiled program. It has the same ROM and font. |
 
-The ROM and the font are in `lhconf/rom/iws/`. The manual is copyrighted and is not in any repository.
+The ROM and the font are in `lhconf/rom/iws/`. The manual, its correction sheet and an English translation are in [manual/](manual/). They are copyrighted and not covered by the GPL (see `NOTICE.md`).
 
 ## Memory map
 

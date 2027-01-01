@@ -14,6 +14,7 @@ PC1500 is licensed under the **GNU General Public License, version 3 or later** 
 | `components/doc/lh5810.pdf` | Sharp documentation, reference only | Not covered by the GPL; the rights stay with their owners |
 | `datasheets/` | Data sheets of the chip makers, and transcriptions of Sharp manuals (`*.md`) | Not covered by the GPL; the rights stay with their owners |
 | `manuals/` | Sharp and Tandy (TRS-80) manuals, schematics and photographs | Not covered by the GPL; the rights stay with their owners |
+| `devices/iws/doc/manual/` | Manual of the IWS Video Interface (1985, W. Speidel), its correction sheet, an English translation and notes on it | Not covered by the GPL; the rights stay with their owners |
 | `devices/PC-1600_Accessories 1.pdf` | Third-party documentation | Not covered by the GPL; the rights stay with their owners |
 | `devices/microsd1500/doc/TRAMsoft-Parallel-Floppy-Interface_*` | TRAMsoft manuals, and their English translations (`*.en.md`) | Not covered by the GPL; the rights stay with their owners |
 | ROM contents in `components/rtl/SC613128F_pkg.vhd` (PC-1500), `components/sim/SC613128A07_pkg.vhd` (CE-158) and `devices/ce150/rtl/CE150_rom_pkg.vhd` (CE-150) | ROMs of Sharp, converted to VHDL by the scripts in `tools/`. The CE-150 image has two delay loops shortened | The GPL covers the VHDL text around the bytes, not the ROM contents. The rights stay with their owner |
