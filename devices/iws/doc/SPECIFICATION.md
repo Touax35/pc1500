@@ -117,8 +117,10 @@ It emulates less than this card. It is monochrome, it has no graphics layer, no 
 | `rtl/iws_display.vhd` | Character generator: the pixels, from the addresses of the CRT controller |
 | `tb/tb_iws_video.vhd` | Bus test |
 | `tb/tb_iws_display.vhd` | Two frames of the picture |
+| `tb/tb_iws_crtc.vhd` | Frames for the register values of a script |
+| `doc/CRTC.md`, `doc/crtc_demo.bas` | How a program uses the CRT controller, with a demo |
 | `doc/iws_demo.bas` | BASIC demo program. A copy from `nano1500` |
 | `../../components/rtl/MC6845.vhd` | CRT controller: registers, cell addresses, cursor, HDMI sync |
 | `../../components/tb/tb_mc6845.vhd` | Test of the CRT controller: registers, whole frames, cursor modes |
 
-`nano1500/rtl/video/iws/` has the HDMI output of the Tang Nano 20K. `nano1500/tools/test_iws_display.py` checks the pixels. `pc1500/tools/iws_rtl.sh` runs the two tests. The test with the ROM on the CPU is `nano1500/tools/test_iws.py`.
+`nano1500/rtl/video/iws/` has the HDMI output of the Tang Nano 20K. `nano1500/tools/test_iws_display.py` and `test_iws_crtc.py` check the pixels. `pc1500/tools/iws_rtl.sh` runs the two tests. The test with the ROM on the CPU is `nano1500/tools/test_iws.py`.
