@@ -28,7 +28,9 @@ PC4 of the LH5810 is the input `plain`. A reset clears it.
 | PC4 | Commands | Used by |
 |---|---|---|
 | 0 | CMD17 and CMD24 go to the image files | CP/M, which does not know the switch |
-| 1 | All commands go to the card unchanged | The ROM of `microsd1500`, which reads FAT32 itself |
+| 1 | All commands go to the card unchanged | The ROM of `microsd1500`, which reads and writes FAT32 itself |
+
+So the PC-1500 and the CP/M computer of `nano1500` have the same hardware, and can use the same card. BASIC programs are files next to `a.img`.
 
 The ROM sets PC4 each time it starts the card. A ROM without this change cannot mount a card on a board with `IMAGES`. The new ROM also works on a board without `IMAGES`.
 
