@@ -45,8 +45,6 @@ The contents of these files are the same as the originals, byte for byte. Change
 | `pc1500/doc/manual/PC1500_Schematics.pdf` | `manuals/pc1500/Schematics.pdf` |
 | `pc1500/doc/manual/PC1500_Service_Manual.pdf` | `manuals/pc1500/Sharp_PC-1500_Service_Manual.pdf` |
 | `pc1500/doc/manual/PC1500_Service_Manual.md` | `manuals/pc1500/Sharp_PC-1500_Service_Manual.md` |
-| `iws/rtl/iws_display.vhd` | `../nano/rtl/video/iws/iws_display.vhd` |
-| `iws/tb/tb_iws_display.vhd` | `../nano/sim/tb_iws_display.vhd` |
 | `iws/doc/iws_demo.bas` | `../nano/doc/iws_demo.bas` |
 
 ## Files that stay elsewhere

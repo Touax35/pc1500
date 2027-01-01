@@ -11,7 +11,7 @@
 --   D400-D4FF  ME1  mode register: bit 0 = 40 columns, 1 = inverse, 2 = character set 2
 --
 -- This is the bus side, the memories and the CRT controller (components/rtl/MC6845.vhd).
--- The pixels are made outside (iws_display in the nano repository), from the addresses of the
+-- The pixels are made outside (iws_display.vhd), from the addresses of the
 -- CRT controller and the second port of the memories (vclk). v_cell is normally v_ma.
 -- clk is the FPGA clock, PHI_OS the clock of the CPU bus. Each RAM has one port on each clock and maps to one block RAM.
 library ieee;

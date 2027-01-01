@@ -3,7 +3,8 @@
 # Checks the MC6845 (components/rtl/) and the IWS Video Interface RTL in
 # devices/iws/rtl/, which uses it: both testbenches in simulation, then GHDL --synth and Yosys
 # "check -assert" (no latch, no multiple driver, no tri-state). The ROM on the
-# CPU is tested by ../nano/tools/test_iws.py (a long run).
+# CPU is tested by ../nano/tools/test_iws.py (a long run), and the pixels by
+# ../nano/tools/test_iws_display.py.
 # usage: tools/iws_rtl.sh     environment: GHDL, BUILD (default build/iws_rtl)
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,7 +12,7 @@ GHDL=${GHDL:-$(command -v ghdl || echo /Users/lionel/ghdl/bin/ghdl)}
 B=${BUILD:-$ROOT/build/iws_rtl}
 R=$ROOT/devices/iws/rtl
 rm -rf "$B"; mkdir -p "$B"; cd "$B" || exit 2
-FILES=("$ROOT/components/rtl/MC6845.vhd" "$R/iws_rom_pkg.vhd" "$R/iws_video.vhd")
+FILES=("$ROOT/components/rtl/MC6845.vhd" "$R/iws_rom_pkg.vhd" "$R/iws_video.vhd" "$R/iws_display.vhd")
 for f in "${FILES[@]}" "$ROOT"/components/tb/tb_mc6845.vhd "$ROOT"/devices/iws/tb/tb_iws_video.vhd; do
   $GHDL -a --std=08 -frelaxed --workdir="$B" "$f" 2>&1 | grep -v 'ld: warning' && { echo "analyse failed: $f"; exit 2; }
 done
@@ -26,7 +27,7 @@ for tb in tb_mc6845 tb_iws_video; do
   else echo "$tb: FAIL (log: $B/$tb.log)"; fail=1; fi
 done
 echo "== synthesis"
-for top in MC6845 iws_video; do
+for top in MC6845 iws_video iws_display; do
   if ! $GHDL --synth --std=08 -frelaxed --workdir="$B" --out=verilog $top > "$B/$top.v" 2> "$B/$top.err"; then
     echo "$top: GHDL synth FAIL"; head -3 "$B/$top.err"; fail=1; continue
   fi

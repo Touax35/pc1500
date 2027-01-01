@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- ============================================================================
--- iws_display: the picture of the IWS Video Interface (pc1500/devices/iws).
+-- iws_display: the picture of the IWS Video Interface.
 -- Character generator, on the pixel clock. The CRT controller (MC6845) and the
 -- memories are in iws_video. The CRT controller gives the cell address, the scan
 -- line, the cursor and the sync. This unit reads the memories, one clk later for each
