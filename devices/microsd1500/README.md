@@ -18,8 +18,8 @@ It works with a CE-150 and a CE-158. It does not work with the TRAMsoft module o
 |---|---|
 | Sail model | done: `sail5801 --microsd` (`src/c/microsd.c`) |
 | ROM: `DSAVE`, `DLOAD` and `DVERIFY` of programs, reserve keys and memory (`M` in ME0, `I` in ME1), `DCHAIN`, `DCMD` S, R, C and I, `DIR` (on the display or as program lines), `DIR$`, `DFRE`, `DSTAT$` | done |
-| ROM: the `P` (program module) and `V` (variables) forms of `DSAVE`, `DLOAD` and `DVERIFY` | not done |
-| ROM: data files (`OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS`, `DSHOW$`) | not done |
+| ROM: the `P` (program module) and `V` (variables) forms of `DSAVE`, `DLOAD` and `DVERIFY` | done |
+| ROM: data files (`OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS`, `DSHOW$`) | done |
 | RTL | done: `rtl/microsd1500.vhd`, checked in GHDL and Yosys |
 | Plugged into `nano1500/rtl/pc1500_emu.vhd` (generic `MICROSD_ON`) | done |
 | Test with a real card on the board | not done |

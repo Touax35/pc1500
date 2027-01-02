@@ -35,9 +35,10 @@ The LH5810 pins:
 The system ROM can search for keyword tables while PU has any value. Both banks thus hold the same bytes at the same addresses in these places:
 
 - the entry points at 8000H, 4 bytes each (`RPU`, then `JMP`),
-- the bank switch routines,
 - the keyword table at 9000H,
-- the start routine.
+- the bank switch routines, after the table, up to 923FH.
+
+Bank 0 holds the card protocol, FAT32, and the commands for programs, memory and folders. Bank 1 holds the start routine, the data files, the variables and `DSTAT$`.
 
 A routine in one bank calls a routine in the other bank only through the bank switch routines.
 
@@ -110,6 +111,18 @@ A saved file starts with the 27-byte header of the CE-158, so CE-158 tools can e
 
 A file of the wrong type gives ERROR 128.
 
+The data of a variables file (44H) is one block for each variable, in the order of the command:
+
+| Size | Content |
+|---|---|
+| 1 | Kind: 00H `A` to `Z`, 08H `A$` to `Z$`, 01H and 09H the same with a two-character name, 10H `@(*)`, 18H `@$(*)`, 21H and 29H an array `name(*)` |
+| 2 | Number of bytes of the values plus 3, high byte first |
+| 2 | The two dimensions. 00H if there is none |
+| 1 | Length of a text, 88H for a number |
+| n | The values, as in the memory of the PC-1500 |
+
+`DLOAD V` needs the same number of variables, in the same order and of the same kind. The value of `A` also fits `AA`, but the text of `A$` does not fit `AA$`. An array must exist with the same dimensions. Names can differ.
+
 ## 6. Card commands
 
 | Syntax | Use |
@@ -117,7 +130,9 @@ A file of the wrong type gives ERROR 128.
 | `DCMD "S:name"` | Deletes files. `*` and `?` are allowed. Read-only files stay |
 | `DCMD "R:new=old"` | Renames a file |
 | `DCMD "C:new=old"` | Copies a file |
-| `DCMD "I"` | Closes all files and starts the card again |
+| `DCMD "I"` | Closes all data files and starts the card again. The command channel stays open |
+
+`S` leaves a file that is open. `C` and `R` give status 60 if the old file is open for writing.
 
 Other command letters give status 33. The ROM does not format a card.
 
@@ -136,6 +151,8 @@ Other command letters give status 33. The ROM does not format a card.
 | 33 | `SYNTAX ERROR` |
 | 50 | `RECORD NOT PRESENT` |
 | 51 | `OVERFLOW IN RECORD` |
+| 60 | `WRITE FILE OPEN` |
+| 61 | `FILE NOT OPEN` (`OPEN` failed, or the mode does not allow it) |
 | 62 | `FILE NOT FOUND` |
 | 63 | `FILE EXISTS` |
 | 64 | `FILE TYPE MISMATCH` |
@@ -181,6 +198,14 @@ Limits: file 0 to 9, channel 0 to 15, record 1 to 65535, byte 1 to 254, record l
 - A relative file has the header of section 5.1, type 45H, then records of equal length. A record that was never written holds 00H bytes. The text of a record ends at its first 00H byte.
 - `INPUT #` reads up to the next 0DH for each variable. A numeric variable takes the value as `VAL` gives it. At the end of the data it gives ERROR 130 (T FW-55).
 - Ten files can be open. They share one sector buffer.
+- `OPEN` gives no ERROR when the card reports a fault. Read the result with `DSTAT$`. The number stays in use until `CLOSE`. `PRINT #` and `INPUT #` of such a file give ERROR 131 and 130, with status 61. No card gives ERROR 132.
+- A file without a mode opens for reading. `*` and `?` are allowed only for reading. `A` and `R` need a file that exists, else the status is 62.
+- One file can be open more than once for reading. A file that is open for writing cannot be opened again: status 60.
+- After `PRINT #` and after `INPUT #`, a relative file goes to the next record. `PRINT #` fills the rest of the record with 00H. Text that is too long is cut, with status 51.
+- If the card gets full, `PRINT #` gives ERROR 131 and status 72. The items before this one stay in the file.
+- A `DRECPOS` after the last record gives status 50 and no ERROR. `PRINT #` then makes the records up to this one. `INPUT #` gives ERROR 130.
+- `INPUT #` keeps 80 characters of a longer item and skips the rest.
+- `CLOSE` writes the size of the file in the folder. A file that is never closed keeps its old size on the card (the TRAMsoft manual gives the same warning). Close a file before you take the card out. The start routine closes open files if the RAM kept its contents.
 - The state of open files is in the RAM of the interface. `DSHOW$` of a file that is not open gives an empty string.
 
 `DSHOW$` pads the name to 12 characters and gives numbers 3 characters.
@@ -201,7 +226,7 @@ A parameter outside its limits gives the error that the system ROM gives for the
 
 ## 10. Start routine
 
-The system ROM calls the start routine of the table at power-on, on ALL RESET and on `CALL &E107`. The routine sets the LH5810, closes all files and clears the state. It is safe to run again (T FW-12).
+The system ROM calls the start routine of the table at power-on, on ALL RESET and on `CALL &E107`. The routine sets the LH5810, writes and closes all files that are open, and clears the state. It is safe to run again (T FW-12).
 
 ## 11. RAM
 

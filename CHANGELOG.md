@@ -6,6 +6,10 @@ No version was released yet. Dates are the dates of the commits.
 
 ## Not released
 
+### 2027-01-02
+
+- The ROM of the microSD interface has the data files (`OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS`, `DSHOW$`) and the `P` and `V` forms of `DSAVE`, `DLOAD` and `DVERIFY`, in its second bank.
+
 ### 2026-12-24
 
 - Added the microSD interface (specification, RTL, testbenches).
