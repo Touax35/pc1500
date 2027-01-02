@@ -9,6 +9,7 @@ No version was released yet. Dates are the dates of the commits.
 ### 2027-01-02
 
 - The ROM of the microSD interface has the data files (`OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS`, `DSHOW$`) and the `P` and `V` forms of `DSAVE`, `DLOAD` and `DVERIFY`, in its second bank.
+- Added the R65C21 (PIA): RTL, testbench, note and data sheet in `components/`.
 
 ### 2026-12-24
 

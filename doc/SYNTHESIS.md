@@ -54,6 +54,7 @@ driver, no undriven wire, no tri-state buffer outside a pin wrapper).
 | Memories | `HM6116` (about 35,000), `TC5514` (about 9,400), `SC613128F` (about 24,000) | see note |
 | LCD | `SC882G` (about 1,700), `LF8082GE` (empty placeholder) | |
 | I/O, clock | `LH5810_core`, `uPD4990AC_core` | about 1,000 and 1,400 |
+| PIA | `R65C21_core`, `R65C21` | about 350 and 380 |
 | CPU | `LH5801` (needs the cpu5801 core) | about 4,100 |
 | Board | `PC1500_core`, `PC1500` | about 101,700 and 99,600 |
 | CE-155 | `CE155_core`, `CE155` | about 141,500 and 178,300 |

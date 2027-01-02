@@ -49,6 +49,14 @@ The testbenches of the CE-158 in `../devices/ce158/tb/` test these chips on the 
 |---|---|---|---|---|---|
 | MC6845 | CRT controller, with HDMI timing | `MC6845.vhd` | - | `tb_mc6845.vhd` (`tools/iws_rtl.sh`) | `6845.pdf` |
 
+## Chip of the TRAMsoft floppy interface
+
+| Chip | Function | `rtl/` | `sim/` | Testbench | Note in `doc/` | Data sheet in `doc/` |
+|---|---|---|---|---|---|---|
+| R65C21 | I/O port with handshake lines (PIA), also for an R6520 or an MC6821 | `R65C21.vhd` | - | `tb_r65c21.vhd` (`tools/r65c21_rtl.sh`) | `R65C21.md` | `R65C21.pdf` |
+
+The TRAMsoft manuals, which describe the use of this chip, are in `../devices/microsd1500/doc/manual/`. The microSD interface does not use the chip.
+
 ## Copies
 
 These files of `doc/` are copies with the name of the chip. The contents are the same, byte for byte. Change the original first, then copy it again. `tools/check_copies.py` compares them.
@@ -63,6 +71,7 @@ These files of `doc/` are copies with the name of the chip. The contents are the
 | `LH5801_Technical_Reference.md` | `datasheets/LH5801_Technical_Reference.md` |
 | `LH5801_bus_timing.md` | `devices/pc1500/doc/LH5801_bus_timing.md` |
 | `LCD.md` | `devices/pc1500/doc/LCD.md` |
+| `R65C21.pdf` | `datasheets/R65C21.pdf` |
 | `TC40H000F.pdf` | `datasheets/TC40H000P.PDF` |
 | `TC40H138.pdf` | `datasheets/TC40H138P.pdf` |
 | `TC40H138_scan2.pdf` | `datasheets/DSAP002952.pdf` (also the Toshiba TC40H138, another scan) |

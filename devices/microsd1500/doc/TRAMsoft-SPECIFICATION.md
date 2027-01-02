@@ -12,7 +12,7 @@ Each requirement has a number and a source.
 | R | The ROM images in `lhconf/rom` show it. The address follows, for example `R E4A8` |
 | V | VC1541-SPECIFICATION.md (not part of this repository), the specification of the drive with its own sources. The requirement follows, for example `V VC-31` |
 | D | Derived from M, R and V facts. The reason is given |
-| X | General knowledge about the R65C21, which the manuals describe. No document in this workspace was used, so compare it with the data sheet before you rely on it. The new design copies its control register, see section 4.2 |
+| X | General knowledge about the R65C21, which the manuals describe. The data sheet is now in `components/doc/R65C21.pdf`, and its rules are in `components/doc/R65C21.md`. The new design copies its control register, see section 4.2 |
 | P | A proposal of this document. The original is not known. Section 10 lists these as decisions |
 
 Page labels: `iii` to `vii` and `A-1` are in Allgemeines, `PI` in Parallel-Interface, `CS` in Centronics-Schnittstelle, `FI` and `FS` in Floppy-Interface-Standard, `FE` in Floppy-Interface-Erweiterungssatz, and `PF` in Users-Guide.
@@ -148,7 +148,7 @@ Bit 2 has no function, because the LH5811 has separate registers for data and di
 
 HW-7. TRAMCTL must work like this (P, the rules of the R65C21 from X and the rules of PI-3 and PI-4):
 
-1. A flip-flop for each of CA1, CA2, CB1 and CB2 is set by the active edge. The edge of CA2 and CB2 as inputs follows bit 3 of the control register (1 is positive), and an output mode has bit 5 set.
+1. A flip-flop for each of CA1, CA2, CB1 and CB2 is set by the active edge. The edge of CA2 and CB2 as inputs follows bit 4 of the control register (1 is positive), and an output mode has bit 5 set.
 2. A read or a write of OPA clears both flags of port A. A read or a write of OPB clears both flags of port B (M PI-3, contradiction C11).
 3. A line in mode `D` shows 0 for its flag. The flip-flop still follows the edge (M PI-3, contradiction C12).
 4. CA2 as an output: mode 111 is high and mode 110 is low. Mode 101 gives a low pulse of one pOS cycle after a read of OPA. Mode 100 sets CA2 low after a read of OPA and high again on the active edge of CA1.
